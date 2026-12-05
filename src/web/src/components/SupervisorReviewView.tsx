@@ -1,0 +1,756 @@
+import { useCallback, useEffect, useState } from 'react';
+import { ApiError, GradTrackApiClient } from '../api/client';
+import type {
+  PendingSubmissionResponse,
+  ReviewDecision,
+  SupervisorReviewResponse,
+  TeamProgressSummaryResponse,
+} from '../api/types';
+import {
+  GRingSpinner,
+  ReviewStamp,
+  ReviewStatusChip,
+  StatusChip,
+} from './BrandMark';
+
+interface SupervisorReviewViewProps {
+  client: GradTrackApiClient;
+  onUnauthorized: () => void;
+}
+
+interface CompletedSessionReview {
+  submission: PendingSubmissionResponse;
+  review: SupervisorReviewResponse;
+}
+
+function formatDateTime(iso: string | null): string {
+  if (!iso) return 'Not set';
+  const parsed = new Date(iso);
+  if (Number.isNaN(parsed.getTime())) return iso;
+  return parsed.toLocaleString(undefined, {
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+}
+
+function isSafeExternalUrl(url: string | null): string | null {
+  if (!url) return null;
+  try {
+    const parsed = new URL(url);
+    if (parsed.protocol === 'http:' || parsed.protocol === 'https:') {
+      return parsed.toString();
+    }
+  } catch {
+    return null;
+  }
+  return null;
+}
+
+export function SupervisorReviewView({
+  client,
+  onUnauthorized,
+}: SupervisorReviewViewProps) {
+  const [pending, setPending] = useState<PendingSubmissionResponse[]>([]);
+  const [teamsProgress, setTeamsProgress] = useState<TeamProgressSummaryResponse[]>([]);
+  const [selectedVersionId, setSelectedVersionId] = useState<string | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  const [feedback, setFeedback] = useState('');
+  const [validationError, setValidationError] = useState<string | null>(null);
+  const [submitError, setSubmitError] = useState<string | null>(null);
+  const [shakeTick, setShakeTick] = useState(0);
+  const [confirmApproveOpen, setConfirmApproveOpen] = useState(false);
+  const [submittingDecision, setSubmittingDecision] = useState<ReviewDecision | null>(null);
+  const [completedReview, setCompletedReview] = useState<CompletedSessionReview | null>(null);
+  const [toastMessage, setToastMessage] = useState<string | null>(null);
+
+  const [downloadingId, setDownloadingId] = useState<string | null>(null);
+  const [downloadError, setDownloadError] = useState<string | null>(null);
+
+  const loadQueue = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const [pendingItems, teamSummaries] = await Promise.all([
+        client.listSupervisorPendingSubmissions(),
+        client.listSupervisorTeamsProgress(),
+      ]);
+      setPending(pendingItems);
+      setTeamsProgress(teamSummaries);
+      setSelectedVersionId((prev) => {
+        if (prev && pendingItems.some((item) => item.id === prev)) {
+          return prev;
+        }
+        return pendingItems[0]?.id ?? null;
+      });
+    } catch (err) {
+      if (err instanceof ApiError && err.status === 401) {
+        onUnauthorized();
+        return;
+      }
+      setError(
+        err instanceof Error
+          ? err.message
+          : 'Unable to load supervisor review queue.',
+      );
+    } finally {
+      setLoading(false);
+    }
+  }, [client, onUnauthorized]);
+
+  useEffect(() => {
+    void loadQueue();
+  }, [loadQueue]);
+
+  const activeItem =
+    pending.find((item) => item.id === selectedVersionId) ?? pending[0] ?? null;
+  const activeTeamProgress = activeItem
+    ? teamsProgress.find((team) => team.team_id === activeItem.team_id) ?? null
+    : null;
+
+  async function submitDecision(decision: ReviewDecision) {
+    if (!activeItem) return;
+    const trimmedFeedback = feedback.trim();
+    if (decision === 'returned' && trimmedFeedback.length === 0) {
+      setValidationError(
+        'Feedback is required when returning a submission for revisions.',
+      );
+      setShakeTick((n) => n + 1);
+      return;
+    }
+    if (trimmedFeedback.length > 2000) {
+      setValidationError('Feedback must be 2000 characters or fewer.');
+      setShakeTick((n) => n + 1);
+      return;
+    }
+
+    setValidationError(null);
+    setSubmitError(null);
+    setSubmittingDecision(decision);
+    try {
+      const review = await client.reviewSubmission(
+        activeItem.team_id,
+        activeItem.milestone_id,
+        activeItem.id,
+        decision,
+        trimmedFeedback.length > 0 ? trimmedFeedback : undefined,
+      );
+      setConfirmApproveOpen(false);
+      setCompletedReview({ submission: activeItem, review });
+      setFeedback('');
+      setToastMessage(
+        decision === 'approved'
+          ? `Approved ${activeItem.milestone_name} for ${activeItem.team_name}.`
+          : `Returned ${activeItem.milestone_name} for ${activeItem.team_name}.`,
+      );
+      await loadQueue();
+    } catch (err) {
+      if (err instanceof ApiError && err.status === 401) {
+        onUnauthorized();
+        return;
+      }
+      setConfirmApproveOpen(false);
+      setSubmitError(
+        err instanceof Error ? err.message : 'Unable to save review decision.',
+      );
+    } finally {
+      setSubmittingDecision(null);
+    }
+  }
+
+  async function handleDownload(item: PendingSubmissionResponse) {
+    setDownloadingId(item.id);
+    setDownloadError(null);
+    try {
+      const { blob, filename } = await client.downloadSubmissionFile(
+        item.team_id,
+        item.milestone_id,
+        item.id,
+      );
+      const objectUrl = URL.createObjectURL(blob);
+      const anchor = document.createElement('a');
+      anchor.href = objectUrl;
+      anchor.download =
+        filename ?? item.original_filename ?? `submission-v${item.version_number}`;
+      document.body.appendChild(anchor);
+      anchor.click();
+      anchor.remove();
+      URL.revokeObjectURL(objectUrl);
+    } catch (err) {
+      if (err instanceof ApiError && err.status === 401) {
+        onUnauthorized();
+        return;
+      }
+      setDownloadError(
+        err instanceof Error ? err.message : 'Unable to download submission file.',
+      );
+    } finally {
+      setDownloadingId(null);
+    }
+  }
+
+  if (loading && pending.length === 0 && teamsProgress.length === 0) {
+    return (
+      <div className="gt-card" style={{ display: 'grid', placeItems: 'center', minHeight: 260 }}>
+        <GRingSpinner label="Loading assigned teams and pending reviews..." />
+      </div>
+    );
+  }
+
+  if (error) {
+    return (
+      <div className="gt-card" role="alert">
+        <div className="gt-eyebrow">Supervisor Queue Error</div>
+        <h2 className="gt-h2" style={{ fontSize: 20, marginTop: 6 }}>
+          Unable to load pending reviews
+        </h2>
+        <p style={{ margin: '8px 0 16px', color: 'var(--gt-muted-ink)' }}>{error}</p>
+        <button type="button" className="gt-btn-primary" onClick={() => void loadQueue()}>
+          Retry
+        </button>
+      </div>
+    );
+  }
+
+  const safeLink = activeItem ? isSafeExternalUrl(activeItem.url) : null;
+
+  return (
+    <div style={{ display: 'grid', gap: 22 }}>
+      <header
+        style={{
+          display: 'flex',
+          flexWrap: 'wrap',
+          justifyContent: 'space-between',
+          alignItems: 'flex-end',
+          gap: 16,
+        }}
+      >
+        <div>
+          <div className="gt-eyebrow">Assigned Supervisor Workspace</div>
+          <h1 className="gt-h1" style={{ fontSize: 'clamp(26px, 3vw, 34px)', marginTop: 6 }}>
+            Submission Review Queue
+          </h1>
+          <p style={{ margin: '6px 0 0', fontSize: 14, color: 'var(--gt-muted-ink)' }}>
+            {pending.length} pending submission{pending.length === 1 ? '' : 's'} across {teamsProgress.length} assigned team{teamsProgress.length === 1 ? '' : 's'}.
+          </p>
+        </div>
+
+        <button
+          type="button"
+          className="gt-btn-outline"
+          onClick={() => void loadQueue()}
+          disabled={loading}
+        >
+          {loading ? <GRingSpinner label="Refreshing..." /> : 'Refresh queue'}
+        </button>
+      </header>
+
+      {toastMessage && (
+        <div
+          role="status"
+          className="gt-card gt-rise"
+          style={{
+            background: 'var(--gt-blue-bg)',
+            borderColor: 'var(--gt-cornflower)',
+            color: 'var(--gt-navy)',
+            padding: '14px 18px',
+            display: 'flex',
+            flexWrap: 'wrap',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+            gap: 12,
+          }}
+        >
+          <div>
+            <strong>{toastMessage}</strong>
+            <div style={{ fontSize: 12, marginTop: 2 }}>
+              Decision saved to GradTrack. Students see updates when refreshing their workspace.
+            </div>
+          </div>
+          {completedReview && <ReviewStamp decision={completedReview.review.decision} />}
+        </div>
+      )}
+
+      {pending.length === 0 ? (
+        <section className="gt-card gt-rise">
+          <div className="gt-eyebrow">Queue Clear</div>
+          <h2 className="gt-h2" style={{ fontSize: 22, marginTop: 6 }}>
+            No pending submissions waiting for review
+          </h2>
+          <p style={{ margin: '8px 0 0', color: 'var(--gt-muted-ink)', fontSize: 14 }}>
+            All current submissions from your assigned teams have been reviewed.
+          </p>
+        </section>
+      ) : (
+        <>
+          {/* Pending queue pills */}
+          <section className="gt-card" aria-label="Pending submissions queue">
+            <div className="gt-eyebrow">Pending Submissions ({pending.length})</div>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, marginTop: 12 }}>
+              {pending.map((item) => {
+                const isSelected = activeItem?.id === item.id;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    className={isSelected ? 'gt-btn-primary' : 'gt-btn-outline'}
+                    style={{
+                      height: 'auto',
+                      padding: '10px 14px',
+                      textAlign: 'left',
+                      display: 'grid',
+                      gap: 2,
+                    }}
+                    onClick={() => {
+                      setSelectedVersionId(item.id);
+                      setFeedback('');
+                      setValidationError(null);
+                      setSubmitError(null);
+                    }}
+                  >
+                    <span style={{ fontWeight: 700, fontSize: 13 }}>
+                      {item.team_name} · {item.milestone_name}
+                    </span>
+                    <span style={{ fontSize: 12, opacity: 0.85 }}>
+                      v{item.version_number} by {item.submitter_name}
+                      {item.is_late ? ' · Late' : ''}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </section>
+
+          {activeItem && (
+            <div className="gt-review-layout">
+              <div className="gt-review-main">
+                <section className="gt-card gt-rise">
+                  <div
+                    style={{
+                      display: 'flex',
+                      flexWrap: 'wrap',
+                      justifyContent: 'space-between',
+                      alignItems: 'flex-start',
+                      gap: 12,
+                    }}
+                  >
+                    <div>
+                      <div className="gt-eyebrow">{activeItem.team_name}</div>
+                      <h2 className="gt-h2" style={{ fontSize: 24, marginTop: 4 }}>
+                        {activeItem.milestone_name} (v{activeItem.version_number})
+                      </h2>
+                    </div>
+                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+                      <ReviewStatusChip status={activeItem.review_status} />
+                      <StatusChip
+                        label={activeItem.is_late ? 'Late' : 'On Time'}
+                        tone={activeItem.is_late ? 'error' : 'navy'}
+                      />
+                    </div>
+                  </div>
+
+                  <dl
+                    style={{
+                      margin: '16px 0 0',
+                      display: 'grid',
+                      gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))',
+                      gap: 12,
+                      fontSize: 13,
+                    }}
+                  >
+                    <div>
+                      <dt style={{ color: 'var(--gt-muted-ink)' }}>Submitted by</dt>
+                      <dd style={{ margin: '2px 0 0', fontWeight: 700 }}>
+                        {activeItem.submitter_name}
+                      </dd>
+                    </div>
+                    <div>
+                      <dt style={{ color: 'var(--gt-muted-ink)' }}>Submitted at</dt>
+                      <dd style={{ margin: '2px 0 0', fontWeight: 700 }}>
+                        {formatDateTime(activeItem.submitted_at)}
+                      </dd>
+                    </div>
+                    <div>
+                      <dt style={{ color: 'var(--gt-muted-ink)' }}>Milestone deadline</dt>
+                      <dd style={{ margin: '2px 0 0', fontWeight: 700 }}>
+                        {formatDateTime(activeItem.deadline_at_submission)}
+                      </dd>
+                    </div>
+                  </dl>
+
+                  <div
+                    style={{
+                      marginTop: 18,
+                      padding: 18,
+                      borderRadius: 16,
+                      background: 'var(--gt-off-white)',
+                      border: '1px solid var(--gt-border)',
+                    }}
+                  >
+                    <div className="gt-eyebrow">Deliverable Payload</div>
+                    {activeItem.source_type === 'link' ? (
+                      <div style={{ marginTop: 10 }}>
+                        {safeLink ? (
+                          <a href={safeLink} target="_blank" rel="noreferrer" style={{ fontWeight: 700 }}>
+                            Open external deliverable ({safeLink})
+                          </a>
+                        ) : (
+                          <span style={{ color: 'var(--gt-muted-ink)' }}>
+                            Submitted URL is invalid or unavailable.
+                          </span>
+                        )}
+                      </div>
+                    ) : (
+                      <div
+                        style={{
+                          marginTop: 10,
+                          display: 'flex',
+                          flexWrap: 'wrap',
+                          justifyContent: 'space-between',
+                          alignItems: 'center',
+                          gap: 12,
+                        }}
+                      >
+                        <div>
+                          <div style={{ fontWeight: 700 }}>
+                            {activeItem.original_filename ?? 'Uploaded file'}
+                          </div>
+                          <div style={{ fontSize: 12, color: 'var(--gt-muted-ink)', marginTop: 2 }}>
+                            {activeItem.media_type ?? 'application/octet-stream'}
+                            {activeItem.file_size_bytes !== null
+                              ? ` · ${Math.max(1, Math.round(activeItem.file_size_bytes / 1024))} KB`
+                              : ''}
+                          </div>
+                        </div>
+                        <button
+                          type="button"
+                          className="gt-btn-outline"
+                          onClick={() => void handleDownload(activeItem)}
+                          disabled={downloadingId === activeItem.id}
+                        >
+                          {downloadingId === activeItem.id ? (
+                            <GRingSpinner label="Downloading..." />
+                          ) : (
+                            'Download deliverable'
+                          )}
+                        </button>
+                      </div>
+                    )}
+                    {downloadError && (
+                      <div
+                        role="alert"
+                        style={{
+                          marginTop: 10,
+                          color: 'var(--gt-red-hover)',
+                          fontSize: 13,
+                          fontWeight: 600,
+                        }}
+                      >
+                        {downloadError}
+                      </div>
+                    )}
+                  </div>
+                </section>
+              </div>
+
+              <aside className="gt-review-aside">
+                {activeTeamProgress && (
+                  <section className="gt-card">
+                    <div className="gt-eyebrow">Team Snapshot</div>
+                    <h3 className="gt-h2" style={{ fontSize: 18, marginTop: 4 }}>
+                      {activeTeamProgress.team_name} Progress
+                    </h3>
+                    <div style={{ marginTop: 12, display: 'grid', gap: 10 }}>
+                      <div>
+                        <div
+                          style={{
+                            display: 'flex',
+                            justifyContent: 'space-between',
+                            fontSize: 13,
+                            marginBottom: 4,
+                          }}
+                        >
+                          <span>Approved milestones</span>
+                          <strong className="gt-tabular">
+                            {activeTeamProgress.milestones.approved}/
+                            {activeTeamProgress.milestones.total}
+                          </strong>
+                        </div>
+                        <div
+                          style={{
+                            height: 8,
+                            borderRadius: 99,
+                            background: 'var(--gt-divider)',
+                            overflow: 'hidden',
+                          }}
+                        >
+                          <div
+                            className="gt-grow"
+                            style={{
+                              height: '100%',
+                              width: `${
+                                activeTeamProgress.milestones.total === 0
+                                  ? 0
+                                  : Math.round(
+                                      (activeTeamProgress.milestones.approved /
+                                        activeTeamProgress.milestones.total) *
+                                        100,
+                                    )
+                              }%`,
+                              background: 'var(--gt-burgundy)',
+                            }}
+                          />
+                        </div>
+                      </div>
+
+                      <div>
+                        <div
+                          style={{
+                            display: 'flex',
+                            justifyContent: 'space-between',
+                            fontSize: 13,
+                            marginBottom: 4,
+                          }}
+                        >
+                          <span>Completed tasks</span>
+                          <strong className="gt-tabular">
+                            {activeTeamProgress.tasks.done}/{activeTeamProgress.tasks.total}
+                          </strong>
+                        </div>
+                        <div
+                          style={{
+                            height: 8,
+                            borderRadius: 99,
+                            background: 'var(--gt-divider)',
+                            overflow: 'hidden',
+                          }}
+                        >
+                          <div
+                            className="gt-grow"
+                            style={{
+                              height: '100%',
+                              width: `${
+                                activeTeamProgress.tasks.total === 0
+                                  ? 0
+                                  : Math.round(
+                                      (activeTeamProgress.tasks.done /
+                                        activeTeamProgress.tasks.total) *
+                                        100,
+                                    )
+                              }%`,
+                              background: 'var(--gt-navy)',
+                            }}
+                          />
+                        </div>
+                      </div>
+                    </div>
+                  </section>
+                )}
+
+                <section
+                  key={shakeTick}
+                  className={validationError ? 'gt-card gt-shake' : 'gt-card'}
+                >
+                  <div className="gt-eyebrow">Supervisor Decision</div>
+                  <h3 className="gt-h2" style={{ fontSize: 19, marginTop: 4 }}>
+                    Review Feedback & Action
+                  </h3>
+
+                  <label
+                    htmlFor="gt-review-feedback"
+                    style={{
+                      display: 'block',
+                      fontSize: 13,
+                      fontWeight: 700,
+                      marginTop: 14,
+                      marginBottom: 6,
+                    }}
+                  >
+                    Feedback (required when returning; optional when approving)
+                  </label>
+                  <textarea
+                    id="gt-review-feedback"
+                    className={`gt-textarea${validationError ? ' gt-input-error' : ''}`}
+                    placeholder="Provide actionable revision notes or approval remarks..."
+                    value={feedback}
+                    onChange={(e) => {
+                      setFeedback(e.target.value);
+                      if (validationError) setValidationError(null);
+                    }}
+                    disabled={submittingDecision !== null}
+                  />
+
+                  {validationError && (
+                    <div
+                      role="alert"
+                      style={{
+                        marginTop: 10,
+                        padding: '10px 12px',
+                        borderRadius: 12,
+                        background: 'var(--gt-error-bg)',
+                        color: 'var(--gt-red-hover)',
+                        fontSize: 13,
+                        fontWeight: 600,
+                      }}
+                    >
+                      {validationError}
+                    </div>
+                  )}
+
+                  {submitError && (
+                    <div
+                      role="alert"
+                      style={{
+                        marginTop: 10,
+                        padding: '10px 12px',
+                        borderRadius: 12,
+                        background: 'var(--gt-error-bg)',
+                        color: 'var(--gt-red-hover)',
+                        fontSize: 13,
+                        fontWeight: 600,
+                      }}
+                    >
+                      {submitError}
+                    </div>
+                  )}
+
+                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, marginTop: 14 }}>
+                    <button
+                      type="button"
+                      className="gt-btn-danger-outline"
+                      style={{ flex: '1 1 150px' }}
+                      disabled={submittingDecision !== null}
+                      onClick={() => void submitDecision('returned')}
+                    >
+                      {submittingDecision === 'returned' ? (
+                        <GRingSpinner label="Returning..." />
+                      ) : (
+                        'Return for Revisions'
+                      )}
+                    </button>
+                    <button
+                      type="button"
+                      className="gt-btn-primary"
+                      style={{ flex: '1 1 150px' }}
+                      disabled={submittingDecision !== null}
+                      onClick={() => {
+                        setValidationError(null);
+                        setConfirmApproveOpen(true);
+                      }}
+                    >
+                      Approve Submission
+                    </button>
+                  </div>
+                </section>
+              </aside>
+            </div>
+          )}
+        </>
+      )}
+
+      {/* Assigned teams progress cards */}
+      <section style={{ display: 'grid', gap: 12 }}>
+        <div>
+          <div className="gt-eyebrow">Assigned Teams</div>
+          <h2 className="gt-h2" style={{ fontSize: 20, marginTop: 4 }}>
+            Team Progress Summary ({teamsProgress.length})
+          </h2>
+        </div>
+
+        {teamsProgress.length === 0 ? (
+          <div className="gt-card" style={{ color: 'var(--gt-muted-ink)', fontSize: 14 }}>
+            No teams are currently assigned to you.
+          </div>
+        ) : (
+          <div className="gt-grid-3">
+            {teamsProgress.map((team) => (
+              <article key={team.team_id} className="gt-card">
+                <h3 className="gt-h2" style={{ fontSize: 17 }}>
+                  {team.team_name}
+                </h3>
+                <div style={{ marginTop: 10, fontSize: 13, color: 'var(--gt-muted-ink)', display: 'grid', gap: 4 }}>
+                  <span>
+                    Milestones approved:{' '}
+                    <strong>
+                      {team.milestones.approved}/{team.milestones.total}
+                    </strong>
+                  </span>
+                  <span>
+                    Pending review: <strong>{team.milestones.pending_review}</strong>
+                  </span>
+                  <span>
+                    Tasks completed:{' '}
+                    <strong>
+                      {team.tasks.done}/{team.tasks.total}
+                    </strong>
+                  </span>
+                  <span>
+                    Late submissions: <strong>{team.late_submissions}</strong>
+                  </span>
+                </div>
+              </article>
+            ))}
+          </div>
+        )}
+      </section>
+
+      {/* Approve confirmation dialog */}
+      {confirmApproveOpen && activeItem && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="gt-confirm-approve-title"
+          style={{
+            position: 'fixed',
+            inset: 0,
+            background: 'rgba(53, 22, 27, 0.56)',
+            display: 'grid',
+            placeItems: 'center',
+            padding: 20,
+            zIndex: 50,
+          }}
+        >
+          <div
+            className="gt-card gt-dialog"
+            style={{ maxWidth: 440, width: '100%', boxShadow: 'var(--gt-shadow-dialog)' }}
+          >
+            <div className="gt-eyebrow">Confirm Approval</div>
+            <h2 id="gt-confirm-approve-title" className="gt-h2" style={{ fontSize: 22, marginTop: 6 }}>
+              Approve {activeItem.milestone_name}?
+            </h2>
+            <p style={{ margin: '10px 0 18px', fontSize: 14, color: 'var(--gt-muted-ink)', lineHeight: 1.5 }}>
+              Approving version v{activeItem.version_number} for{' '}
+              <strong>{activeItem.team_name}</strong> finalizes this milestone in GradTrack.
+            </p>
+            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10 }}>
+              <button
+                type="button"
+                className="gt-btn-outline"
+                onClick={() => setConfirmApproveOpen(false)}
+                disabled={submittingDecision !== null}
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                className="gt-btn-primary"
+                onClick={() => void submitDecision('approved')}
+                disabled={submittingDecision !== null}
+              >
+                {submittingDecision === 'approved' ? (
+                  <GRingSpinner inverse label="Approving..." />
+                ) : (
+                  'Confirm Approval'
+                )}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
