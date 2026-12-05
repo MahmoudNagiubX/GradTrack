@@ -51,6 +51,7 @@ Invalid transitions return 409. Missing or non-owned sessions return 404. The AP
 - `a7f406e` — `test(GT-34): phase 08 step 02 - verify session lifecycle`
 - `38dd258` — `docs(GT-34): phase 08 step 03 - document focus APIs`
 - `d3099ec` — `docs(GT-34): record PR and workflow status`
+- `54b36ea` — `docs(GT-34): record exact-head CI results`
 
 ## Tests and verification
 
@@ -63,7 +64,7 @@ Invalid transitions return 409. Missing or non-owned sessions return 404. The AP
 - Python compilation: passed for `app`, `migrations`, and `tests`.
 - `pip check`: no broken requirements.
 - `git diff --check`: passed.
-- GitHub Actions run [#47530525377](https://github.com/MahmoudNagiubX/GradTrack/actions/runs/47530525377) completed for exact PR head `d3099ec77dc5410d2389e6fdb47f9e8b55089496`. `repository-check` passed. The backend tests/lint job failed with 324 passed and only the two pre-existing date-sensitive deadline failures listed above; no GT-34 test failed. The report update will trigger another run, which must be checked against its exact pushed head.
+- GitHub Actions run [#47534325703](https://github.com/MahmoudNagiubX/GradTrack/actions/runs/47534325703) completed for exact PR head `54b36eaf257e32a4546e3a11de6f4c1e504e073a`. `repository-check` passed. The backend tests/lint job failed with 324 passed and only the two pre-existing date-sensitive deadline failures listed above; no GT-34 test failed. This report-only update will trigger another run, and its exact head must be checked before merge.
 
 ## Deviations and limitations
 
