@@ -13,6 +13,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from app.auth import router as auth_router
 from app.config import Settings
 from app.database import check_database_connection, engine
+from app.inventory import router as inventory_router
 from app.milestones import router as milestones_router
 from app.notifications import router as notifications_router
 from app.progress import router as progress_router
@@ -48,6 +49,7 @@ app.include_router(milestones_router)
 app.include_router(submissions_router)
 app.include_router(pending_reviews_router)
 app.include_router(submission_reviews_router)
+app.include_router(inventory_router)
 app.include_router(tasks_router)
 app.include_router(progress_router)
 app.include_router(notifications_router)
