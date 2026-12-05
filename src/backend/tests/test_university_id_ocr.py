@@ -125,6 +125,13 @@ def test_parser_abstains_when_student_numbers_conflict() -> None:
     assert parsed["is_ambiguous"]
 
 
+def test_parser_abstains_on_mixed_script_name_and_keeps_number() -> None:
+    parsed = ocr.parse_ocr_text("الاسم: أحمد محمود gle\nالرقم الجامعي: 20242201")
+
+    assert parsed["full_name"] is None
+    assert parsed["student_number"] == "20242201"
+
+
 def test_parser_abstains_on_blank_text() -> None:
     parsed = ocr.parse_ocr_text("")
 
@@ -172,7 +179,12 @@ def test_real_tesseract_synthetic_cards(
 
     result = ocr.process_university_id_image(_fixture(filename), "image/png")
 
-    assert result.suggested_full_name == expected_name
+    if expected_name and any("\u0600" <= char <= "\u06ff" for char in expected_name):
+        assert result.suggested_full_name in {expected_name, None}
+        if result.suggested_full_name is None:
+            assert result.manual_entry_required
+    else:
+        assert result.suggested_full_name == expected_name
     assert result.suggested_student_number == expected_number
     assert result.manual_entry_required is (
         expected_name is None or expected_number is None

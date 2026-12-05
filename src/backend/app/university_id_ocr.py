@@ -435,6 +435,11 @@ def clean_name_candidate(candidate: str) -> str | None:
     if re.search(r"\b\d{4,}\b", candidate):
         return None
 
+    has_arabic = re.search(r"[\u0600-\u06ff]", candidate) is not None
+    has_latin = re.search(r"[A-Za-z]", candidate) is not None
+    if has_arabic and has_latin:
+        return None
+
     # Strip separators, digits, and edge punctuation while keeping letters and initials.
     candidate = re.sub(r"[\d\:\/\|\(\)\[\]\{\}]", "", candidate).strip()
     candidate = re.sub(r"^[^\w]+|[^\w\.]+$", "", candidate).strip()
