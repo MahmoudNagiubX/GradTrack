@@ -45,16 +45,20 @@ class ApiClient {
     return uri.replace(queryParameters: queryParameters);
   }
 
-  Map<String, String> _headers({bool jsonBody = false}) {
+  Map<String, String> _headers({bool jsonBody = false, String? token}) {
     final headers = <String, String>{'Accept': 'application/json'};
     if (jsonBody) {
       headers['Content-Type'] = 'application/json';
     }
-    final token = _tokenProvider?.call();
     if (token != null && token.isNotEmpty) {
       headers['Authorization'] = 'Bearer $token';
     }
     return headers;
+  }
+
+  Future<void> _notifyUnauthorizedFor(String? requestToken) async {
+    if (_tokenProvider?.call() != requestToken) return;
+    await _onUnauthorized?.call();
   }
 
   Future<dynamic> getJson(
@@ -125,16 +129,17 @@ class ApiClient {
     bool allowUnauthorizedCallback = true,
   }) async {
     final uri = buildUri(path);
+    final requestToken = _tokenProvider?.call();
     try {
       final response = await _http
-          .get(uri, headers: _headers())
+          .get(uri, headers: _headers(token: requestToken))
           .timeout(_timeout);
       _logOutcome('GET', path, response.statusCode);
       if (response.statusCode == 404) {
         return null;
       }
       if (response.statusCode == 401 && allowUnauthorizedCallback) {
-        await _onUnauthorized?.call();
+        await _notifyUnauthorizedFor(requestToken);
       }
       if (response.statusCode < 200 || response.statusCode >= 300) {
         throw ApiException.fromResponse(response.statusCode, response.body);
@@ -166,11 +171,11 @@ class ApiClient {
     bool allowUnauthorizedCallback = true,
   }) async {
     final uri = buildUri(path);
+    final requestToken = _tokenProvider?.call();
     try {
       final request = http.MultipartRequest('POST', uri);
-      final token = _tokenProvider?.call();
-      if (token != null && token.isNotEmpty) {
-        request.headers['Authorization'] = 'Bearer $token';
+      if (requestToken != null && requestToken.isNotEmpty) {
+        request.headers['Authorization'] = 'Bearer $requestToken';
       }
       request.headers['Accept'] = 'application/json';
       request.files.add(
@@ -182,7 +187,7 @@ class ApiClient {
       final response = await http.Response.fromStream(streamed);
       _logOutcome('POST', path, response.statusCode);
       if (response.statusCode == 401 && allowUnauthorizedCallback) {
-        await _onUnauthorized?.call();
+        await _notifyUnauthorizedFor(requestToken);
       }
       if (response.statusCode < 200 || response.statusCode >= 300) {
         throw ApiException.fromResponse(response.statusCode, response.body);
@@ -216,7 +221,8 @@ class ApiClient {
     final uri = buildUri(path, queryParameters);
     final hasBody = body != null;
     final encodedBody = hasBody ? jsonEncode(body) : null;
-    final headers = _headers(jsonBody: hasBody);
+    final requestToken = _tokenProvider?.call();
+    final headers = _headers(jsonBody: hasBody, token: requestToken);
 
     try {
       late final http.Response response;
@@ -246,7 +252,7 @@ class ApiClient {
       _logOutcome(method, path, response.statusCode);
 
       if (response.statusCode == 401 && allowUnauthorizedCallback) {
-        await _onUnauthorized?.call();
+        await _notifyUnauthorizedFor(requestToken);
       }
       if (response.statusCode < 200 || response.statusCode >= 300) {
         throw ApiException.fromResponse(response.statusCode, response.body);

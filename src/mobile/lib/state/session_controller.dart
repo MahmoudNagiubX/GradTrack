@@ -21,6 +21,7 @@ enum SessionPhase {
   unauthenticated,
   needsTeam,
   onboardingComplete,
+  unsupportedRole,
   ready,
 }
 
@@ -53,6 +54,7 @@ class SessionController extends ChangeNotifier {
   final PreferencesStorage _preferences;
   final String _defaultApiBaseUrl;
   late final ApiClient _apiClient;
+  Future<void> _tokenStorageQueue = Future<void>.value();
 
   late final AuthRepository authRepository;
   late final TeamRepository teamRepository;
@@ -72,6 +74,7 @@ class SessionController extends ChangeNotifier {
   String? _bootstrapError;
   Uint8List? _avatarBytes;
   bool _freshRegistrationCelebrationPending = false;
+  int _authEpoch = 0;
 
   SessionPhase get phase => _phase;
   UserProfile? get currentUser => _currentUser;
@@ -81,6 +84,7 @@ class SessionController extends ChangeNotifier {
   String? get bootstrapError => _bootstrapError;
   String get apiBaseUrl => _apiClient.baseUrl;
   Uint8List? get avatarBytes => _avatarBytes;
+  int get authEpoch => _authEpoch;
   bool get isAuthenticated => _accessToken != null && _currentUser != null;
 
   Team? get selectedTeam {
@@ -107,8 +111,28 @@ class SessionController extends ChangeNotifier {
     return team.isMemberForUser(user.id);
   }
 
+  SessionPhase _resolveAuthenticatedPhase({bool celebrate = false}) {
+    final user = _currentUser;
+    if (user == null) {
+      return _onboardingCompleted
+          ? SessionPhase.unauthenticated
+          : SessionPhase.onboarding;
+    }
+    if (!user.isStudent) {
+      return SessionPhase.unsupportedRole;
+    }
+    if (_teams.isEmpty) {
+      return SessionPhase.needsTeam;
+    }
+    if (celebrate) {
+      return SessionPhase.onboardingComplete;
+    }
+    return SessionPhase.ready;
+  }
+
   /// Bootstraps saved preferences and validates any stored bearer token via `/auth/me`.
   Future<void> bootstrap({bool navigateWhenDone = true}) async {
+    final startEpoch = _authEpoch;
     _isBootstrapping = true;
     _bootstrapError = null;
     notifyListeners();
@@ -128,20 +152,35 @@ class SessionController extends ChangeNotifier {
       if (storedToken != null && storedToken.isNotEmpty) {
         _accessToken = storedToken;
         try {
-          _currentUser = await authRepository.fetchMe(
+          final me = await authRepository.fetchMe(
             allowUnauthorizedCallback: false,
           );
-          _teams = await teamRepository.listTeams();
+          if (startEpoch != _authEpoch) return;
+
+          final teams = me.isStudent
+              ? await teamRepository.listTeams()
+              : const <Team>[];
+          if (startEpoch != _authEpoch) return;
+
+          _currentUser = me;
+          _teams = teams;
           if (_teams.isNotEmpty) {
-            _selectedTeamId ??= _teams.first.id;
+            if (_selectedTeamId == null ||
+                !_teams.any((t) => t.id == _selectedTeamId)) {
+              _selectedTeamId = _teams.first.id;
+            }
+          } else {
+            _selectedTeamId = null;
           }
-          await _refreshAvatarSilently();
+          await _refreshAvatarSilently(expectedAuthEpoch: startEpoch);
+          if (startEpoch != _authEpoch) return;
+
+          _authEpoch++;
           if (navigateWhenDone) {
-            _phase = _teams.isEmpty && (_currentUser?.isStudent ?? false)
-                ? SessionPhase.needsTeam
-                : SessionPhase.ready;
+            _phase = _resolveAuthenticatedPhase();
           }
         } on ApiException catch (e) {
+          if (startEpoch != _authEpoch) return;
           if (e.isUnauthorized) {
             await _clearSessionData();
             if (navigateWhenDone) {
@@ -165,15 +204,7 @@ class SessionController extends ChangeNotifier {
   }
 
   void proceedFromSplash() {
-    if (_accessToken != null && _currentUser != null) {
-      _phase = _teams.isEmpty && _currentUser!.isStudent
-          ? SessionPhase.needsTeam
-          : SessionPhase.ready;
-    } else {
-      _phase = _onboardingCompleted
-          ? SessionPhase.unauthenticated
-          : SessionPhase.onboarding;
-    }
+    _phase = _resolveAuthenticatedPhase();
     notifyListeners();
   }
 
@@ -190,28 +221,57 @@ class SessionController extends ChangeNotifier {
   }
 
   Future<void> signIn({required String email, required String password}) async {
-    final tokenResp = await authRepository.login(
-      email: email,
-      password: password,
-    );
-    _accessToken = tokenResp.accessToken;
-    await _tokenStorage.writeToken(tokenResp.accessToken);
-    _currentUser = await authRepository.fetchMe();
-    _teams = await teamRepository.listTeams();
-    _selectedTeamId = _teams.isNotEmpty ? _teams.first.id : null;
-    await _refreshAvatarSilently();
-    _onboardingCompleted = true;
-    await _preferences.setCompletedOnboarding(true);
-
-    if (_teams.isEmpty && _currentUser!.isStudent) {
-      _phase = SessionPhase.needsTeam;
-    } else if (_freshRegistrationCelebrationPending) {
-      _freshRegistrationCelebrationPending = false;
-      _phase = SessionPhase.onboardingComplete;
-    } else {
-      _phase = SessionPhase.ready;
+    if (_accessToken != null || _currentUser != null || _teams.isNotEmpty) {
+      await _clearSessionData();
+      notifyListeners();
     }
+    _bootstrapError = null;
+    final requestEpoch = ++_authEpoch;
     notifyListeners();
+
+    try {
+      final tokenResp = await authRepository.login(
+        email: email,
+        password: password,
+      );
+      if (requestEpoch != _authEpoch) return;
+
+      _accessToken = tokenResp.accessToken;
+      await _serializeTokenStorage(() async {
+        if (requestEpoch == _authEpoch) {
+          await _tokenStorage.writeToken(tokenResp.accessToken);
+        }
+      });
+      if (requestEpoch != _authEpoch) return;
+
+      final me = await authRepository.fetchMe();
+      if (requestEpoch != _authEpoch) return;
+      final teams = me.isStudent
+          ? await teamRepository.listTeams()
+          : const <Team>[];
+      if (requestEpoch != _authEpoch) return;
+
+      _currentUser = me;
+      _teams = teams;
+      _selectedTeamId = _teams.isNotEmpty ? _teams.first.id : null;
+      await _refreshAvatarSilently(expectedAuthEpoch: requestEpoch);
+      if (requestEpoch != _authEpoch) return;
+
+      _onboardingCompleted = true;
+      await _preferences.setCompletedOnboarding(true);
+      if (requestEpoch != _authEpoch) return;
+
+      final celebrate = _freshRegistrationCelebrationPending;
+      _freshRegistrationCelebrationPending = false;
+      _phase = _resolveAuthenticatedPhase(celebrate: celebrate);
+      notifyListeners();
+    } catch (_) {
+      if (requestEpoch != _authEpoch) return;
+      await _clearSessionData();
+      _phase = SessionPhase.unauthenticated;
+      notifyListeners();
+      rethrow;
+    }
   }
 
   Future<void> register({
@@ -231,30 +291,35 @@ class SessionController extends ChangeNotifier {
   }
 
   Future<Team> createTeam(String name) async {
+    final startEpoch = _authEpoch;
     final team = await teamRepository.createTeam(name);
+    if (startEpoch != _authEpoch) return team;
     _teams = [..._teams, team];
     _selectedTeamId = team.id;
-    _phase = _freshRegistrationCelebrationPending
-        ? SessionPhase.onboardingComplete
-        : SessionPhase.ready;
+    final celebrate = _freshRegistrationCelebrationPending;
     _freshRegistrationCelebrationPending = false;
+    _phase = _resolveAuthenticatedPhase(celebrate: celebrate);
     notifyListeners();
     return team;
   }
 
   void enterWorkspaceAfterCelebration() {
     _freshRegistrationCelebrationPending = false;
-    _phase = _teams.isEmpty && (_currentUser?.isStudent ?? false)
-        ? SessionPhase.needsTeam
-        : SessionPhase.ready;
+    _phase = _resolveAuthenticatedPhase();
     notifyListeners();
   }
 
   Future<void> refreshTeams() async {
-    _teams = await teamRepository.listTeams();
-    if (_teams.isNotEmpty &&
-        (_selectedTeamId == null ||
-            !_teams.any((t) => t.id == _selectedTeamId))) {
+    final user = _currentUser;
+    if (user == null || !user.isStudent) return;
+    final startEpoch = _authEpoch;
+    final teams = await teamRepository.listTeams();
+    if (startEpoch != _authEpoch) return;
+    _teams = teams;
+    if (_teams.isEmpty) {
+      _selectedTeamId = null;
+    } else if (_selectedTeamId == null ||
+        !_teams.any((t) => t.id == _selectedTeamId)) {
       _selectedTeamId = _teams.first.id;
     }
     if (_teams.isNotEmpty && _phase == SessionPhase.needsTeam) {
@@ -264,6 +329,7 @@ class SessionController extends ChangeNotifier {
   }
 
   void selectTeam(String teamId) {
+    if (_selectedTeamId == teamId) return;
     if (_teams.any((t) => t.id == teamId)) {
       _selectedTeamId = teamId;
       notifyListeners();
@@ -324,16 +390,31 @@ class SessionController extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<void> _refreshAvatarSilently() async {
+  Future<void> _refreshAvatarSilently({int? expectedAuthEpoch}) async {
+    final userId = _currentUser?.id;
     if (_currentUser?.hasAvatar != true) {
       _avatarBytes = null;
       return;
     }
     try {
-      _avatarBytes = await authRepository.fetchMyAvatarBytes();
+      final avatarBytes = await authRepository.fetchMyAvatarBytes();
+      if (_currentUser?.id != userId ||
+          (expectedAuthEpoch != null && expectedAuthEpoch != _authEpoch)) {
+        return;
+      }
+      _avatarBytes = avatarBytes;
     } catch (_) {
-      _avatarBytes = null;
+      if (_currentUser?.id == userId &&
+          (expectedAuthEpoch == null || expectedAuthEpoch == _authEpoch)) {
+        _avatarBytes = null;
+      }
     }
+  }
+
+  Future<void> _serializeTokenStorage(Future<void> Function() operation) {
+    final queued = _tokenStorageQueue.then<void>((_) => operation());
+    _tokenStorageQueue = queued.then<void>((_) {}, onError: (Object _) {});
+    return queued;
   }
 
   Future<void> updateApiBaseUrl(String? rawUrl) async {
@@ -354,6 +435,7 @@ class SessionController extends ChangeNotifier {
 
   Future<void> signOut() async {
     await _clearSessionData();
+    _bootstrapError = null;
     _phase = SessionPhase.unauthenticated;
     notifyListeners();
   }
@@ -367,12 +449,13 @@ class SessionController extends ChangeNotifier {
   }
 
   Future<void> _clearSessionData() async {
+    _authEpoch++;
     _accessToken = null;
     _currentUser = null;
     _teams = const [];
     _selectedTeamId = null;
     _avatarBytes = null;
     _freshRegistrationCelebrationPending = false;
-    await _tokenStorage.clearToken();
+    await _serializeTokenStorage(_tokenStorage.clearToken);
   }
 }

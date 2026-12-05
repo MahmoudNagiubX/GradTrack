@@ -31,10 +31,27 @@ class TaskUndoEntry {
 /// Manages team-scoped dashboard progress, milestones, submissions, tasks,
 /// calendar events, reminders, and personal focus sessions.
 class WorkspaceController extends ChangeNotifier {
-  WorkspaceController(this._session);
+  WorkspaceController(this._session) {
+    _syncSessionTracking();
+    _session.addListener(_handleSessionChanged);
+  }
 
   final SessionController _session;
 
+  bool _isDisposed = false;
+  int _trackedAuthEpoch = -1;
+  String? _trackedUserId;
+  String? _trackedTeamId;
+
+  int _userGeneration = 0;
+  int _teamGeneration = 0;
+  int _teamRefreshGeneration = 0;
+  int _remindersGeneration = 0;
+  int _focusGeneration = 0;
+  final Map<String, int> _milestoneRefreshGenerations = <String, int>{};
+
+  int? _loadedAuthEpoch;
+  String? _loadedUserId;
   String? _loadedTeamId;
   bool _isLoading = false;
   String? _errorMessage;
@@ -143,38 +160,179 @@ class WorkspaceController extends ChangeNotifier {
     notifyListeners();
   }
 
+  void _syncSessionTracking() {
+    _trackedAuthEpoch = _session.authEpoch;
+    _trackedUserId = _session.currentUser?.id;
+    _trackedTeamId = _session.selectedTeam?.id;
+  }
+
+  void _handleSessionChanged() {
+    if (_isDisposed) return;
+
+    final user = _session.currentUser;
+    final userId = user?.id;
+    final teamId = _session.selectedTeam?.id;
+    final authEpoch = _session.authEpoch;
+
+    final userOrSessionChanged =
+        user == null ||
+        !user.isStudent ||
+        authEpoch != _trackedAuthEpoch ||
+        userId != _trackedUserId;
+
+    if (userOrSessionChanged) {
+      _trackedAuthEpoch = authEpoch;
+      _trackedUserId = userId;
+      _trackedTeamId = teamId;
+      _clearAllState(notify: true);
+      return;
+    }
+
+    if (teamId != _trackedTeamId) {
+      _trackedTeamId = teamId;
+      _clearTeamScopedState(notify: true);
+    }
+  }
+
+  bool _isSameUserContext({
+    required int authEpoch,
+    required String? userId,
+    required int userGen,
+  }) {
+    if (_isDisposed) return false;
+    final user = _session.currentUser;
+    return user != null &&
+        user.isStudent &&
+        userId != null &&
+        user.id == userId &&
+        _session.authEpoch == authEpoch &&
+        _userGeneration == userGen;
+  }
+
+  bool _isSameTeamContext({
+    required int authEpoch,
+    required String userId,
+    required String teamId,
+    required int userGen,
+    required int teamGen,
+  }) {
+    if (!_isSameUserContext(
+      authEpoch: authEpoch,
+      userId: userId,
+      userGen: userGen,
+    )) {
+      return false;
+    }
+    return _session.selectedTeam?.id == teamId && _teamGeneration == teamGen;
+  }
+
+  bool _isActiveTeamRefresh({
+    required int authEpoch,
+    required String userId,
+    required String teamId,
+    required int userGen,
+    required int teamGen,
+    required int refreshGen,
+  }) {
+    return _isSameTeamContext(
+          authEpoch: authEpoch,
+          userId: userId,
+          teamId: teamId,
+          userGen: userGen,
+          teamGen: teamGen,
+        ) &&
+        _teamRefreshGeneration == refreshGen;
+  }
+
+  bool _isActiveMilestoneRefresh({
+    required int authEpoch,
+    required String userId,
+    required String teamId,
+    required int userGen,
+    required int teamGen,
+    required int refreshGen,
+    required String milestoneId,
+    required int milestoneGen,
+  }) {
+    return _isActiveTeamRefresh(
+          authEpoch: authEpoch,
+          userId: userId,
+          teamId: teamId,
+          userGen: userGen,
+          teamGen: teamGen,
+          refreshGen: refreshGen,
+        ) &&
+        _milestoneRefreshGenerations[milestoneId] == milestoneGen;
+  }
+
   Future<void> ensureLoaded({bool force = false}) async {
+    final user = _session.currentUser;
     final team = _session.selectedTeam;
-    if (team == null) {
+    if (user == null || !user.isStudent || team == null) {
       clear();
       return;
     }
-    if (!force && _loadedTeamId == team.id && _progress != null) {
+    if (!force &&
+        _loadedAuthEpoch == _session.authEpoch &&
+        _loadedUserId == user.id &&
+        _loadedTeamId == team.id &&
+        _progress != null) {
       return;
     }
     await refreshAll();
   }
 
   void clear() {
+    _syncSessionTracking();
+    _clearAllState(notify: true);
+  }
+
+  void _clearTeamScopedState({required bool notify}) {
+    _teamGeneration++;
+    _teamRefreshGeneration++;
+    _milestoneRefreshGenerations.clear();
+    _loadedAuthEpoch = null;
+    _loadedUserId = null;
     _loadedTeamId = null;
+    _isLoading = false;
+    _errorMessage = null;
     _progress = null;
     _milestones = const [];
     _submissionsByMilestone = const {};
     _latestReviewsByMilestone = const {};
     _tasks = const [];
-    _reminders = const [];
     _calendarItems = const [];
+    _busyTaskIds.clear();
+    _dismissUndo();
+    if (notify && !_isDisposed) {
+      notifyListeners();
+    }
+  }
+
+  void _clearAllState({required bool notify}) {
+    _userGeneration++;
+    _remindersGeneration++;
+    _focusGeneration++;
+    _reminders = const [];
     _focusSessions = const [];
     _selectedFocusSessionId = null;
-    _errorMessage = null;
-    _dismissUndo();
-    notifyListeners();
+    _clearTeamScopedState(notify: false);
+    if (notify && !_isDisposed) {
+      notifyListeners();
+    }
   }
 
   Future<void> refreshAll() async {
     final team = _session.selectedTeam;
     final user = _session.currentUser;
-    if (team == null || user == null) return;
+    if (team == null || user == null || !user.isStudent) return;
+
+    final userId = user.id;
+    final teamId = team.id;
+    final authEpoch = _session.authEpoch;
+    final userGen = _userGeneration;
+    final teamGen = _teamGeneration;
+    final refreshGen = ++_teamRefreshGeneration;
 
     _isLoading = true;
     _errorMessage = null;
@@ -190,43 +348,84 @@ class WorkspaceController extends ChangeNotifier {
       final endAt = startAt.add(const Duration(days: 90));
 
       final results = await Future.wait<dynamic>([
-        _session.progressRepository.getTeamProgress(team.id),
-        _session.milestoneRepository.listMilestones(team.id),
-        _session.taskRepository.listTasks(team.id),
+        _session.progressRepository.getTeamProgress(teamId),
+        _session.milestoneRepository.listMilestones(teamId),
+        _session.taskRepository.listTasks(teamId),
         _session.progressRepository.getTeamCalendar(
-          teamId: team.id,
+          teamId: teamId,
           startAt: startAt,
           endAt: endAt,
         ),
-        user.isStudent
-            ? _session.notificationRepository.listNotifications()
-            : Future.value(<ReminderItem>[]),
-        user.isStudent
-            ? _session.focusRepository.listSessions()
-            : Future.value(<FocusSession>[]),
+        _session.notificationRepository.listNotifications(),
+        _session.focusRepository.listSessions(),
       ]);
 
-      _loadedTeamId = team.id;
+      if (!_isActiveTeamRefresh(
+        authEpoch: authEpoch,
+        userId: userId,
+        teamId: teamId,
+        userGen: userGen,
+        teamGen: teamGen,
+        refreshGen: refreshGen,
+      )) {
+        return;
+      }
+
+      final loadedMilestones = results[1] as List<Milestone>;
+      _loadedAuthEpoch = authEpoch;
+      _loadedUserId = userId;
+      _loadedTeamId = teamId;
       _progress = results[0] as TeamProgressSummary;
-      _milestones = results[1] as List<Milestone>;
+      _milestones = loadedMilestones;
       _tasks = results[2] as List<TaskItem>;
       _calendarItems = results[3] as List<CalendarItem>;
       _reminders = results[4] as List<ReminderItem>;
       _focusSessions = results[5] as List<FocusSession>;
 
-      await _loadMilestoneDetails(team.id, _milestones);
+      await _loadMilestoneDetails(
+        teamId: teamId,
+        milestones: loadedMilestones,
+        authEpoch: authEpoch,
+        userId: userId,
+        userGen: userGen,
+        teamGen: teamGen,
+        refreshGen: refreshGen,
+      );
     } on ApiException catch (e) {
-      _errorMessage = e.message;
+      if (_isActiveTeamRefresh(
+        authEpoch: authEpoch,
+        userId: userId,
+        teamId: teamId,
+        userGen: userGen,
+        teamGen: teamGen,
+        refreshGen: refreshGen,
+      )) {
+        _errorMessage = e.message;
+      }
     } finally {
-      _isLoading = false;
-      notifyListeners();
+      if (_isActiveTeamRefresh(
+        authEpoch: authEpoch,
+        userId: userId,
+        teamId: teamId,
+        userGen: userGen,
+        teamGen: teamGen,
+        refreshGen: refreshGen,
+      )) {
+        _isLoading = false;
+        notifyListeners();
+      }
     }
   }
 
-  Future<void> _loadMilestoneDetails(
-    String teamId,
-    List<Milestone> milestones,
-  ) async {
+  Future<void> _loadMilestoneDetails({
+    required String teamId,
+    required List<Milestone> milestones,
+    required int authEpoch,
+    required String userId,
+    required int userGen,
+    required int teamGen,
+    required int refreshGen,
+  }) async {
     final subMap = <String, List<SubmissionVersion>>{};
     final reviewMap = <String, SupervisorReview?>{};
     await Future.wait(
@@ -235,6 +434,16 @@ class WorkspaceController extends ChangeNotifier {
           teamId: teamId,
           milestoneId: m.id,
         );
+        if (!_isActiveTeamRefresh(
+          authEpoch: authEpoch,
+          userId: userId,
+          teamId: teamId,
+          userGen: userGen,
+          teamGen: teamGen,
+          refreshGen: refreshGen,
+        )) {
+          return;
+        }
         subMap[m.id] = versions;
         if (versions.isNotEmpty) {
           final latest = versions.last;
@@ -248,43 +457,104 @@ class WorkspaceController extends ChangeNotifier {
         }
       }),
     );
+    if (!_isActiveTeamRefresh(
+      authEpoch: authEpoch,
+      userId: userId,
+      teamId: teamId,
+      userGen: userGen,
+      teamGen: teamGen,
+      refreshGen: refreshGen,
+    )) {
+      return;
+    }
     _submissionsByMilestone = subMap;
     _latestReviewsByMilestone = reviewMap;
   }
 
   Future<void> refreshMilestone(String milestoneId) async {
     final team = _session.selectedTeam;
-    if (team == null) return;
+    final user = _session.currentUser;
+    if (team == null || user == null || !user.isStudent) return;
+
+    final userId = user.id;
+    final teamId = team.id;
+    final authEpoch = _session.authEpoch;
+    final userGen = _userGeneration;
+    final teamGen = _teamGeneration;
+    final refreshGen = _teamRefreshGeneration;
+    final milestoneGen = (_milestoneRefreshGenerations[milestoneId] ?? 0) + 1;
+    _milestoneRefreshGenerations[milestoneId] = milestoneGen;
+
     final versions = await _session.milestoneRepository.listSubmissions(
-      teamId: team.id,
+      teamId: teamId,
       milestoneId: milestoneId,
     );
+    if (!_isActiveMilestoneRefresh(
+      authEpoch: authEpoch,
+      userId: userId,
+      teamId: teamId,
+      userGen: userGen,
+      teamGen: teamGen,
+      refreshGen: refreshGen,
+      milestoneId: milestoneId,
+      milestoneGen: milestoneGen,
+    )) {
+      return;
+    }
+
+    SupervisorReview? latestReview;
+    if (versions.isNotEmpty &&
+        versions.last.reviewStatus != ReviewStatus.pendingReview) {
+      latestReview = await _session.milestoneRepository.getReview(
+        teamId: teamId,
+        milestoneId: milestoneId,
+        versionId: versions.last.id,
+      );
+      if (!_isActiveMilestoneRefresh(
+        authEpoch: authEpoch,
+        userId: userId,
+        teamId: teamId,
+        userGen: userGen,
+        teamGen: teamGen,
+        refreshGen: refreshGen,
+        milestoneId: milestoneId,
+        milestoneGen: milestoneGen,
+      )) {
+        return;
+      }
+    }
+
+    final progress = await _session.progressRepository.getTeamProgress(teamId);
+    if (!_isActiveMilestoneRefresh(
+      authEpoch: authEpoch,
+      userId: userId,
+      teamId: teamId,
+      userGen: userGen,
+      teamGen: teamGen,
+      refreshGen: refreshGen,
+      milestoneId: milestoneId,
+      milestoneGen: milestoneGen,
+    )) {
+      return;
+    }
+
     final updatedSubs = Map<String, List<SubmissionVersion>>.from(
       _submissionsByMilestone,
     )..[milestoneId] = versions;
     final updatedReviews = Map<String, SupervisorReview?>.from(
       _latestReviewsByMilestone,
-    );
-    if (versions.isNotEmpty &&
-        versions.last.reviewStatus != ReviewStatus.pendingReview) {
-      updatedReviews[milestoneId] = await _session.milestoneRepository
-          .getReview(
-            teamId: team.id,
-            milestoneId: milestoneId,
-            versionId: versions.last.id,
-          );
-    } else {
-      updatedReviews[milestoneId] = null;
-    }
+    )..[milestoneId] = latestReview;
+
     _submissionsByMilestone = updatedSubs;
     _latestReviewsByMilestone = updatedReviews;
-    _progress = await _session.progressRepository.getTeamProgress(team.id);
+    _progress = progress;
     notifyListeners();
   }
 
   Future<TaskItem> setTaskStatus(TaskItem task, TaskStatus newStatus) async {
     final team = _session.selectedTeam;
-    if (team == null) {
+    final user = _session.currentUser;
+    if (team == null || user == null || !user.isStudent) {
       throw const ApiException(message: 'No active team selected.');
     }
     if (!canToggleTask(task)) {
@@ -295,21 +565,44 @@ class WorkspaceController extends ChangeNotifier {
     }
     if (task.status == newStatus) return task;
 
+    final userId = user.id;
+    final teamId = team.id;
+    final authEpoch = _session.authEpoch;
+    final userGen = _userGeneration;
+    final teamGen = _teamGeneration;
     final previousStatus = task.status;
     _busyTaskIds.add(task.id);
     notifyListeners();
 
     try {
       final updated = await _session.taskRepository.updateTaskStatus(
-        teamId: team.id,
+        teamId: teamId,
         taskId: task.id,
         status: newStatus,
       );
-      _tasks = _tasks.map((t) => t.id == task.id ? updated : t).toList();
-      _progress = await _session.progressRepository.getTeamProgress(team.id);
-      if (_session.currentUser?.isStudent ?? false) {
-        _reminders = await _session.notificationRepository.listNotifications();
+      if (!_isSameTeamContext(
+        authEpoch: authEpoch,
+        userId: userId,
+        teamId: teamId,
+        userGen: userGen,
+        teamGen: teamGen,
+      )) {
+        return updated;
       }
+      _tasks = _tasks.map((t) => t.id == task.id ? updated : t).toList();
+      final progress = await _session.progressRepository.getTeamProgress(
+        teamId,
+      );
+      if (!_isSameTeamContext(
+        authEpoch: authEpoch,
+        userId: userId,
+        teamId: teamId,
+        userGen: userGen,
+        teamGen: teamGen,
+      )) {
+        return updated;
+      }
+      _progress = progress;
 
       if (newStatus == TaskStatus.done) {
         final doneCount =
@@ -327,10 +620,28 @@ class WorkspaceController extends ChangeNotifier {
       } else if (_undoEntry?.taskId == updated.id) {
         _dismissUndo();
       }
+
+      final reminders = await _session.notificationRepository
+          .listNotifications();
+      if (_isSameUserContext(
+        authEpoch: authEpoch,
+        userId: userId,
+        userGen: userGen,
+      )) {
+        _reminders = reminders;
+      }
       return updated;
     } finally {
-      _busyTaskIds.remove(task.id);
-      notifyListeners();
+      if (_isSameTeamContext(
+        authEpoch: authEpoch,
+        userId: userId,
+        teamId: teamId,
+        userGen: userGen,
+        teamGen: teamGen,
+      )) {
+        _busyTaskIds.remove(task.id);
+        notifyListeners();
+      }
     }
   }
 
@@ -362,7 +673,9 @@ class WorkspaceController extends ChangeNotifier {
     _toastSequence++;
     _undoTimer = Timer(GtMotion.undoToastDuration, () {
       _undoEntry = null;
-      notifyListeners();
+      if (!_isDisposed) {
+        notifyListeners();
+      }
     });
   }
 
@@ -382,11 +695,18 @@ class WorkspaceController extends ChangeNotifier {
     String? milestoneId,
   }) async {
     final team = _session.selectedTeam;
-    if (team == null) {
+    final user = _session.currentUser;
+    if (team == null || user == null || !user.isStudent) {
       throw const ApiException(message: 'No active team selected.');
     }
+    final userId = user.id;
+    final teamId = team.id;
+    final authEpoch = _session.authEpoch;
+    final userGen = _userGeneration;
+    final teamGen = _teamGeneration;
+
     final created = await _session.taskRepository.createTask(
-      teamId: team.id,
+      teamId: teamId,
       title: title,
       assigneeId: assigneeId,
       description: description,
@@ -395,12 +715,38 @@ class WorkspaceController extends ChangeNotifier {
       estimatedMinutes: estimatedMinutes,
       milestoneId: milestoneId,
     );
-    _tasks = [..._tasks, created];
-    _progress = await _session.progressRepository.getTeamProgress(team.id);
-    if (_session.currentUser?.isStudent ?? false) {
-      _reminders = await _session.notificationRepository.listNotifications();
+    if (!_isSameTeamContext(
+      authEpoch: authEpoch,
+      userId: userId,
+      teamId: teamId,
+      userGen: userGen,
+      teamGen: teamGen,
+    )) {
+      return created;
     }
-    notifyListeners();
+    _tasks = [..._tasks, created];
+    final progress = await _session.progressRepository.getTeamProgress(teamId);
+    if (!_isSameTeamContext(
+      authEpoch: authEpoch,
+      userId: userId,
+      teamId: teamId,
+      userGen: userGen,
+      teamGen: teamGen,
+    )) {
+      return created;
+    }
+    _progress = progress;
+    final reminders = await _session.notificationRepository.listNotifications();
+    if (_isSameUserContext(
+      authEpoch: authEpoch,
+      userId: userId,
+      userGen: userGen,
+    )) {
+      _reminders = reminders;
+    }
+    if (!_isDisposed) {
+      notifyListeners();
+    }
     return created;
   }
 
@@ -410,18 +756,39 @@ class WorkspaceController extends ChangeNotifier {
     required bool isRevision,
   }) async {
     final team = _session.selectedTeam;
-    if (team == null) {
+    final user = _session.currentUser;
+    if (team == null || user == null || !user.isStudent) {
       throw const ApiException(message: 'No active team selected.');
     }
+    final userId = user.id;
+    final teamId = team.id;
+    final authEpoch = _session.authEpoch;
+    final userGen = _userGeneration;
+    final teamGen = _teamGeneration;
+
     final version = await _session.milestoneRepository.submitLink(
-      teamId: team.id,
+      teamId: teamId,
       milestoneId: milestoneId,
       url: url,
       isRevision: isRevision,
     );
+    if (!_isSameTeamContext(
+      authEpoch: authEpoch,
+      userId: userId,
+      teamId: teamId,
+      userGen: userGen,
+      teamGen: teamGen,
+    )) {
+      return version;
+    }
     await refreshMilestone(milestoneId);
-    if (_session.currentUser?.isStudent ?? false) {
-      _reminders = await _session.notificationRepository.listNotifications();
+    final reminders = await _session.notificationRepository.listNotifications();
+    if (_isSameUserContext(
+      authEpoch: authEpoch,
+      userId: userId,
+      userGen: userGen,
+    )) {
+      _reminders = reminders;
       notifyListeners();
     }
     return version;
@@ -434,26 +801,60 @@ class WorkspaceController extends ChangeNotifier {
     required bool isRevision,
   }) async {
     final team = _session.selectedTeam;
-    if (team == null) {
+    final user = _session.currentUser;
+    if (team == null || user == null || !user.isStudent) {
       throw const ApiException(message: 'No active team selected.');
     }
+    final userId = user.id;
+    final teamId = team.id;
+    final authEpoch = _session.authEpoch;
+    final userGen = _userGeneration;
+    final teamGen = _teamGeneration;
+
     final version = await _session.milestoneRepository.submitFile(
-      teamId: team.id,
+      teamId: teamId,
       milestoneId: milestoneId,
       filename: filename,
       bytes: bytes,
       isRevision: isRevision,
     );
+    if (!_isSameTeamContext(
+      authEpoch: authEpoch,
+      userId: userId,
+      teamId: teamId,
+      userGen: userGen,
+      teamGen: teamGen,
+    )) {
+      return version;
+    }
     await refreshMilestone(milestoneId);
-    if (_session.currentUser?.isStudent ?? false) {
-      _reminders = await _session.notificationRepository.listNotifications();
+    final reminders = await _session.notificationRepository.listNotifications();
+    if (_isSameUserContext(
+      authEpoch: authEpoch,
+      userId: userId,
+      userGen: userGen,
+    )) {
+      _reminders = reminders;
       notifyListeners();
     }
     return version;
   }
 
   Future<void> markReminderRead(String reminderId) async {
+    final user = _session.currentUser;
+    if (user == null || !user.isStudent) return;
+    final userId = user.id;
+    final authEpoch = _session.authEpoch;
+    final userGen = _userGeneration;
+
     final receipt = await _session.notificationRepository.markRead(reminderId);
+    if (!_isSameUserContext(
+      authEpoch: authEpoch,
+      userId: userId,
+      userGen: userGen,
+    )) {
+      return;
+    }
     _reminders = _reminders
         .map(
           (r) => r.id == reminderId
@@ -465,13 +866,43 @@ class WorkspaceController extends ChangeNotifier {
   }
 
   Future<void> refreshReminders() async {
-    if (!(_session.currentUser?.isStudent ?? false)) return;
-    _reminders = await _session.notificationRepository.listNotifications();
+    final user = _session.currentUser;
+    if (user == null || !user.isStudent) return;
+    final userId = user.id;
+    final authEpoch = _session.authEpoch;
+    final userGen = _userGeneration;
+    final remindersGen = ++_remindersGeneration;
+
+    final reminders = await _session.notificationRepository.listNotifications();
+    if (!_isSameUserContext(
+          authEpoch: authEpoch,
+          userId: userId,
+          userGen: userGen,
+        ) ||
+        _remindersGeneration != remindersGen) {
+      return;
+    }
+    _reminders = reminders;
     notifyListeners();
   }
 
   Future<FocusSession> startFocusSession({String? taskId}) async {
+    final user = _session.currentUser;
+    if (user == null || !user.isStudent) {
+      throw const ApiException(message: 'Student session required.');
+    }
+    final userId = user.id;
+    final authEpoch = _session.authEpoch;
+    final userGen = _userGeneration;
+
     final created = await _session.focusRepository.startSession(taskId: taskId);
+    if (!_isSameUserContext(
+      authEpoch: authEpoch,
+      userId: userId,
+      userGen: userGen,
+    )) {
+      return created;
+    }
     _focusSessions = [created, ..._focusSessions];
     _selectedFocusSessionId = created.id;
     notifyListeners();
@@ -479,29 +910,86 @@ class WorkspaceController extends ChangeNotifier {
   }
 
   Future<FocusSession> pauseFocusSession(String sessionId) async {
+    final user = _session.currentUser;
+    if (user == null || !user.isStudent) {
+      throw const ApiException(message: 'Student session required.');
+    }
+    final userId = user.id;
+    final authEpoch = _session.authEpoch;
+    final userGen = _userGeneration;
+
     final updated = await _session.focusRepository.pauseSession(sessionId);
-    _replaceFocusSession(updated);
+    if (_isSameUserContext(
+      authEpoch: authEpoch,
+      userId: userId,
+      userGen: userGen,
+    )) {
+      _replaceFocusSession(updated);
+    }
     return updated;
   }
 
   Future<FocusSession> resumeFocusSession(String sessionId) async {
+    final user = _session.currentUser;
+    if (user == null || !user.isStudent) {
+      throw const ApiException(message: 'Student session required.');
+    }
+    final userId = user.id;
+    final authEpoch = _session.authEpoch;
+    final userGen = _userGeneration;
+
     final updated = await _session.focusRepository.resumeSession(sessionId);
-    _replaceFocusSession(updated);
+    if (_isSameUserContext(
+      authEpoch: authEpoch,
+      userId: userId,
+      userGen: userGen,
+    )) {
+      _replaceFocusSession(updated);
+    }
     return updated;
   }
 
   Future<FocusSession> finishFocusSession(String sessionId) async {
-    final updated = await _session.focusRepository.finishSession(sessionId);
-    if (_selectedFocusSessionId == sessionId) {
-      _selectedFocusSessionId = null;
+    final user = _session.currentUser;
+    if (user == null || !user.isStudent) {
+      throw const ApiException(message: 'Student session required.');
     }
-    _replaceFocusSession(updated);
+    final userId = user.id;
+    final authEpoch = _session.authEpoch;
+    final userGen = _userGeneration;
+
+    final updated = await _session.focusRepository.finishSession(sessionId);
+    if (_isSameUserContext(
+      authEpoch: authEpoch,
+      userId: userId,
+      userGen: userGen,
+    )) {
+      if (_selectedFocusSessionId == sessionId) {
+        _selectedFocusSessionId = null;
+      }
+      _replaceFocusSession(updated);
+    }
     return updated;
   }
 
   Future<void> refreshFocusSessions() async {
-    if (!(_session.currentUser?.isStudent ?? false)) return;
-    _focusSessions = await _session.focusRepository.listSessions();
+    final user = _session.currentUser;
+    if (user == null || !user.isStudent) return;
+    final userId = user.id;
+    final authEpoch = _session.authEpoch;
+    final userGen = _userGeneration;
+    final focusGen = ++_focusGeneration;
+
+    final sessions = await _session.focusRepository.listSessions();
+    if (!_isSameUserContext(
+          authEpoch: authEpoch,
+          userId: userId,
+          userGen: userGen,
+        ) ||
+        _focusGeneration != focusGen) {
+      return;
+    }
+    _focusSessions = sessions;
     notifyListeners();
   }
 
@@ -520,6 +1008,8 @@ class WorkspaceController extends ChangeNotifier {
 
   @override
   void dispose() {
+    _isDisposed = true;
+    _session.removeListener(_handleSessionChanged);
     _undoTimer?.cancel();
     super.dispose();
   }

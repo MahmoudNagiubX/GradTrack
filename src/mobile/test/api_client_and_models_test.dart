@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -138,6 +139,40 @@ void main() {
         ),
       );
       expect(unauthorizedTriggered, isTrue);
+    });
+
+    test('stale HTTP 401 does not sign out a replacement account', () async {
+      final requestStarted = Completer<void>();
+      final releaseResponse = Completer<void>();
+      var currentToken = 'token-alice';
+      var unauthorizedTriggered = false;
+      final client = ApiClient(
+        baseUrl: 'http://127.0.0.1:8000',
+        httpClient: MockClient((request) async {
+          expect(request.headers['Authorization'], 'Bearer token-alice');
+          requestStarted.complete();
+          await releaseResponse.future;
+          return http.Response('{"detail":"expired"}', 401);
+        }),
+        tokenProvider: () => currentToken,
+        onUnauthorized: () async {
+          unauthorizedTriggered = true;
+        },
+      );
+
+      final pendingRequest = client.getJson('/teams/team-1');
+      await requestStarted.future;
+      currentToken = 'token-bob';
+      releaseResponse.complete();
+
+      await expectLater(
+        pendingRequest,
+        throwsA(
+          isA<ApiException>().having((e) => e.isUnauthorized, '401', true),
+        ),
+      );
+      expect(unauthorizedTriggered, isFalse);
+      expect(currentToken, 'token-bob');
     });
 
     test(

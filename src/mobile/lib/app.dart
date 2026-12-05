@@ -13,6 +13,7 @@ import 'ui/screens/onboarding_complete_screen.dart';
 import 'ui/screens/onboarding_screen.dart';
 import 'ui/screens/splash_screen.dart';
 import 'ui/screens/team_setup_screen.dart';
+import 'ui/screens/unsupported_role_screen.dart';
 
 /// Root GradTrack Mobile Companion widget.
 class GradTrackApp extends StatefulWidget {
@@ -91,26 +92,59 @@ class _GradTrackAppState extends State<GradTrackApp> {
                 session: _session,
               );
             case SessionPhase.needsTeam:
-              screen = TeamSetupScreen(
-                key: const ValueKey('phase_needs_team'),
-                session: _session,
-              );
+              if (_session.currentUser != null &&
+                  !_session.currentUser!.isStudent) {
+                screen = UnsupportedRoleScreen(
+                  key: const ValueKey('phase_unsupported_role'),
+                  session: _session,
+                );
+              } else {
+                screen = TeamSetupScreen(
+                  key: const ValueKey('phase_needs_team'),
+                  session: _session,
+                );
+              }
             case SessionPhase.onboardingComplete:
               final user = _session.currentUser;
-              final team = _session.selectedTeam;
-              screen = OnboardingCompleteScreen(
-                key: const ValueKey('phase_onboarding_complete'),
-                displayName: user?.displayName ?? 'Student',
-                teamName: team?.name ?? 'Your Team',
-                isTeamLeader: _session.isCurrentUserTeamLeader,
-                onContinue: _session.enterWorkspaceAfterCelebration,
+              if (user != null && !user.isStudent) {
+                screen = UnsupportedRoleScreen(
+                  key: const ValueKey('phase_unsupported_role'),
+                  session: _session,
+                );
+              } else {
+                final team = _session.selectedTeam;
+                screen = OnboardingCompleteScreen(
+                  key: const ValueKey('phase_onboarding_complete'),
+                  displayName: user?.displayName ?? 'Student',
+                  teamName: team?.name ?? 'Your Team',
+                  isTeamLeader: _session.isCurrentUserTeamLeader,
+                  onContinue: _session.enterWorkspaceAfterCelebration,
+                );
+              }
+            case SessionPhase.unsupportedRole:
+              screen = UnsupportedRoleScreen(
+                key: const ValueKey('phase_unsupported_role'),
+                session: _session,
               );
             case SessionPhase.ready:
-              screen = MainShellScreen(
-                key: const ValueKey('phase_ready'),
-                session: _session,
-                workspace: _workspace,
-              );
+              final user = _session.currentUser;
+              if (user == null) {
+                screen = AuthScreen(
+                  key: const ValueKey('phase_auth'),
+                  session: _session,
+                );
+              } else if (!user.isStudent) {
+                screen = UnsupportedRoleScreen(
+                  key: const ValueKey('phase_unsupported_role'),
+                  session: _session,
+                );
+              } else {
+                screen = MainShellScreen(
+                  key: const ValueKey('phase_ready'),
+                  session: _session,
+                  workspace: _workspace,
+                );
+              }
           }
 
           return AnimatedSwitcher(
