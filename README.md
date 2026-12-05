@@ -1,7 +1,7 @@
 # GradTrack
 A full-stack graduation project management platform featuring a React web dashboard, Flutter mobile companion, collaborative task management, milestone tracking, supervisor reviews, analytics, and smart notifications.
 
-## Backend setup - Phases 0-8
+## Backend setup - Phases 0-9
 
 The FastAPI backend provides process and database health endpoints, a migration-managed PostgreSQL persistence foundation, manual student registration with Argon2id password hashing and short-lived JWT bearer access tokens, team creation and membership, supervisor assignment, team-scoped milestone and deadline APIs, and first-version file or HTTPS-link milestone submissions, supervisor reviews, feedback, approval, and returned-version revisions with immutable deadline snapshots.
 
@@ -91,7 +91,7 @@ OpenAPI documentation is available at <http://127.0.0.1:8000/docs>. Authenticati
 
 Send the login token in `Authorization: Bearer <access_token>` when calling `/auth/me`. Password hashes and plaintext passwords are never included in response schemas. Unknown accounts and wrong passwords use the same generic login error. A disabled account cannot log in or use a previously issued token. The shared auth module also provides server-side system-role and team-membership/leader dependencies for protected routes; no public supervisor/coordinator provisioning or role-elevation endpoint exists. Privileged-role accounts are created only by synthetic database fixtures in tests.
 
-Passwords must contain 16–128 Unicode characters. The API accepts passphrases of 64 or more characters, Unicode, and spaces, and preserves password input exactly without trimming or truncating it. No uppercase/lowercase/digit/symbol combination is required. No reliable offline compromised-password blocklist is present in this repository, so GT-53 does not add one or introduce another dependency.
+Passwords must contain 16â€“128 Unicode characters. The API accepts passphrases of 64 or more characters, Unicode, and spaces, and preserves password input exactly without trimming or truncating it. No uppercase/lowercase/digit/symbol combination is required. No reliable offline compromised-password blocklist is present in this repository, so GT-53 does not add one or introduce another dependency.
 
 ### Team and supervisor APIs
 
@@ -138,7 +138,7 @@ Example request bodies:
 
 `due_at` must include a timezone offset. The API stores and returns it in UTC. Each response includes a derived `deadline_status`: `scheduled` when more than seven days remain, `due_soon` when the deadline is in the next seven days or is exactly at the current instant, and `overdue` only after the deadline has passed. This planning state is not persisted and is separate from Phase 5A's submission lateness and review state.
 
-### Milestone submission APIs — Phase 5A
+### Milestone submission APIs â€” Phase 5A
 
 Only an active student who currently belongs to the milestone's team can create its first submission. A milestone can have one initial submission in this phase; a second attempt returns `409` and cannot replace the accepted version. Team members, the currently assigned supervisor, and a coordinator can list/read versions within their authorized team scope. Coordinator access is temporarily global for the single-programme pilot because the schema has no `Programme` entity. A former supervisor loses access after reassignment.
 
@@ -207,7 +207,7 @@ The review workflow uses the existing submission thread and private storage. The
 
 A pending version cannot be replaced. A returned version can receive one new link or file version, which returns the thread to `pending_review`; each version retains its own review status and feedback. Approval is final. Every version keeps its own submission timestamp, deadline snapshot, and late flag. Review and revision operations lock the submission thread before changing its state, and PostgreSQL prevents edits or deletion of review and version history. Existing secure download authorization applies to revised files as well.
 
-### Team Task Management APIs — Phase 6A
+### Team Task Management APIs â€” Phase 6A
 
 Phase 6A implements team-scoped task management, assignment, progress updates, one-level subtasks, checklists, and append-only audit activity.
 
@@ -217,7 +217,7 @@ Phase 6A implements team-scoped task management, assignment, progress updates, o
 | `GET /teams/{team_id}/tasks/{task_id}` | Current team viewer | Detailed task view including child subtasks and ordered checklist items. |
 | `POST /teams/{team_id}/tasks` | Active team leader | Creates and assigns task to an active student member of the same team; optional same-team milestone and 1-level parent task. |
 | `PATCH /teams/{team_id}/tasks/{task_id}` | Active team leader | Updates task metadata, priority, due date, estimated minutes, milestone, parent, or reassigns task. |
-| `PATCH /teams/{team_id}/tasks/{task_id}/status` | Assignee or team leader | Updates progress (`todo` ↔ `in_progress` ↔ `done`); marks completion timestamp/actor; reopening clears completion metadata. |
+| `PATCH /teams/{team_id}/tasks/{task_id}/status` | Assignee or team leader | Updates progress (`todo` â†” `in_progress` â†” `done`); marks completion timestamp/actor; reopening clears completion metadata. |
 | `GET /teams/{team_id}/tasks/{task_id}/activity` | Current team viewer | Chronological immutable audit history of task mutations. |
 | `POST /teams/{team_id}/tasks/{task_id}/checklist` | Active team leader | Adds a checklist item to a task. |
 | `PATCH /teams/{team_id}/tasks/{task_id}/checklist/{item_id}` | Assignee or team leader | Marks checklist item done/incomplete; leader may also edit text. |
@@ -242,14 +242,14 @@ Example status change payload:
 }
 ```
 
-### Team Task Collaboration APIs — Phase 6B
+### Team Task Collaboration APIs â€” Phase 6B
 
 Phase 6B introduces team-scoped task comments and validated private file/image attachments with authorized streaming downloads.
 
 | Request | Permission | Behavior |
 |---|---|---|
 | `GET /teams/{team_id}/tasks/{task_id}/comments` | Current team viewer | Lists chronological comments on a task with author attribution and UTC timestamps. |
-| `POST /teams/{team_id}/tasks/{task_id}/comments` | Active team student member | Posts an append-only comment (1–2000 chars trimmed); records `comment_added` activity. |
+| `POST /teams/{team_id}/tasks/{task_id}/comments` | Active team student member | Posts an append-only comment (1â€“2000 chars trimmed); records `comment_added` activity. |
 | `GET /teams/{team_id}/tasks/{task_id}/attachments` | Current team viewer | Lists metadata for private attachments (original filename, size, media type, uploader). |
 | `POST /teams/{team_id}/tasks/{task_id}/attachments` | Active team student member | Uploads a validated private file or image (up to 20 MiB); records `attachment_uploaded` activity. |
 | `GET /teams/{team_id}/tasks/{task_id}/attachments/{attachment_id}/download` | Current team viewer | Private streaming download with `nosniff`, `no-store`, and RFC 5987 `Content-Disposition`. |
@@ -261,7 +261,7 @@ Example comment payload:
 }
 ```
 
-### Timeline / Calendar Data and Progress Dashboards — Phase 7A
+### Timeline / Calendar Data and Progress Dashboards â€” Phase 7A
 
 Phase 7A introduces unified timeline calendar data and derived progress summaries for student teams and assigned supervisors. All metrics are computed dynamically from existing tables without adding database tables or scheduled aggregation jobs.
 
@@ -351,7 +351,7 @@ Example team progress summary:
 }
 ```
 
-### In-App Deadline Reminders — Phase 7B
+### In-App Deadline Reminders â€” Phase 7B
 
 Phase 7B provides pull-based in-app deadline reminders and read receipts for active student team members. Reminder notifications are derived dynamically from existing tasks and milestones on-the-fly when the app opens or refreshes.
 
@@ -381,20 +381,56 @@ Example reminder payload:
 ]
 ```
 
-### Focus Sessions — Phase 8 / GT-34
+### Focus Sessions â€” Phase 8 / GT-34
 
 Focus sessions are personal records owned by the authenticated student. A session may be linked to a task only when the student is currently a member of that task's team. The API records lifecycle timestamps on the server in UTC, permits more than one running session per student, excludes paused intervals, and freezes the active duration when a session is finished. Durations are returned in seconds and integer microseconds.
 
 | Request | Permission | Behavior |
 |---|---|---|
 | `POST /focus-sessions` | Student | Starts a running session. Send `{}` or omit the body for an unlinked session; optionally send `{"task_id":"TASK_UUID"}`. |
-| `GET /focus-sessions?limit=50&offset=0` | Student | Returns only the caller's history, newest first, with current or final active duration. `limit` is 1–100. |
+| `GET /focus-sessions?limit=50&offset=0` | Student | Returns only the caller's history, newest first, with current or final active duration. `limit` is 1â€“100. |
 | `GET /focus-sessions/{session_id}` | Owner | Reads one of the caller's sessions; another user's session returns 404. |
 | `POST /focus-sessions/{session_id}/pause` | Owner | Pauses a running session. |
 | `POST /focus-sessions/{session_id}/resume` | Owner | Resumes a paused session and excludes its pause interval. |
 | `POST /focus-sessions/{session_id}/finish` | Owner | Finishes a running or paused session and stores its final active duration. |
 
 Sessions transition through `running`, `paused`, and `finished`. Invalid transitions return 409. Finished sessions cannot be changed. The API does not accept client-provided durations or lifecycle timestamps. Daily/weekly summaries and Pomodoro work/break scheduling are not part of this backend task.
+
+### Hardware inventory and purchase APIs - GT-35
+
+Inventory is scoped to a team. Current team members can list and read that team's items, read its budget summary, update procurement status, and upload/list/download item attachments. Only the current team leader can create, edit item details, or delete items. Attempts to use another team's inventory are denied.
+
+| Request | Permission | Behavior |
+|---|---|---|
+| `GET /teams/{team_id}/inventory` | Current team member | Lists items; optional `?status=planned` filter. |
+| `POST /teams/{team_id}/inventory` | Team leader | Creates an item with quantity, optional unit/date/supplier/product URL, status, and expected/actual per-unit costs. |
+| `GET /teams/{team_id}/inventory/{item_id}` | Current team member | Reads item details and creator/updater attribution. |
+| `PATCH /teams/{team_id}/inventory/{item_id}` | Team leader | Updates item details. |
+| `PATCH /teams/{team_id}/inventory/{item_id}/status` | Current team member | Updates procurement status to `planned`, `ordered`, `received`, or `used`. |
+| `DELETE /teams/{team_id}/inventory/{item_id}` | Team leader | Deletes the item and its attachment records; privately stored files are removed after the database commit. |
+| `GET /teams/{team_id}/inventory/summary` | Current team member | Returns expected and actual costs overall and by status. |
+| `POST /teams/{team_id}/inventory/{item_id}/attachments` | Current team member | Uploads one validated file using the existing private-storage configuration. |
+| `GET /teams/{team_id}/inventory/{item_id}/attachments` | Current team member | Lists attachment metadata without storage paths or keys. |
+| `GET /teams/{team_id}/inventory/{item_id}/attachments/{attachment_id}/download` | Current team member | Streams the file with private cache and `nosniff` headers. |
+
+Example item request:
+
+```json
+{
+  "name": "ESP32 development board",
+  "description": "Main controller for the prototype",
+  "quantity": "2",
+  "unit": "pcs",
+  "purchase_date": "2026-11-30",
+  "status": "planned",
+  "supplier": "Example Electronics",
+  "expected_unit_cost": "15.25",
+  "actual_unit_cost": null,
+  "product_url": "https://example.com/catalog/esp32"
+}
+```
+
+Expected and actual costs are per-unit decimal values. Each line total is `quantity Ã— unit cost`, rounded to two decimal places with half-up rounding; a missing cost contributes zero. Private uploads use `GRADTRACK_PRIVATE_UPLOAD_DIR`, existing file-type/content validation, and a 20 MiB file limit. Downloads require current team membership.
 
 ### Configuration
 
@@ -411,7 +447,7 @@ Configuration is read from environment variables. Defaults are safe for local de
 
 For example, in PowerShell set `$env:GRADTRACK_DEBUG = "true"` before starting Uvicorn to enable local debug mode. Do not commit `.env` files or real database credentials.
 
-### Phases 1–8 schema
+### Phases 1â€“8 schema
 
 - `users` stores UUID keys, lowercase/trimmed unique email, password-hash storage, a nonempty display name, active state, and timezone-aware timestamps. Allowed system roles are `student`, `supervisor`, and `coordinator`.
 - `teams` stores UUID keys and nonblank names. A team can be unassigned.
@@ -424,14 +460,18 @@ For example, in PowerShell set `$env:GRADTRACK_DEBUG = "true"` before starting U
 - `tasks` stores team-owned tasks with trimmed title, optional description, status (`todo`, `in_progress`, `done`), priority (`low`, `medium`, `high`), creator, active student member assignee, last updater, completion actor and timestamp, optional UTC deadline, bounded estimated minutes, nullable same-team milestone link, and nullable one-level same-team parent task link.
 - `task_checklist_items` stores simple checklist items with task foreign key, nonblank item text, completion boolean, creator, completer, and server timestamps.
 - `task_activities` stores immutable chronological audit entries tracking creation, assignment/reassignment, status transitions/reopening, metadata updates, checklist additions/modifications, comment additions, and attachment uploads. A PostgreSQL trigger prevents mutation or deletion.
-- `task_comments` stores append-only comments posted by active team student members with trimmed content (1–2000 chars), author foreign key, and server UTC timestamps.
+- `task_comments` stores append-only comments posted by active team student members with trimmed content (1â€“2000 chars), author foreign key, and server UTC timestamps.
 - `task_attachments` stores validated private file/image attachments with task foreign key, uploader foreign key, opaque 64-character storage key, original filename, bounded file size (<= 20 MiB), media type, and server UTC timestamps.
 - `notification_read_receipts` stores persistent read receipts for derived deadline reminders with user foreign key, deterministic reminder UUID, and UTC read timestamp with primary key `(user_id, reminder_id)`.
 - `focus_sessions` stores a student's private session, optional task association, UTC lifecycle timestamps, cumulative paused microseconds, and finalized active microseconds. Multiple sessions may be running concurrently; deleting a task clears the optional association without deleting history.
+- `inventory_items` stores team-owned hardware and purchases, positive `NUMERIC(12,3)` quantities, `NUMERIC(12,2)` expected/actual per-unit costs, supported procurement status, optional purchase details, creator/updater references, and UTC timestamps.
+- `inventory_attachments` stores validated private attachment metadata with item/uploader references, opaque storage keys, original filenames, file sizes capped at 20 MiB, media types, and UTC timestamps. Attachment downloads are authorized through the item's current team membership.
 
 Phase 7B derives deadline notifications dynamically on-the-fly and persists only read receipts, avoiding duplicate notification storage and maintaining perfect freshness across deadline adjustments.
 
 Phase 8 calculates live duration from server timestamps and stores a final active duration when a session ends; client-supplied duration is never accepted.
+
+Phase 9 calculates expected and actual inventory totals from decimal per-unit costs multiplied by quantity.
 
 ### Tests and code checks
 

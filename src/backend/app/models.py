@@ -1,17 +1,20 @@
 """Core SQLAlchemy models for users, teams, memberships, and assignments."""
 
-from datetime import datetime
+from datetime import date, datetime
+from decimal import Decimal
 from uuid import UUID, uuid4
 
 from sqlalchemy import (
     BigInteger,
     Boolean,
     CheckConstraint,
+    Date,
     DateTime,
     ForeignKey,
     Identity,
     Index,
     Integer,
+    Numeric,
     String,
     Text,
     UniqueConstraint,
@@ -697,6 +700,150 @@ class FocusSession(Base):
         nullable=False,
         server_default=func.now(),
         onupdate=func.now(),
+    )
+
+
+class InventoryItem(Base):
+    """A team's planned or purchased component and per-unit cost details."""
+
+    __tablename__ = "inventory_items"
+    __table_args__ = (
+        CheckConstraint(
+            "length(btrim(name)) > 0 AND name = btrim(name) AND length(name) <= 200",
+            name="ck_inventory_items_name",
+        ),
+        CheckConstraint(
+            "quantity > 0 AND quantity < 'Infinity'::numeric",
+            name="ck_inventory_items_quantity_positive",
+        ),
+        CheckConstraint(
+            "status IN ('planned', 'ordered', 'received', 'used')",
+            name="ck_inventory_items_status",
+        ),
+        CheckConstraint(
+            "expected_unit_cost IS NULL OR "
+            "(expected_unit_cost >= 0 AND expected_unit_cost < 'Infinity'::numeric)",
+            name="ck_inventory_items_expected_cost_nonnegative",
+        ),
+        CheckConstraint(
+            "actual_unit_cost IS NULL OR "
+            "(actual_unit_cost >= 0 AND actual_unit_cost < 'Infinity'::numeric)",
+            name="ck_inventory_items_actual_cost_nonnegative",
+        ),
+        CheckConstraint(
+            "unit IS NULL OR (length(btrim(unit)) > 0 AND length(unit) <= 32)",
+            name="ck_inventory_items_unit_nonempty",
+        ),
+        CheckConstraint(
+            "supplier IS NULL OR "
+            "(length(btrim(supplier)) > 0 AND length(supplier) <= 200)",
+            name="ck_inventory_items_supplier_nonempty",
+        ),
+        CheckConstraint(
+            "product_url IS NULL OR "
+            "(length(btrim(product_url)) > 0 AND length(product_url) <= 2048)",
+            name="ck_inventory_items_product_url_nonempty",
+        ),
+        Index("ix_inventory_items_team_status", "team_id", "status"),
+    )
+
+    id: Mapped[UUID] = mapped_column(
+        Uuid(as_uuid=True), primary_key=True, default=uuid4
+    )
+    team_id: Mapped[UUID] = mapped_column(
+        Uuid(as_uuid=True),
+        ForeignKey("teams.id", name="fk_inventory_items_team"),
+        nullable=False,
+    )
+    name: Mapped[str] = mapped_column(String(200), nullable=False)
+    description: Mapped[str | None] = mapped_column(Text, nullable=True)
+    quantity: Mapped[Decimal] = mapped_column(Numeric(12, 3), nullable=False)
+    unit: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    purchase_date: Mapped[date | None] = mapped_column(Date(), nullable=True)
+    status: Mapped[str] = mapped_column(
+        String(16), nullable=False, default="planned", server_default="planned"
+    )
+    supplier: Mapped[str | None] = mapped_column(String(200), nullable=True)
+    expected_unit_cost: Mapped[Decimal | None] = mapped_column(
+        Numeric(12, 2), nullable=True
+    )
+    actual_unit_cost: Mapped[Decimal | None] = mapped_column(
+        Numeric(12, 2), nullable=True
+    )
+    product_url: Mapped[str | None] = mapped_column(String(2048), nullable=True)
+    created_by: Mapped[UUID] = mapped_column(
+        Uuid(as_uuid=True),
+        ForeignKey("users.id", name="fk_inventory_items_created_by"),
+        nullable=False,
+    )
+    updated_by: Mapped[UUID] = mapped_column(
+        Uuid(as_uuid=True),
+        ForeignKey("users.id", name="fk_inventory_items_updated_by"),
+        nullable=False,
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        nullable=False,
+        server_default=func.now(),
+        onupdate=func.now(),
+    )
+
+
+class InventoryAttachment(Base):
+    """A validated private file attached to a team's inventory item."""
+
+    __tablename__ = "inventory_attachments"
+    __table_args__ = (
+        CheckConstraint(
+            "file_size_bytes > 0 AND file_size_bytes <= 20971520",
+            name="ck_inventory_attachments_file_size",
+        ),
+        CheckConstraint(
+            "length(btrim(original_filename)) > 0",
+            name="ck_inventory_attachments_filename_nonempty",
+        ),
+        CheckConstraint(
+            "length(storage_key) = 32",
+            name="ck_inventory_attachments_storage_key_length",
+        ),
+        CheckConstraint(
+            "length(btrim(media_type)) > 0",
+            name="ck_inventory_attachments_media_type_nonempty",
+        ),
+        Index(
+            "ix_inventory_attachments_item_created",
+            "inventory_item_id",
+            "created_at",
+            "id",
+        ),
+    )
+
+    id: Mapped[UUID] = mapped_column(
+        Uuid(as_uuid=True), primary_key=True, default=uuid4
+    )
+    inventory_item_id: Mapped[UUID] = mapped_column(
+        Uuid(as_uuid=True),
+        ForeignKey(
+            "inventory_items.id",
+            name="fk_inventory_attachments_item",
+            ondelete="CASCADE",
+        ),
+        nullable=False,
+    )
+    uploader_id: Mapped[UUID] = mapped_column(
+        Uuid(as_uuid=True),
+        ForeignKey("users.id", name="fk_inventory_attachments_uploader"),
+        nullable=False,
+    )
+    storage_key: Mapped[str] = mapped_column(String(64), nullable=False)
+    original_filename: Mapped[str] = mapped_column(String(255), nullable=False)
+    file_size_bytes: Mapped[int] = mapped_column(Integer, nullable=False)
+    media_type: Mapped[str] = mapped_column(String(127), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
     )
 
 

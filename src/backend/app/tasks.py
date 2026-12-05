@@ -2,21 +2,18 @@
 
 import logging
 import re
-from collections.abc import AsyncIterator, Iterator
+from collections.abc import Iterator
 from datetime import datetime, timezone
 from typing import Annotated, BinaryIO, Literal
 from urllib.parse import quote
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 from fastapi.responses import StreamingResponse
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.orm import Session
 from starlette.background import BackgroundTask
-from starlette.datastructures import FormData, UploadFile
-from starlette.exceptions import HTTPException as StarletteHTTPException
-from starlette.formparsers import MultiPartException, MultiPartParser
 
 from app.auth import CurrentUser, get_current_team_membership
 from app.config import Settings
@@ -31,6 +28,7 @@ from app.models import (
     TeamMembership,
     User,
 )
+from app.multipart_uploads import FileUpload
 from app.schemas import (
     TaskActivityResponse,
     TaskAttachmentResponse,
@@ -47,8 +45,6 @@ from app.schemas import (
     _normalize_aware_utc,
 )
 from app.submission_storage import (
-    MAX_FILE_SIZE_BYTES,
-    MAX_MULTIPART_OVERHEAD_BYTES,
     FileValidationError,
     PrivateStorageUnavailable,
     StagedUpload,
@@ -757,77 +753,6 @@ def _require_team_student_member(
             detail=f"Only team student members can {action_label}",
         )
     return membership
-
-
-class UploadRequestTooLarge(Exception):
-    """The complete multipart body exceeded the bounded parser allowance."""
-
-
-async def _single_file_upload(request: Request) -> AsyncIterator[UploadFile]:
-    """Parse only one `file` part and close its temporary upload after the route."""
-    content_length = request.headers.get("content-length")
-    if content_length is not None:
-        try:
-            declared_length = int(content_length)
-        except ValueError:
-            declared_length = 0
-        if declared_length > MAX_FILE_SIZE_BYTES + MAX_MULTIPART_OVERHEAD_BYTES:
-            raise HTTPException(
-                status_code=status.HTTP_413_CONTENT_TOO_LARGE,
-                detail="The uploaded file exceeds the 20 MiB limit",
-            )
-
-    async def bounded_stream() -> AsyncIterator[bytes]:
-        received_bytes = 0
-        async for chunk in request.stream():
-            received_bytes += len(chunk)
-            if received_bytes > MAX_FILE_SIZE_BYTES + MAX_MULTIPART_OVERHEAD_BYTES:
-                raise UploadRequestTooLarge
-            yield chunk
-
-    try:
-        parser = MultiPartParser(
-            headers=request.headers,
-            stream=bounded_stream(),
-            max_files=1,
-            max_fields=0,
-        )
-        form: FormData = await parser.parse()
-    except UploadRequestTooLarge:
-        raise HTTPException(
-            status_code=status.HTTP_413_CONTENT_TOO_LARGE,
-            detail="The uploaded request exceeds the 20 MiB limit",
-        ) from None
-    except (
-        StarletteHTTPException,
-        MultiPartException,
-        UnicodeDecodeError,
-        ValueError,
-    ):
-        raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
-            detail="A single multipart file named 'file' is required",
-        ) from None
-
-    items = list(form.multi_items())
-    if (
-        len(items) != 1
-        or items[0][0] != "file"
-        or not isinstance(items[0][1], UploadFile)
-    ):
-        await form.close()
-        raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
-            detail="A single multipart file named 'file' is required",
-        )
-
-    try:
-        yield items[0][1]
-    finally:
-        await form.close()
-
-
-FileUpload = Annotated[UploadFile, Depends(_single_file_upload)]
 
 
 def _file_chunks(source: BinaryIO) -> Iterator[bytes]:

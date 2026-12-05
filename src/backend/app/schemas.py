@@ -1,7 +1,8 @@
 """Request and response schemas for authentication and team APIs."""
 
 import re
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
+from decimal import Decimal
 from typing import Annotated, Literal, Union
 from uuid import UUID
 
@@ -468,6 +469,183 @@ class FocusSessionResponse(BaseModel):
     active_duration_seconds: float
     created_at: datetime
     updated_at: datetime
+
+
+InventoryStatus = Literal["planned", "ordered", "received", "used"]
+
+
+class InventoryItemCreateRequest(BaseModel):
+    """Leader-supplied fields when creating a team inventory item."""
+
+    model_config = {"extra": "forbid"}
+
+    name: Annotated[
+        str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)
+    ]
+    description: Annotated[str, StringConstraints(max_length=4000)] | None = None
+    quantity: Annotated[
+        Decimal,
+        Field(gt=0, max_digits=12, decimal_places=3, allow_inf_nan=False),
+    ]
+    unit: (
+        Annotated[
+            str, StringConstraints(strip_whitespace=True, min_length=1, max_length=32)
+        ]
+        | None
+    ) = None
+    purchase_date: date | None = None
+    status: InventoryStatus = "planned"
+    supplier: (
+        Annotated[
+            str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)
+        ]
+        | None
+    ) = None
+    expected_unit_cost: (
+        Annotated[
+            Decimal,
+            Field(ge=0, max_digits=12, decimal_places=2, allow_inf_nan=False),
+        ]
+        | None
+    ) = None
+    actual_unit_cost: (
+        Annotated[
+            Decimal,
+            Field(ge=0, max_digits=12, decimal_places=2, allow_inf_nan=False),
+        ]
+        | None
+    ) = None
+    product_url: (
+        Annotated[
+            str, StringConstraints(strip_whitespace=True, min_length=1, max_length=2048)
+        ]
+        | None
+    ) = None
+
+
+class InventoryItemUpdateRequest(BaseModel):
+    """Partial leader-supplied changes to editable inventory details."""
+
+    model_config = {"extra": "forbid"}
+
+    name: (
+        Annotated[
+            str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)
+        ]
+        | None
+    ) = None
+    description: Annotated[str, StringConstraints(max_length=4000)] | None = None
+    quantity: (
+        Annotated[
+            Decimal,
+            Field(gt=0, max_digits=12, decimal_places=3, allow_inf_nan=False),
+        ]
+        | None
+    ) = None
+    unit: (
+        Annotated[
+            str, StringConstraints(strip_whitespace=True, min_length=1, max_length=32)
+        ]
+        | None
+    ) = None
+    purchase_date: date | None = None
+    supplier: (
+        Annotated[
+            str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)
+        ]
+        | None
+    ) = None
+    expected_unit_cost: (
+        Annotated[
+            Decimal,
+            Field(ge=0, max_digits=12, decimal_places=2, allow_inf_nan=False),
+        ]
+        | None
+    ) = None
+    actual_unit_cost: (
+        Annotated[
+            Decimal,
+            Field(ge=0, max_digits=12, decimal_places=2, allow_inf_nan=False),
+        ]
+        | None
+    ) = None
+    product_url: (
+        Annotated[
+            str, StringConstraints(strip_whitespace=True, min_length=1, max_length=2048)
+        ]
+        | None
+    ) = None
+
+    @model_validator(mode="after")
+    def reject_null_required_fields(self) -> "InventoryItemUpdateRequest":
+        """Reject explicit nulls for fields that must retain a value."""
+        for field_name in ("name", "quantity"):
+            if (
+                field_name in self.model_fields_set
+                and getattr(self, field_name) is None
+            ):
+                raise ValueError(f"{field_name} cannot be null")
+        return self
+
+
+class InventoryStatusUpdateRequest(BaseModel):
+    """Supported procurement status change submitted by a team member."""
+
+    model_config = {"extra": "forbid"}
+
+    status: InventoryStatus
+
+
+class InventoryItemResponse(BaseModel):
+    """Public inventory details without private attachment storage metadata."""
+
+    id: UUID
+    team_id: UUID
+    name: str
+    description: str | None
+    quantity: Decimal
+    unit: str | None
+    purchase_date: date | None
+    status: InventoryStatus
+    supplier: str | None
+    expected_unit_cost: Decimal | None
+    actual_unit_cost: Decimal | None
+    product_url: str | None
+    created_by: UUID
+    updated_by: UUID
+    created_at: datetime
+    updated_at: datetime
+
+
+class InventoryAttachmentResponse(BaseModel):
+    """Metadata for an authorized private inventory attachment."""
+
+    id: UUID
+    inventory_item_id: UUID
+    uploader_id: UUID
+    original_filename: str
+    file_size_bytes: int
+    media_type: str
+    created_at: datetime
+
+
+class InventoryStatusCostSummary(BaseModel):
+    """Expected and actual extended costs for one procurement status."""
+
+    status: InventoryStatus
+    item_count: int
+    expected_total_cost: Decimal
+    actual_total_cost: Decimal
+
+
+class InventoryBudgetSummary(BaseModel):
+    """Team-wide expected and recorded inventory costs."""
+
+    team_id: UUID
+    item_count: int
+    expected_total_cost: Decimal
+    actual_total_cost: Decimal
+    by_status: list[InventoryStatusCostSummary]
 
 
 class TaskChecklistItemCreateRequest(BaseModel):
