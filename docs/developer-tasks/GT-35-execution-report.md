@@ -5,7 +5,7 @@
 **Branch:** `feature/GT-35-project-inventory`
 
 **Base:** `feature/GT-32-user-profiles` at `a31a09e9dc580b07e6b530c85c652a42c61d5f23` (PR #13)
-**Report state:** Branch pushed; PR #16 is open, targeting `develop` and stacked on PR #13.
+**Report state:** Branch pushed; PR #16 is open and ready for human review, targeting `develop` and stacked on PR #13.
 
 **Pull request:** [#16 — Add team hardware inventory and purchases](https://github.com/MahmoudNagiubX/GradTrack/pull/16), targeting `develop` and stacked on PR #13.
 
@@ -55,6 +55,6 @@ GT-34 revision `gt34_0009` and GT-35 revision `gt35_0010` are separate children 
 
 ## Remaining work
 
-- Make PR #16 ready for human review after the next report commit passes its exact-head CI.
+- Human review of PR #16 is required before merge.
 - After both independent migrations are integrated, add an Alembic merge revision before advancing a single database to both feature heads.
 - Jira remains In Progress; no status transition was made.
