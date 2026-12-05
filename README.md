@@ -1,7 +1,7 @@
 # GradTrack
 A full-stack graduation project management platform featuring a React web dashboard, Flutter mobile companion, collaborative task management, milestone tracking, supervisor reviews, analytics, and smart notifications.
 
-## Backend setup - Phases 0-5B
+## Backend setup - Phases 0-8
 
 The FastAPI backend provides process and database health endpoints, a migration-managed PostgreSQL persistence foundation, manual student registration with Argon2id password hashing and short-lived JWT bearer access tokens, team creation and membership, supervisor assignment, team-scoped milestone and deadline APIs, and first-version file or HTTPS-link milestone submissions, supervisor reviews, feedback, approval, and returned-version revisions with immutable deadline snapshots.
 
@@ -381,6 +381,21 @@ Example reminder payload:
 ]
 ```
 
+### Focus Sessions — Phase 8 / GT-34
+
+Focus sessions are personal records owned by the authenticated student. A session may be linked to a task only when the student is currently a member of that task's team. The API records lifecycle timestamps on the server in UTC, permits more than one running session per student, excludes paused intervals, and freezes the active duration when a session is finished. Durations are returned in seconds and integer microseconds.
+
+| Request | Permission | Behavior |
+|---|---|---|
+| `POST /focus-sessions` | Student | Starts a running session. Send `{}` or omit the body for an unlinked session; optionally send `{"task_id":"TASK_UUID"}`. |
+| `GET /focus-sessions?limit=50&offset=0` | Student | Returns only the caller's history, newest first, with current or final active duration. `limit` is 1–100. |
+| `GET /focus-sessions/{session_id}` | Owner | Reads one of the caller's sessions; another user's session returns 404. |
+| `POST /focus-sessions/{session_id}/pause` | Owner | Pauses a running session. |
+| `POST /focus-sessions/{session_id}/resume` | Owner | Resumes a paused session and excludes its pause interval. |
+| `POST /focus-sessions/{session_id}/finish` | Owner | Finishes a running or paused session and stores its final active duration. |
+
+Sessions transition through `running`, `paused`, and `finished`. Invalid transitions return 409. Finished sessions cannot be changed. The API does not accept client-provided durations or lifecycle timestamps. Daily/weekly summaries and Pomodoro work/break scheduling are not part of this backend task.
+
 ### Configuration
 
 Configuration is read from environment variables. Defaults are safe for local development: debug mode is off and logging is set to `INFO`.
@@ -396,7 +411,7 @@ Configuration is read from environment variables. Defaults are safe for local de
 
 For example, in PowerShell set `$env:GRADTRACK_DEBUG = "true"` before starting Uvicorn to enable local debug mode. Do not commit `.env` files or real database credentials.
 
-### Phases 1–7B schema
+### Phases 1–8 schema
 
 - `users` stores UUID keys, lowercase/trimmed unique email, password-hash storage, a nonempty display name, active state, and timezone-aware timestamps. Allowed system roles are `student`, `supervisor`, and `coordinator`.
 - `teams` stores UUID keys and nonblank names. A team can be unassigned.
@@ -412,8 +427,11 @@ For example, in PowerShell set `$env:GRADTRACK_DEBUG = "true"` before starting U
 - `task_comments` stores append-only comments posted by active team student members with trimmed content (1–2000 chars), author foreign key, and server UTC timestamps.
 - `task_attachments` stores validated private file/image attachments with task foreign key, uploader foreign key, opaque 64-character storage key, original filename, bounded file size (<= 20 MiB), media type, and server UTC timestamps.
 - `notification_read_receipts` stores persistent read receipts for derived deadline reminders with user foreign key, deterministic reminder UUID, and UTC read timestamp with primary key `(user_id, reminder_id)`.
+- `focus_sessions` stores a student's private session, optional task association, UTC lifecycle timestamps, cumulative paused microseconds, and finalized active microseconds. Multiple sessions may be running concurrently; deleting a task clears the optional association without deleting history.
 
 Phase 7B derives deadline notifications dynamically on-the-fly and persists only read receipts, avoiding duplicate notification storage and maintaining perfect freshness across deadline adjustments.
+
+Phase 8 calculates live duration from server timestamps and stores a final active duration when a session ends; client-supplied duration is never accepted.
 
 ### Tests and code checks
 
