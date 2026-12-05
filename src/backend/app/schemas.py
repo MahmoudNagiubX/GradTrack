@@ -21,6 +21,7 @@ class RegistrationRequest(BaseModel):
 
     email: EmailStr = Field(max_length=320)
     display_name: Annotated[str, StringConstraints(min_length=1, max_length=160)]
+    student_number: Annotated[str, StringConstraints(max_length=40)] | None = None
     password: Annotated[str, StringConstraints(min_length=16, max_length=128)]
 
     @field_validator("email", mode="before")
@@ -36,6 +37,22 @@ class RegistrationRequest(BaseModel):
         if isinstance(value, str):
             return value.strip()
         return value
+
+    @field_validator("student_number")
+    @classmethod
+    def validate_student_number(cls, value: str | None) -> str | None:
+        """Normalize a user-reviewed student number before profile creation."""
+        if value is None:
+            return None
+        trimmed = value.strip()
+        if not trimmed:
+            return None
+        if not re.fullmatch(r"[A-Za-z0-9_/-]+", trimmed):
+            raise ValueError(
+                "student_number may only contain letters, digits, "
+                "and separators (-, _, /)"
+            )
+        return trimmed
 
 
 class LoginRequest(BaseModel):
@@ -72,6 +89,17 @@ class UserProfileResponse(PublicUser):
     academic_level: str | None = None
     bio: str | None = None
     has_avatar: bool = False
+
+
+class UniversityIdOCRResponse(BaseModel):
+    """Reviewable name/student-number suggestions without raw OCR text."""
+
+    suggested_full_name: str | None
+    suggested_student_number: str | None
+    full_name_confidence: Annotated[float, Field(ge=0, le=1)] | None
+    student_number_confidence: Annotated[float, Field(ge=0, le=1)] | None
+    manual_entry_required: bool
+    message: str
 
 
 class UserProfileUpdateRequest(BaseModel):

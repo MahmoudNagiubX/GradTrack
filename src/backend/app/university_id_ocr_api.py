@@ -1,0 +1,58 @@
+"""Pre-registration endpoint for temporary university ID OCR suggestions."""
+
+from typing import Annotated
+
+from fastapi import APIRouter, File, HTTPException, UploadFile, status
+
+from app.schemas import UniversityIdOCRResponse
+from app.university_id_ocr import (
+    MAX_UPLOAD_BYTES,
+    OCREngineUnavailableError,
+    OCRProcessingTimeoutError,
+    OCRUploadError,
+    process_university_id_image,
+)
+
+router = APIRouter(prefix="/auth/university-id", tags=["university-id-ocr"])
+ImageUpload = Annotated[UploadFile, File(description="JPEG, PNG, or WebP image")]
+
+
+@router.post("/scan", response_model=UniversityIdOCRResponse)
+async def scan_university_id(image: ImageUpload) -> UniversityIdOCRResponse:
+    """Return editable suggestions without saving the image or profile fields."""
+    try:
+        if image.size is not None and image.size > MAX_UPLOAD_BYTES:
+            raise HTTPException(
+                status_code=status.HTTP_413_CONTENT_TOO_LARGE,
+                detail="The image exceeds the 5 MiB limit.",
+            )
+        content = await image.read(MAX_UPLOAD_BYTES + 1)
+        if len(content) > MAX_UPLOAD_BYTES:
+            raise HTTPException(
+                status_code=status.HTTP_413_CONTENT_TOO_LARGE,
+                detail="The image exceeds the 5 MiB limit.",
+            )
+        suggestions = process_university_id_image(content, image.content_type or "")
+    except OCRUploadError as error:
+        raise HTTPException(status_code=error.status_code, detail=str(error)) from None
+    except OCREngineUnavailableError:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Local OCR is unavailable. Continue with manual registration.",
+        ) from None
+    except OCRProcessingTimeoutError:
+        raise HTTPException(
+            status_code=status.HTTP_504_GATEWAY_TIMEOUT,
+            detail="OCR took too long. Continue with manual registration.",
+        ) from None
+    finally:
+        await image.close()
+
+    return UniversityIdOCRResponse(
+        suggested_full_name=suggestions.suggested_full_name,
+        suggested_student_number=suggestions.suggested_student_number,
+        full_name_confidence=suggestions.full_name_confidence,
+        student_number_confidence=suggestions.student_number_confidence,
+        manual_entry_required=suggestions.manual_entry_required,
+        message=suggestions.message,
+    )

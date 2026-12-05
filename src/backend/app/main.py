@@ -24,6 +24,7 @@ from app.reviews import review_router as submission_reviews_router
 from app.submissions import router as submissions_router
 from app.tasks import router as tasks_router
 from app.teams import router as teams_router
+from app.university_id_ocr_api import router as university_id_ocr_router
 
 settings = Settings.from_environment()
 
@@ -47,6 +48,7 @@ async def lifespan(_: FastAPI) -> AsyncIterator[None]:
 app = FastAPI(title=settings.app_name, debug=settings.debug, lifespan=lifespan)
 app.include_router(auth_router)
 app.include_router(teams_router)
+app.include_router(university_id_ocr_router)
 app.include_router(milestones_router)
 app.include_router(submissions_router)
 app.include_router(pending_reviews_router)
