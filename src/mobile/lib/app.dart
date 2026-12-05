@@ -1,0 +1,128 @@
+import 'package:flutter/material.dart';
+
+import 'core/config/app_config.dart';
+import 'core/motion/gt_motion.dart';
+import 'core/storage/preferences_storage.dart';
+import 'core/storage/token_storage.dart';
+import 'core/theme/gt_theme.dart';
+import 'state/session_controller.dart';
+import 'state/workspace_controller.dart';
+import 'ui/screens/auth_screen.dart';
+import 'ui/screens/main_shell_screen.dart';
+import 'ui/screens/onboarding_complete_screen.dart';
+import 'ui/screens/onboarding_screen.dart';
+import 'ui/screens/splash_screen.dart';
+import 'ui/screens/team_setup_screen.dart';
+
+/// Root GradTrack Mobile Companion widget.
+class GradTrackApp extends StatefulWidget {
+  const GradTrackApp({
+    super.key,
+    this.sessionController,
+    this.workspaceController,
+    this.autoBootstrap = true,
+  });
+
+  final SessionController? sessionController;
+  final WorkspaceController? workspaceController;
+  final bool autoBootstrap;
+
+  @override
+  State<GradTrackApp> createState() => _GradTrackAppState();
+}
+
+class _GradTrackAppState extends State<GradTrackApp> {
+  late final SessionController _session;
+  late final WorkspaceController _workspace;
+  late final bool _ownsControllers;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.sessionController != null) {
+      _session = widget.sessionController!;
+      _workspace = widget.workspaceController ?? WorkspaceController(_session);
+      _ownsControllers = false;
+    } else {
+      _session = SessionController(
+        initialConfig: AppConfig.fromEnvironment(),
+        tokenStorage: SecureTokenStorage(),
+        preferencesStorage: SharedPreferencesStorage(),
+      );
+      _workspace = WorkspaceController(_session);
+      _ownsControllers = true;
+    }
+  }
+
+  @override
+  void dispose() {
+    if (_ownsControllers) {
+      _workspace.dispose();
+      _session.dispose();
+    }
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return MaterialApp(
+      title: 'GradTrack',
+      debugShowCheckedModeBanner: false,
+      theme: GtTheme.light(),
+      home: ListenableBuilder(
+        listenable: _session,
+        builder: (context, _) {
+          final Widget screen;
+          switch (_session.phase) {
+            case SessionPhase.splash:
+              screen = SplashScreen(
+                key: const ValueKey('phase_splash'),
+                session: _session,
+                autoBootstrap: widget.autoBootstrap,
+              );
+            case SessionPhase.onboarding:
+              screen = OnboardingScreen(
+                key: const ValueKey('phase_onboarding'),
+                onComplete: _session.completeOnboarding,
+              );
+            case SessionPhase.unauthenticated:
+              screen = AuthScreen(
+                key: const ValueKey('phase_auth'),
+                session: _session,
+              );
+            case SessionPhase.needsTeam:
+              screen = TeamSetupScreen(
+                key: const ValueKey('phase_needs_team'),
+                session: _session,
+              );
+            case SessionPhase.onboardingComplete:
+              final user = _session.currentUser;
+              final team = _session.selectedTeam;
+              screen = OnboardingCompleteScreen(
+                key: const ValueKey('phase_onboarding_complete'),
+                displayName: user?.displayName ?? 'Student',
+                teamName: team?.name ?? 'Your Team',
+                isTeamLeader: _session.isCurrentUserTeamLeader,
+                onContinue: _session.enterWorkspaceAfterCelebration,
+              );
+            case SessionPhase.ready:
+              screen = MainShellScreen(
+                key: const ValueKey('phase_ready'),
+                session: _session,
+                workspace: _workspace,
+              );
+          }
+
+          return AnimatedSwitcher(
+            duration: GtMotion.durationOrZero(
+              context,
+              const Duration(milliseconds: 240),
+            ),
+            switchInCurve: GtMotion.standard,
+            child: screen,
+          );
+        },
+      ),
+    );
+  }
+}
