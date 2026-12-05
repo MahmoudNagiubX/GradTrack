@@ -629,6 +629,77 @@ class TaskAttachment(Base):
     )
 
 
+class FocusSession(Base):
+    """A student's private focus timer and its server-recorded lifecycle."""
+
+    __tablename__ = "focus_sessions"
+    __table_args__ = (
+        CheckConstraint(
+            "state IN ('running', 'paused', 'finished')",
+            name="ck_focus_sessions_state",
+        ),
+        CheckConstraint(
+            "paused_duration_microseconds >= 0",
+            name="ck_focus_sessions_paused_duration_nonnegative",
+        ),
+        CheckConstraint(
+            "active_duration_microseconds IS NULL OR active_duration_microseconds >= 0",
+            name="ck_focus_sessions_active_duration_nonnegative",
+        ),
+        CheckConstraint(
+            "(state = 'running' AND paused_at IS NULL AND finished_at IS NULL "
+            "AND active_duration_microseconds IS NULL) OR "
+            "(state = 'paused' AND paused_at IS NOT NULL AND finished_at IS NULL "
+            "AND active_duration_microseconds IS NULL) OR "
+            "(state = 'finished' AND paused_at IS NULL AND finished_at IS NOT NULL "
+            "AND active_duration_microseconds IS NOT NULL)",
+            name="ck_focus_sessions_lifecycle_consistency",
+        ),
+        Index("ix_focus_sessions_user_started", "user_id", "started_at", "id"),
+    )
+
+    id: Mapped[UUID] = mapped_column(
+        Uuid(as_uuid=True), primary_key=True, default=uuid4
+    )
+    user_id: Mapped[UUID] = mapped_column(
+        Uuid(as_uuid=True),
+        ForeignKey("users.id", name="fk_focus_sessions_user", ondelete="CASCADE"),
+        nullable=False,
+    )
+    task_id: Mapped[UUID | None] = mapped_column(
+        Uuid(as_uuid=True),
+        ForeignKey("tasks.id", name="fk_focus_sessions_task", ondelete="SET NULL"),
+        nullable=True,
+    )
+    state: Mapped[str] = mapped_column(
+        String(16), nullable=False, default="running", server_default="running"
+    )
+    started_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False
+    )
+    paused_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    finished_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    paused_duration_microseconds: Mapped[int] = mapped_column(
+        BigInteger, nullable=False, default=0, server_default=text("0")
+    )
+    active_duration_microseconds: Mapped[int | None] = mapped_column(
+        BigInteger, nullable=True
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        nullable=False,
+        server_default=func.now(),
+        onupdate=func.now(),
+    )
+
+
 class NotificationReadReceipt(Base):
     """Stores persistent read receipts for derived deadline reminders."""
 

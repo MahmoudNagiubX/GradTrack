@@ -835,7 +835,13 @@ def test_deadline_update_competing_with_submission_preserves_locked_snapshot(
     independent_api_sessions: None,
     committed_submission_scenario: tuple[User, User, Team, Milestone],
     postgres_engine: Engine,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
+    # The fixture deadline is 2026-12-01 15:00 UTC. Fix the submission clock
+    # just before it so this concurrency test does not depend on today's date.
+    monkeypatch.setattr(
+        submissions, "_now_utc", lambda: datetime(2026, 12, 1, 14, 59, tzinfo=UTC)
+    )
     student, coordinator, team, milestone = committed_submission_scenario
     submission_at_lock = Event()
     allow_submission_commit = Event()

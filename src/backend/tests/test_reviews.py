@@ -158,7 +158,13 @@ def _create_pending_submission(
 def test_pending_inbox_is_current_supervisor_scoped_and_includes_review_context(
     api_client: TestClient,
     db_session: OrmSession,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
+    # Keep this review-scope test independent of the wall clock; the fixture
+    # milestone deadline is intentionally fixed at 2026-12-01 15:00 UTC.
+    monkeypatch.setattr(
+        submissions, "_now_utc", lambda: datetime(2026, 12, 1, 14, 59, tzinfo=UTC)
+    )
     supervisor = _new_user(db_session, "supervisor")
     another_supervisor = _new_user(db_session, "supervisor")
     student, team, milestone, version = _create_pending_submission(

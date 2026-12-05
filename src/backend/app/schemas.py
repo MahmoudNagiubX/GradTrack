@@ -446,6 +446,30 @@ class TaskResponse(BaseModel):
     updated_at: datetime
 
 
+class FocusSessionStartRequest(BaseModel):
+    """Optional task association supplied when starting a focus session."""
+
+    model_config = {"extra": "forbid"}
+
+    task_id: UUID | None = None
+
+
+class FocusSessionResponse(BaseModel):
+    """A private focus session with server-calculated active duration."""
+
+    id: UUID
+    user_id: UUID
+    task_id: UUID | None
+    state: Literal["running", "paused", "finished"]
+    started_at: datetime
+    paused_at: datetime | None
+    finished_at: datetime | None
+    active_duration_microseconds: int
+    active_duration_seconds: float
+    created_at: datetime
+    updated_at: datetime
+
+
 class TaskChecklistItemCreateRequest(BaseModel):
     """Client fields accepted when adding a checklist item."""
 
