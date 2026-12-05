@@ -5,7 +5,9 @@
 **Branch:** `feature/GT-35-project-inventory`
 
 **Base:** `feature/GT-32-user-profiles` at `a31a09e9dc580b07e6b530c85c652a42c61d5f23` (PR #13)
-**Report state:** Local implementation and verification complete; branch push and PR are pending.
+**Report state:** Branch pushed; draft PR #16 is open. GitHub Actions has been checked on the pushed implementation head.
+
+**Pull request:** [#16 — Add team hardware inventory and purchases](https://github.com/MahmoudNagiubX/GradTrack/pull/16), targeting `develop` and stacked on PR #13. The PR is a draft because the inherited date-sensitive suite failures are still present.
 
 ## Implemented
 
@@ -36,12 +38,13 @@
 - `alembic upgrade head` succeeded on a clean PostgreSQL test database and applied through `gt35_0010`. The isolated migration tests upgraded, downgraded to `gt32_0008`, and upgraded again while preserving prior user/team data.
 - Ruff lint passed; Ruff formatting check passed (52 files); Python compilation passed; `pip check` reported no broken requirements; `git diff --check` passed.
 
-**Not verified through GitHub Actions:** No branch push or pull request exists at the time this report was committed. CI must be checked against the exact pushed head.
+**GitHub Actions on pushed implementation head:** Run [#47533979880](https://github.com/MahmoudNagiubX/GradTrack/actions/runs/47533979880) checked commit `925c265c8a8106ce0ff0226fa755e6f2143ae088`. `repository-check` passed. The backend test/lint job failed after 318 passed and the same two date-sensitive baseline failures described above. All seven GT-35 tests and the migration tests passed in CI. A report-only follow-up commit will trigger another run; its exact head still needs verification.
 
 ## Commits
 
 - `c3ee6f0` — `feat(GT-35): phase 09 step 01 - implement inventory management`
 - `8bd71cd` — `test(GT-35): phase 09 step 02 - verify inventory and permissions`
+- `925c265` — `docs(GT-35): phase 09 step 03 - document inventory APIs`
 
 ## Known integration issue
 
@@ -49,7 +52,6 @@ GT-34 revision `gt34_0009` and GT-35 revision `gt35_0010` are separate children 
 
 ## Remaining work
 
-- Push this branch and open a PR targeting `develop`, documenting that it is stacked on PR #13.
-- Check GitHub Actions on the exact pushed commit and update this report with the PR and CI result.
+- Push this report update, then verify GitHub Actions on the exact final branch head.
 - Human review should account for the two unrelated date-sensitive regression failures before merge.
 - Jira remains In Progress; no status transition was made.
