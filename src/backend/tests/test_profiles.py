@@ -3,13 +3,17 @@
 from __future__ import annotations
 
 from collections.abc import Generator
+from concurrent.futures import ThreadPoolExecutor
+from io import BytesIO
 from pathlib import Path
-from uuid import uuid4
+from threading import Barrier, Event
+from uuid import UUID, uuid4
 
 import pytest
-from app import security
+from app import auth, security
 from app.auth import get_db_session
 from app.config import Settings
+from app.database import SessionLocal
 from app.main import app
 from app.models import (
     Team,
@@ -24,6 +28,7 @@ from app.submission_storage import (
 from app.supervisor_assignments import assign_supervisor
 from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session as OrmSession
+from starlette.datastructures import Headers, UploadFile
 
 pytestmark = pytest.mark.postgresql
 
@@ -107,6 +112,38 @@ def _add_team_member(
 
 def _headers(user: User) -> dict[str, str]:
     return {"Authorization": f"Bearer {security.create_access_token(user.id)}"}
+
+
+def _upload_avatar_directly(
+    user_id: UUID,
+    *,
+    filename: str,
+    content: bytes,
+    media_type: str,
+) -> str | None:
+    with SessionLocal() as session:
+        session.info["test_request_method"] = "POST"
+        user = session.get(User, user_id)
+        assert user is not None
+        source = BytesIO(content)
+        upload = UploadFile(
+            filename=filename,
+            file=source,
+            headers=Headers({"content-type": media_type}),
+        )
+        try:
+            result = auth.upload_avatar(upload, user, session)
+            return result.avatar_storage_key
+        finally:
+            source.close()
+
+
+def _delete_avatar_directly(user_id: UUID) -> None:
+    with SessionLocal() as session:
+        session.info["test_request_method"] = "DELETE"
+        user = session.get(User, user_id)
+        assert user is not None
+        auth.delete_avatar(user, session)
 
 
 # ==============================================================================
@@ -392,6 +429,170 @@ def test_avatar_replacement_cleans_old_file(
     assert not (storage_root / first_key).exists()
 
 
+def test_concurrent_avatar_replacements_keep_only_the_current_private_file(
+    private_upload_dir: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    with SessionLocal() as session:
+        user = _new_user(session, "student", "Concurrent Avatar Student")
+        session.commit()
+        session.refresh(user)
+
+    initial_key = _upload_avatar_directly(
+        user.id,
+        filename="initial.png",
+        content=TINY_PNG,
+        media_type="image/png",
+    )
+    assert initial_key is not None
+
+    original_stage_upload = auth.stage_upload
+    both_uploads_staged = Barrier(2)
+
+    def stage_concurrently(*args: object, **kwargs: object) -> object:
+        staged = original_stage_upload(*args, **kwargs)
+        both_uploads_staged.wait(timeout=10)
+        return staged
+
+    monkeypatch.setattr(auth, "stage_upload", stage_concurrently)
+
+    def replace(filename: str, content: bytes, media_type: str) -> str | None:
+        return _upload_avatar_directly(
+            user.id,
+            filename=filename,
+            content=content,
+            media_type=media_type,
+        )
+
+    with ThreadPoolExecutor(max_workers=2) as executor:
+        replacements = [
+            executor.submit(replace, "first-replacement.png", TINY_PNG, "image/png"),
+            executor.submit(replace, "second-replacement.jpg", TINY_JPEG, "image/jpeg"),
+        ]
+        replacement_keys = [future.result(timeout=20) for future in replacements]
+
+    assert all(key is not None for key in replacement_keys)
+    with SessionLocal() as session:
+        stored_user = session.get(User, user.id)
+        assert stored_user is not None
+        current_key = stored_user.avatar_storage_key
+        assert current_key is not None and current_key != initial_key
+
+    storage_root = private_storage_root(str(private_upload_dir), create=False)
+    assert {path.name for path in storage_root.iterdir()} == {current_key}
+
+    with SessionLocal() as session:
+        session.delete(session.get(User, user.id))
+        session.commit()
+
+
+def test_avatar_delete_serializes_with_replacement_without_orphaning_files(
+    private_upload_dir: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    with SessionLocal() as session:
+        user = _new_user(session, "student", "Avatar Delete Race Student")
+        session.commit()
+        user_id = user.id
+
+    initial_key = _upload_avatar_directly(
+        user_id,
+        filename="initial.png",
+        content=TINY_PNG,
+        media_type="image/png",
+    )
+    assert initial_key is not None
+
+    original_commit = OrmSession.commit
+    original_refresh = OrmSession.refresh
+    original_stage_upload = auth.stage_upload
+    delete_commit_reached = Event()
+    release_delete = Event()
+    replacement_staged = Event()
+    replacement_user_loaded = Event()
+    start_replacement = Event()
+    replacement_lock_attempted = Event()
+    replacement_finished = Event()
+
+    def pause_delete_commit(session: OrmSession) -> None:
+        if session.info.get("test_request_method") == "DELETE":
+            delete_commit_reached.set()
+            if not release_delete.wait(timeout=10):
+                raise AssertionError("test did not release avatar deletion")
+        original_commit(session)
+
+    def observe_refresh(
+        session: OrmSession,
+        instance: object,
+        *args: object,
+        **kwargs: object,
+    ) -> None:
+        if session.info.get("test_request_method") == "POST" and kwargs.get(
+            "with_for_update"
+        ):
+            replacement_lock_attempted.set()
+        original_refresh(session, instance, *args, **kwargs)
+
+    def stage_and_signal(*args: object, **kwargs: object) -> object:
+        staged = original_stage_upload(*args, **kwargs)
+        replacement_staged.set()
+        return staged
+
+    monkeypatch.setattr(OrmSession, "commit", pause_delete_commit)
+    monkeypatch.setattr(OrmSession, "refresh", observe_refresh)
+    monkeypatch.setattr(auth, "stage_upload", stage_and_signal)
+
+    def replace_avatar() -> str | None:
+        with SessionLocal() as session:
+            session.info["test_request_method"] = "POST"
+            user = session.get(User, user_id)
+            assert user is not None
+            replacement_user_loaded.set()
+            if not start_replacement.wait(timeout=10):
+                raise AssertionError("test did not start avatar replacement")
+            source = BytesIO(TINY_JPEG)
+            upload = UploadFile(
+                filename="replacement.jpg",
+                file=source,
+                headers=Headers({"content-type": "image/jpeg"}),
+            )
+            try:
+                result = auth.upload_avatar(upload, user, session)
+                return result.avatar_storage_key
+            finally:
+                source.close()
+                replacement_finished.set()
+
+    with ThreadPoolExecutor(max_workers=2) as executor:
+        replacement = executor.submit(replace_avatar)
+        assert replacement_user_loaded.wait(timeout=5)
+        deletion = executor.submit(_delete_avatar_directly, user_id)
+        try:
+            assert delete_commit_reached.wait(timeout=5)
+            start_replacement.set()
+            assert replacement_staged.wait(timeout=5)
+            assert replacement_lock_attempted.wait(timeout=5)
+            assert not replacement_finished.wait(timeout=1)
+        finally:
+            start_replacement.set()
+            release_delete.set()
+
+        deletion.result(timeout=10)
+        replacement_key = replacement.result(timeout=10)
+
+    assert replacement_key is not None and replacement_key != initial_key
+    with SessionLocal() as session:
+        stored_user = session.get(User, user_id)
+        assert stored_user is not None
+        assert stored_user.avatar_storage_key == replacement_key
+
+    storage_root = private_storage_root(str(private_upload_dir), create=False)
+    assert {path.name for path in storage_root.iterdir()} == {replacement_key}
+    with SessionLocal() as session:
+        session.delete(session.get(User, user_id))
+        session.commit()
+
+
 def test_avatar_failed_replacement_preserves_old_file(
     api_client: TestClient, db_session: OrmSession
 ) -> None:
@@ -424,7 +625,9 @@ def test_avatar_failed_replacement_preserves_old_file(
 
 
 def test_avatar_delete_and_idempotency(
-    api_client: TestClient, db_session: OrmSession
+    api_client: TestClient,
+    db_session: OrmSession,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     user = _new_user(db_session, "student", "Deleter Student")
     cfg_dir = Settings.from_environment().private_upload_dir
@@ -439,10 +642,24 @@ def test_avatar_delete_and_idempotency(
     key = user.avatar_storage_key
     assert key is not None
 
-    # Delete avatar
+    # Delete avatar using the same row lock as avatar replacement.
+    original_refresh = OrmSession.refresh
+    locked_refreshes: list[bool] = []
+
+    def observe_refresh(
+        session: OrmSession,
+        instance: object,
+        *args: object,
+        **kwargs: object,
+    ) -> None:
+        locked_refreshes.append(bool(kwargs.get("with_for_update")))
+        original_refresh(session, instance, *args, **kwargs)
+
+    monkeypatch.setattr(OrmSession, "refresh", observe_refresh)
     del_res = api_client.delete("/auth/me/avatar", headers=_headers(user))
     assert del_res.status_code == 200
     assert del_res.json()["has_avatar"] is False
+    assert True in locked_refreshes
 
     db_session.refresh(user)
     assert user.avatar_storage_key is None

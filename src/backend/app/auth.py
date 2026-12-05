@@ -357,8 +357,11 @@ def upload_avatar(
             detail="Private file storage is unavailable",
         ) from None
 
-    old_storage_key = current_user.avatar_storage_key
+    old_storage_key: str | None = None
     try:
+        # Serialize replacement and deletion, then read the current key while locked.
+        session.refresh(current_user, with_for_update=True)
+        old_storage_key = current_user.avatar_storage_key
         current_user.avatar_storage_key = staged.storage_key
         session.flush()
         staged.promote()
@@ -411,18 +414,22 @@ def delete_avatar(
     session: DbSession,
 ) -> User:
     """Clear own avatar with safe, idempotent behavior."""
-    old_key = current_user.avatar_storage_key
-    if old_key is not None:
-        current_user.avatar_storage_key = None
-        try:
+    old_key: str | None = None
+    try:
+        # Read and clear the latest key under the same row lock as replacements.
+        session.refresh(current_user, with_for_update=True)
+        old_key = current_user.avatar_storage_key
+        if old_key is not None:
+            current_user.avatar_storage_key = None
             session.commit()
             session.refresh(current_user)
-        except SQLAlchemyError:
-            session.rollback()
-            raise HTTPException(
-                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-                detail="Avatar could not be deleted",
-            ) from None
+    except SQLAlchemyError:
+        session.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Avatar could not be deleted",
+        ) from None
+    if old_key is not None:
         delete_stored_file(Settings.from_environment().private_upload_dir, old_key)
     return current_user
 
