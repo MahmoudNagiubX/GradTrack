@@ -2,8 +2,9 @@
 
 from typing import Annotated
 
-from fastapi import APIRouter, File, HTTPException, UploadFile, status
+from fastapi import APIRouter, Depends, HTTPException, UploadFile, status
 
+from app.multipart_uploads import single_image_upload
 from app.schemas import UniversityIdOCRResponse
 from app.university_id_ocr import (
     MAX_UPLOAD_BYTES,
@@ -14,10 +15,35 @@ from app.university_id_ocr import (
 )
 
 router = APIRouter(prefix="/auth/university-id", tags=["university-id-ocr"])
-ImageUpload = Annotated[UploadFile, File(description="JPEG, PNG, or WebP image")]
+ImageUpload = Annotated[UploadFile, Depends(single_image_upload)]
 
 
-@router.post("/scan", response_model=UniversityIdOCRResponse)
+@router.post(
+    "/scan",
+    response_model=UniversityIdOCRResponse,
+    openapi_extra={
+        "requestBody": {
+            "required": True,
+            "content": {
+                "multipart/form-data": {
+                    "schema": {
+                        "type": "object",
+                        "required": ["image"],
+                        "properties": {
+                            "image": {
+                                "type": "string",
+                                "format": "binary",
+                                "description": (
+                                    "JPEG, PNG, or WebP image (5 MiB maximum)"
+                                ),
+                            }
+                        },
+                    }
+                }
+            },
+        }
+    },
+)
 async def scan_university_id(image: ImageUpload) -> UniversityIdOCRResponse:
     """Return editable suggestions without saving the image or profile fields."""
     try:

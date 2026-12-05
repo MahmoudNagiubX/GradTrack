@@ -350,6 +350,83 @@ def test_upload_validation_rejects_empty_malformed_oversized_images(
     assert response.status_code == expected_status
 
 
+def test_scan_rejects_unexpected_multipart_fields(
+    api_client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(
+        "app.university_id_ocr_api.process_university_id_image",
+        lambda *_args, **_kwargs: ocr.OCRSuggestions(
+            suggested_full_name=None,
+            suggested_student_number=None,
+            full_name_confidence=None,
+            student_number_confidence=None,
+            manual_entry_required=True,
+            message="Continue with manual entry.",
+        ),
+    )
+    response = api_client.post(
+        "/auth/university-id/scan",
+        files=[
+            (
+                "image",
+                ("card.png", _fixture("english_clean_synthetic.png"), "image/png"),
+            ),
+            ("unexpected", (None, "must not be accepted")),
+        ],
+    )
+
+    assert response.status_code == 422
+
+
+def test_scan_bounds_multipart_body_before_processing(
+    api_client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(
+        "app.multipart_uploads.MultiPartParser.parse",
+        lambda *_args, **_kwargs: pytest.fail("oversized request was parsed"),
+    )
+    monkeypatch.setattr(
+        "app.university_id_ocr_api.process_university_id_image",
+        lambda *_args, **_kwargs: pytest.fail("oversized request reached OCR"),
+    )
+    boundary = "synthetic-boundary"
+    body = (
+        (
+            f"--{boundary}\r\n"
+            'Content-Disposition: form-data; name="image"; filename="card.png"\r\n'
+            "Content-Type: image/png\r\n\r\n"
+        ).encode()
+        + b"x" * (ocr.MAX_UPLOAD_BYTES + 70 * 1024)
+        + f"\r\n--{boundary}--\r\n".encode()
+    )
+
+    response = api_client.post(
+        "/auth/university-id/scan",
+        content=body,
+        headers={"Content-Type": f"multipart/form-data; boundary={boundary}"},
+    )
+
+    assert response.status_code == 413
+
+
+def test_scan_openapi_describes_image_multipart_contract(
+    api_client: TestClient,
+) -> None:
+    openapi = api_client.get("/openapi.json").json()
+    operation = openapi["paths"]["/auth/university-id/scan"]["post"]
+    request_body = operation["requestBody"]["content"]["multipart/form-data"]["schema"]
+    if "$ref" in request_body:
+        schema_name = request_body["$ref"].rsplit("/", maxsplit=1)[-1]
+        request_body = openapi["components"]["schemas"][schema_name]
+
+    assert request_body["required"] == ["image"]
+    assert request_body["properties"]["image"] == {
+        "type": "string",
+        "format": "binary",
+        "description": "JPEG, PNG, or WebP image (5 MiB maximum)",
+    }
+
+
 def test_missing_tesseract_returns_manual_entry_fallback(
     api_client: TestClient, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
