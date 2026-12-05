@@ -8,7 +8,7 @@
 
 **Base:** `feature/GT-32-user-profiles` at `a31a09e9dc580b07e6b530c85c652a42c61d5f23`; stacked on open PR [#13](https://github.com/MahmoudNagiubX/GradTrack/pull/13).
 
-**Status:** Pushed and submitted for review; PR #15 is open and CI is running.
+**Status:** Pushed; PR #15 is open as a draft while the existing date-sensitive full-suite failures remain unresolved.
 **Pull request:** [#15 — Add persistent focus sessions](https://github.com/MahmoudNagiubX/GradTrack/pull/15), targeting `develop` and stacked on PR #13.
 
 ## Implemented
@@ -50,7 +50,7 @@ Invalid transitions return 409. Missing or non-owned sessions return 404. The AP
 - `c7318ae` — `feat(GT-34): phase 08 step 01 - implement focus sessions`
 - `a7f406e` — `test(GT-34): phase 08 step 02 - verify session lifecycle`
 - `38dd258` — `docs(GT-34): phase 08 step 03 - document focus APIs`
-- A follow-up report commit records the pushed PR and check state.
+- `d3099ec` — `docs(GT-34): record PR and workflow status`
 
 ## Tests and verification
 
@@ -63,7 +63,7 @@ Invalid transitions return 409. Missing or non-owned sessions return 404. The AP
 - Python compilation: passed for `app`, `migrations`, and `tests`.
 - `pip check`: no broken requirements.
 - `git diff --check`: passed.
-- GitHub Actions run [#40](https://github.com/MahmoudNagiubX/GradTrack/actions/runs/47530423798) is in progress for pushed commit `38dd25833714b8875ea30d51856798b059c12157`. The report update itself will trigger another run; Batch 01 will report the final branch-head result.
+- GitHub Actions run [#47530525377](https://github.com/MahmoudNagiubX/GradTrack/actions/runs/47530525377) completed for exact PR head `d3099ec77dc5410d2389e6fdb47f9e8b55089496`. `repository-check` passed. The backend tests/lint job failed with 324 passed and only the two pre-existing date-sensitive deadline failures listed above; no GT-34 test failed. The report update will trigger another run, which must be checked against its exact pushed head.
 
 ## Deviations and limitations
 
@@ -73,9 +73,9 @@ Invalid transitions return 409. Missing or non-owned sessions return 404. The AP
 
 ## Human action required
 
-- Review PR #15 and its GitHub Actions results before merge. Do not mark GT-34 Done before human review and CI.
+- Review PR #15 and resolve the existing deadline-test failures before merge. Do not mark GT-34 Done before human review and passing CI.
 - No additional product decision is pending for GT-34.
 
 ## Next step
 
-Continue Batch 01 with GT-35 on its independent branch. Review and CI remain required before merging PR #15 or marking GT-34 Done.
+GT-35 is implemented on its independent branch with PR #16. Both migrations are separate children of `gt32_0008`; after both features are integrated, add an Alembic merge revision before using a single `alembic upgrade head`.
