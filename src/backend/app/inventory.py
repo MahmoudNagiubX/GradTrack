@@ -19,6 +19,7 @@ from sqlalchemy.orm import Session
 from starlette.background import BackgroundTask
 
 from app.auth import (
+    AUTHENTICATED_ROUTE_RESPONSES,
     CurrentUser,
     get_current_team_membership,
     require_team_leader,
@@ -48,7 +49,11 @@ from app.submission_storage import (
 )
 
 logger = logging.getLogger("gradtrack.inventory")
-router = APIRouter(prefix="/teams/{team_id}/inventory", tags=["inventory"])
+router = APIRouter(
+    prefix="/teams/{team_id}/inventory",
+    tags=["inventory"],
+    responses=AUTHENTICATED_ROUTE_RESPONSES,
+)
 
 DbSession = Annotated[Session, Depends(get_db_session)]
 CurrentTeamMember = Annotated[TeamMembership, Depends(get_current_team_membership)]

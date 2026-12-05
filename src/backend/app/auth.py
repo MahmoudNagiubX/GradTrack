@@ -23,6 +23,7 @@ from app.database import get_db_session
 from app.models import TeamMembership, User
 from app.schemas import (
     AccessTokenResponse,
+    APIErrorResponse,
     LoginRequest,
     PublicUser,
     RegistrationRequest,
@@ -43,6 +44,24 @@ from app.submission_storage import (
 
 logger = logging.getLogger("gradtrack.auth")
 router = APIRouter(prefix="/auth", tags=["authentication"])
+AUTHENTICATED_ROUTE_RESPONSES = {
+    401: {
+        "model": APIErrorResponse,
+        "description": "Bearer credentials are missing, invalid, or expired",
+    },
+    403: {
+        "model": APIErrorResponse,
+        "description": "The authenticated user is not authorized for this action",
+    },
+    422: {
+        "model": APIErrorResponse,
+        "description": "Request validation failed; submitted values are not echoed",
+    },
+    503: {
+        "model": APIErrorResponse,
+        "description": "Authentication or a required backend dependency is unavailable",
+    },
+}
 _bearer_scheme = HTTPBearer(auto_error=False)
 _SYSTEM_ROLES = frozenset({"student", "supervisor", "coordinator"})
 
@@ -275,13 +294,21 @@ def get_current_user(
 CurrentUser = Annotated[User, Depends(get_current_user)]
 
 
-@router.get("/me", response_model=UserProfileResponse)
+@router.get(
+    "/me",
+    response_model=UserProfileResponse,
+    responses=AUTHENTICATED_ROUTE_RESPONSES,
+)
 def read_current_user(current_user: CurrentUser) -> User:
     """Return only fields approved for the authenticated account."""
     return current_user
 
 
-@router.patch("/me", response_model=UserProfileResponse)
+@router.patch(
+    "/me",
+    response_model=UserProfileResponse,
+    responses=AUTHENTICATED_ROUTE_RESPONSES,
+)
 def update_profile(
     payload: UserProfileUpdateRequest,
     current_user: CurrentUser,
@@ -328,6 +355,40 @@ def update_profile(
     "/me/avatar",
     response_model=UserProfileResponse,
     status_code=status.HTTP_200_OK,
+    openapi_extra={
+        "requestBody": {
+            "required": True,
+            "content": {
+                "multipart/form-data": {
+                    "schema": {
+                        "type": "object",
+                        "required": ["file"],
+                        "properties": {
+                            "file": {
+                                "type": "string",
+                                "format": "binary",
+                                "description": "PNG or JPEG image (2 MiB maximum)",
+                            }
+                        },
+                    }
+                }
+            },
+        }
+    },
+    responses={
+        **AUTHENTICATED_ROUTE_RESPONSES,
+        409: {
+            "model": APIErrorResponse,
+            "description": "Avatar data conflicted with the current account state",
+        },
+        413: {"model": APIErrorResponse, "description": "Upload exceeds the limit"},
+        422: {"model": APIErrorResponse, "description": "Invalid image upload"},
+        500: {"model": APIErrorResponse, "description": "Avatar processing failed"},
+        503: {
+            "model": APIErrorResponse,
+            "description": "Private storage or database is unavailable",
+        },
+    },
 )
 def upload_avatar(
     upload: AvatarUpload,
@@ -408,6 +469,13 @@ def upload_avatar(
     "/me/avatar",
     response_model=UserProfileResponse,
     status_code=status.HTTP_200_OK,
+    responses={
+        **AUTHENTICATED_ROUTE_RESPONSES,
+        503: {
+            "model": APIErrorResponse,
+            "description": "The avatar could not be removed",
+        },
+    },
 )
 def delete_avatar(
     current_user: CurrentUser,
@@ -438,6 +506,7 @@ def delete_avatar(
     "/me/avatar",
     response_class=StreamingResponse,
     responses={
+        **AUTHENTICATED_ROUTE_RESPONSES,
         200: {
             "content": {
                 "image/png": {},

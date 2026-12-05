@@ -9,7 +9,7 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app.auth import CurrentUser
+from app.auth import AUTHENTICATED_ROUTE_RESPONSES, CurrentUser
 from app.database import get_db_session
 from app.models import Milestone, Team, User
 from app.schemas import (
@@ -19,7 +19,11 @@ from app.schemas import (
 )
 from app.teams import get_visible_team
 
-router = APIRouter(prefix="/teams/{team_id}/milestones", tags=["milestones"])
+router = APIRouter(
+    prefix="/teams/{team_id}/milestones",
+    tags=["milestones"],
+    responses=AUTHENTICATED_ROUTE_RESPONSES,
+)
 
 DbSession = Annotated[Session, Depends(get_db_session)]
 DeadlineStatus = Literal["scheduled", "due_soon", "overdue"]

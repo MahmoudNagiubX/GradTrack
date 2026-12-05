@@ -21,7 +21,7 @@ from starlette.datastructures import FormData, UploadFile
 from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.formparsers import MultiPartException, MultiPartParser
 
-from app.auth import CurrentUser
+from app.auth import AUTHENTICATED_ROUTE_RESPONSES, CurrentUser
 from app.config import Settings
 from app.database import get_db_session
 from app.models import (
@@ -48,6 +48,7 @@ logger = logging.getLogger("gradtrack.submissions")
 router = APIRouter(
     prefix="/teams/{team_id}/milestones/{milestone_id}/submissions",
     tags=["submissions"],
+    responses=AUTHENTICATED_ROUTE_RESPONSES,
 )
 
 DbSession = Annotated[Session, Depends(get_db_session)]

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 from collections.abc import Generator
 from datetime import datetime, timezone
 from uuid import uuid4
@@ -12,6 +13,7 @@ from app.auth import get_db_session
 from app.main import app
 from app.models import Task, Team, TeamMembership, User
 from fastapi.testclient import TestClient
+from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.orm import Session as OrmSession
 
 pytestmark = pytest.mark.postgresql
@@ -75,6 +77,57 @@ def _create_meeting(
     )
     assert response.status_code == 201, response.text
     return response.json()
+
+
+def test_meeting_write_database_errors_are_stable_and_sanitized(
+    api_client: TestClient,
+    db_session: OrmSession,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    leader = _new_user(db_session)
+    team = _new_team(db_session, leader)
+    db_session.commit()
+    private_database_detail = "synthetic private database detail"
+
+    def raise_integrity_error(_session: OrmSession) -> None:
+        raise IntegrityError(
+            "synthetic insert", {}, RuntimeError(private_database_detail)
+        )
+
+    monkeypatch.setattr(OrmSession, "commit", raise_integrity_error)
+    conflict = api_client.post(
+        f"/teams/{team.id}/meetings",
+        json={
+            "title": "Synthetic conflict meeting",
+            "meeting_at": "2026-12-05T10:00:00Z",
+            "notes": "synthetic private meeting notes",
+        },
+        headers=_headers(leader),
+    )
+    assert conflict.status_code == 409
+    assert conflict.json() == {"detail": "Meeting data could not be saved"}
+    assert private_database_detail not in conflict.text
+
+    def raise_database_error(_session: OrmSession) -> None:
+        raise SQLAlchemyError(private_database_detail)
+
+    monkeypatch.setattr(OrmSession, "commit", raise_database_error)
+    with caplog.at_level(logging.ERROR, logger="gradtrack.meetings"):
+        unavailable = api_client.post(
+            f"/teams/{team.id}/meetings",
+            json={
+                "title": "Synthetic unavailable meeting",
+                "meeting_at": "2026-12-05T10:00:00Z",
+                "notes": "synthetic private meeting notes",
+            },
+            headers=_headers(leader),
+        )
+
+    assert unavailable.status_code == 503
+    assert unavailable.json() == {"detail": "Meeting data could not be saved"}
+    assert private_database_detail not in unavailable.text
+    assert private_database_detail not in caplog.text
 
 
 def test_members_create_read_and_leader_edits_meeting_notes(

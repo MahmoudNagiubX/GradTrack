@@ -9,7 +9,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app.auth import CurrentUser
+from app.auth import AUTHENTICATED_ROUTE_RESPONSES, CurrentUser
 from app.database import get_db_session
 from app.milestones import deadline_status
 from app.models import (
@@ -34,7 +34,9 @@ from app.schemas import (
 )
 from app.teams import get_visible_team
 
-router = APIRouter(tags=["progress", "timeline"])
+router = APIRouter(
+    tags=["progress", "timeline"], responses=AUTHENTICATED_ROUTE_RESPONSES
+)
 DbSession = Annotated[Session, Depends(get_db_session)]
 
 

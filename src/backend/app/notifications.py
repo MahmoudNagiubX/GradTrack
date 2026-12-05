@@ -8,7 +8,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.auth import CurrentUser
+from app.auth import AUTHENTICATED_ROUTE_RESPONSES, CurrentUser
 from app.database import get_db_session
 from app.models import (
     Milestone,
@@ -24,7 +24,7 @@ from app.schemas import (
     ReminderKind,
 )
 
-router = APIRouter(tags=["notifications"])
+router = APIRouter(tags=["notifications"], responses=AUTHENTICATED_ROUTE_RESPONSES)
 DbSession = Annotated[Session, Depends(get_db_session)]
 
 NAMESPACE_REMINDER = UUID("4a781b0f-23c4-4a27-a442-45ab1d2fa33b")

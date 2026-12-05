@@ -7,7 +7,7 @@ import anyio
 from fastapi import APIRouter, Depends, HTTPException, UploadFile, status
 
 from app.multipart_uploads import single_image_upload
-from app.schemas import UniversityIdOCRResponse
+from app.schemas import APIErrorResponse, UniversityIdOCRResponse
 from app.university_id_ocr import (
     MAX_UPLOAD_BYTES,
     OCREngineUnavailableError,
@@ -45,6 +45,21 @@ _OCR_CAPACITY = threading.BoundedSemaphore(value=2)
                 }
             },
         }
+    },
+    responses={
+        413: {"model": APIErrorResponse, "description": "Image exceeds 5 MiB"},
+        422: {
+            "model": APIErrorResponse,
+            "description": "Image upload is malformed or unsupported",
+        },
+        503: {
+            "model": APIErrorResponse,
+            "description": "OCR engine is unavailable or at capacity",
+        },
+        504: {
+            "model": APIErrorResponse,
+            "description": "OCR processing exceeded its time budget",
+        },
     },
 )
 async def scan_university_id(image: ImageUpload) -> UniversityIdOCRResponse:
