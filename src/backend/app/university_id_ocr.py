@@ -493,9 +493,15 @@ def _preprocess_english_image(image: Image.Image) -> Image.Image:
     return sharpened
 
 
-def _prepare_card_candidates(image: Image.Image) -> list[Image.Image]:
+def _prepare_card_candidates(
+    image: Image.Image, *, deadline: float | None = None
+) -> list[Image.Image]:
     """Crop an ECU card and return bounded raw/rectified orientation candidates."""
+    if deadline is not None:
+        _check_processing_deadline(deadline)
     detection = _detect_card_bounds(image)
+    if deadline is not None:
+        _check_processing_deadline(deadline)
     if detection is None:
         sources = [image.copy()]
         rotations = (0, 90, 180, 270)
@@ -513,6 +519,8 @@ def _prepare_card_candidates(image: Image.Image) -> list[Image.Image]:
         for source in sources:
             try:
                 for rotation in rotations:
+                    if deadline is not None:
+                        _check_processing_deadline(deadline)
                     oriented = (
                         source.rotate(rotation, expand=True)
                         if rotation
@@ -520,10 +528,16 @@ def _prepare_card_candidates(image: Image.Image) -> list[Image.Image]:
                     )
                     try:
                         candidates.append(_preprocess_english_image(oriented))
+                        if deadline is not None:
+                            _check_processing_deadline(deadline)
                     finally:
                         oriented.close()
             finally:
                 source.close()
+    except BaseException:
+        for candidate in candidates:
+            candidate.close()
+        raise
     finally:
         for source in sources:
             source.close()
@@ -703,8 +717,15 @@ def _parsed_quality(
     return values, confidence
 
 
+def _check_processing_deadline(deadline: float) -> None:
+    """Stop bounded image and OCR work when its shared deadline has elapsed."""
+    if monotonic() >= deadline:
+        raise OCRProcessingTimeoutError
+
+
 def process_university_id_image(data: bytes, media_type: str) -> OCRSuggestions:
     """Return reviewed-field suggestions; do not persist image or OCR output."""
+    deadline = monotonic() + MAX_TOTAL_OCR_SECONDS
     image = _decode_valid_image(data, media_type)
     candidates: list[Image.Image] = []
     best: (
@@ -718,14 +739,15 @@ def process_university_id_image(data: bytes, media_type: str) -> OCRSuggestions:
         ]
         | None
     ) = None
-    deadline = monotonic() + MAX_TOTAL_OCR_SECONDS
     try:
-        candidates = _prepare_card_candidates(image)
+        _check_processing_deadline(deadline)
+        candidates = _prepare_card_candidates(image, deadline=deadline)
         for candidate in candidates:
             remaining = deadline - monotonic()
             if remaining <= 0:
                 raise OCRProcessingTimeoutError
             engine_data = _ocr_data(candidate, timeout_seconds=remaining)
+            _check_processing_deadline(deadline)
             raw_text, word_confidences = _ocr_lines(engine_data)
             parsed = parse_ocr_text(raw_text)
             name_confidence = _field_confidence(
@@ -774,6 +796,7 @@ def process_university_id_image(data: bytes, media_type: str) -> OCRSuggestions:
             if remaining <= 0:
                 raise OCRProcessingTimeoutError
             alternative = _ocr_data(best_image, psm=11, timeout_seconds=remaining)
+            _check_processing_deadline(deadline)
             alternative_text, alternative_confidences = _ocr_lines(alternative)
             alternative_parsed = parse_ocr_text(alternative_text)
             alternative_name_confidence = _field_confidence(
@@ -828,6 +851,7 @@ def process_university_id_image(data: bytes, media_type: str) -> OCRSuggestions:
                 if remaining <= 0:
                     raise OCRProcessingTimeoutError
                 roi_data = _ocr_data(roi, timeout_seconds=remaining)
+                _check_processing_deadline(deadline)
             finally:
                 roi.close()
             roi_text, roi_confidences = _ocr_lines(roi_data)
@@ -859,6 +883,7 @@ def process_university_id_image(data: bytes, media_type: str) -> OCRSuggestions:
             candidate.close()
         image.close()
 
+    _check_processing_deadline(deadline)
     suggested_name = (
         parsed["full_name"]
         if name_confidence is not None and name_confidence >= MIN_FIELD_CONFIDENCE

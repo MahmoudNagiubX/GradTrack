@@ -5,8 +5,11 @@ from __future__ import annotations
 import logging
 import os
 from collections.abc import Generator
+from concurrent.futures import ThreadPoolExecutor
 from io import BytesIO
 from pathlib import Path
+from queue import Queue
+from threading import Event, get_ident
 from uuid import uuid4
 
 import pytesseract
@@ -48,6 +51,17 @@ def api_client(db_session: Session) -> Generator[TestClient, None, None]:
 
 def _fixture(name: str) -> bytes:
     return (FIXTURE_DIR / name).read_bytes()
+
+
+def _suggestions() -> ocr.OCRSuggestions:
+    return ocr.OCRSuggestions(
+        suggested_full_name="Synthetic Student",
+        suggested_student_number="00001234",
+        full_name_confidence=0.9,
+        student_number_confidence=0.9,
+        manual_entry_required=False,
+        message="Review both suggestions before saving.",
+    )
 
 
 def _png_bytes(width: int = 600, height: int = 400) -> bytes:
@@ -425,6 +439,105 @@ def test_scan_openapi_describes_image_multipart_contract(
         "format": "binary",
         "description": "JPEG, PNG, or WebP image (5 MiB maximum)",
     }
+
+
+def test_scan_runs_ocr_off_the_event_loop_and_keeps_health_responsive(
+    api_client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    started = Event()
+    release = Event()
+    event_loop_thread = get_ident()
+
+    def blocking_ocr(_content: bytes, _media_type: str) -> ocr.OCRSuggestions:
+        assert get_ident() != event_loop_thread
+        started.set()
+        if not release.wait(timeout=10):
+            raise AssertionError("test did not release OCR worker")
+        return _suggestions()
+
+    monkeypatch.setattr(
+        "app.university_id_ocr_api.process_university_id_image", blocking_ocr
+    )
+    upload = {
+        "image": ("card.png", _fixture("english_clean_synthetic.png"), "image/png")
+    }
+    with ThreadPoolExecutor(max_workers=2) as executor:
+        scan = executor.submit(
+            api_client.post, "/auth/university-id/scan", files=upload
+        )
+        try:
+            assert started.wait(timeout=5)
+            health = executor.submit(api_client.get, "/health").result(timeout=2)
+        finally:
+            release.set()
+
+        assert health.status_code == 200
+        assert scan.result(timeout=5).status_code == 200
+
+
+def test_scan_limits_concurrent_ocr_and_returns_retryable_busy_response(
+    api_client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    started: Queue[int] = Queue()
+    release = Event()
+
+    def blocking_ocr(_content: bytes, _media_type: str) -> ocr.OCRSuggestions:
+        started.put(get_ident())
+        if not release.wait(timeout=10):
+            raise AssertionError("test did not release OCR workers")
+        return _suggestions()
+
+    monkeypatch.setattr(
+        "app.university_id_ocr_api.process_university_id_image", blocking_ocr
+    )
+    upload = {
+        "image": ("card.png", _fixture("english_clean_synthetic.png"), "image/png")
+    }
+    with ThreadPoolExecutor(max_workers=3) as executor:
+        first = executor.submit(
+            api_client.post, "/auth/university-id/scan", files=upload
+        )
+        second = executor.submit(
+            api_client.post, "/auth/university-id/scan", files=upload
+        )
+        try:
+            started.get(timeout=5)
+            started.get(timeout=5)
+            saturated = executor.submit(
+                api_client.post, "/auth/university-id/scan", files=upload
+            ).result(timeout=2)
+        finally:
+            release.set()
+
+        assert saturated.status_code == 503
+        assert "manual registration" in saturated.json()["detail"]
+        assert first.result(timeout=5).status_code == 200
+        assert second.result(timeout=5).status_code == 200
+
+
+def test_ocr_overall_deadline_includes_image_decoding(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    clock = iter((10.0, 10.0 + ocr.MAX_TOTAL_OCR_SECONDS + 1))
+    decoded = Image.new("RGB", (200, 100), color="white")
+    prepared = False
+
+    def unexpected_preprocessing(
+        _image: Image.Image, *, deadline: float
+    ) -> list[Image.Image]:
+        nonlocal prepared
+        assert deadline == 10.0 + ocr.MAX_TOTAL_OCR_SECONDS
+        prepared = True
+        return []
+
+    monkeypatch.setattr(ocr, "monotonic", lambda: next(clock))
+    monkeypatch.setattr(ocr, "_decode_valid_image", lambda *_args: decoded)
+    monkeypatch.setattr(ocr, "_prepare_card_candidates", unexpected_preprocessing)
+
+    with pytest.raises(ocr.OCRProcessingTimeoutError):
+        ocr.process_university_id_image(b"synthetic", "image/png")
+
+    assert not prepared
 
 
 def test_missing_tesseract_returns_manual_entry_fallback(

@@ -1,7 +1,9 @@
 """Pre-registration endpoint for temporary university ID OCR suggestions."""
 
+import threading
 from typing import Annotated
 
+import anyio
 from fastapi import APIRouter, Depends, HTTPException, UploadFile, status
 
 from app.multipart_uploads import single_image_upload
@@ -16,6 +18,7 @@ from app.university_id_ocr import (
 
 router = APIRouter(prefix="/auth/university-id", tags=["university-id-ocr"])
 ImageUpload = Annotated[UploadFile, Depends(single_image_upload)]
+_OCR_CAPACITY = threading.BoundedSemaphore(value=2)
 
 
 @router.post(
@@ -46,7 +49,16 @@ ImageUpload = Annotated[UploadFile, Depends(single_image_upload)]
 )
 async def scan_university_id(image: ImageUpload) -> UniversityIdOCRResponse:
     """Return editable suggestions without saving the image or profile fields."""
+    acquired = False
     try:
+        acquired = _OCR_CAPACITY.acquire(blocking=False)
+        if not acquired:
+            raise HTTPException(
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                detail=(
+                    "OCR is busy. Retry later or continue with manual registration."
+                ),
+            )
         if image.size is not None and image.size > MAX_UPLOAD_BYTES:
             raise HTTPException(
                 status_code=status.HTTP_413_CONTENT_TOO_LARGE,
@@ -58,7 +70,11 @@ async def scan_university_id(image: ImageUpload) -> UniversityIdOCRResponse:
                 status_code=status.HTTP_413_CONTENT_TOO_LARGE,
                 detail="The image exceeds the 5 MiB limit.",
             )
-        suggestions = process_university_id_image(content, image.content_type or "")
+        suggestions = await anyio.to_thread.run_sync(
+            process_university_id_image,
+            content,
+            image.content_type or "",
+        )
     except OCRUploadError as error:
         raise HTTPException(status_code=error.status_code, detail=str(error)) from None
     except OCREngineUnavailableError:
@@ -72,6 +88,8 @@ async def scan_university_id(image: ImageUpload) -> UniversityIdOCRResponse:
             detail="OCR took too long. Continue with manual registration.",
         ) from None
     finally:
+        if acquired:
+            _OCR_CAPACITY.release()
         await image.close()
 
     return UniversityIdOCRResponse(
