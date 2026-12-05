@@ -38,7 +38,7 @@
 - `alembic upgrade head` succeeded on a clean PostgreSQL test database and applied through `gt35_0010`. The isolated migration tests upgraded, downgraded to `gt32_0008`, and upgraded again while preserving prior user/team data.
 - Ruff lint passed; Ruff formatting check passed (52 files); Python compilation passed; `pip check` reported no broken requirements; `git diff --check` passed.
 
-**GitHub Actions:** Run [#47535966640](https://github.com/MahmoudNagiubX/GradTrack/actions/runs/47535966640) passed both jobs on exact pushed head `cfd722811cb6df1dd2991ba261867de64be3b8e7`: **320 tests passed** and repository validation passed. The earlier run [#47534241511](https://github.com/MahmoudNagiubX/GradTrack/actions/runs/47534241511) on `8916aa605ea9797781d0eed618ace1c9812a9b84` failed on the two date-dependent baseline assertions; the follow-up fixed them.
+**GitHub Actions:** Run [#47536402170](https://github.com/MahmoudNagiubX/GradTrack/actions/runs/47536402170) passed both jobs on exact pushed head `16ab7728c52c4ca824e8a101b1ee19c384b7dcb0`: **320 tests passed** and repository validation passed. The earlier run [#47534241511](https://github.com/MahmoudNagiubX/GradTrack/actions/runs/47534241511) on `8916aa605ea9797781d0eed618ace1c9812a9b84` failed on the two date-dependent baseline assertions; the follow-up fixed them.
 
 ## Commits
 
@@ -48,6 +48,7 @@
 - `3d25f67` — `test(GT-35): stabilize deadline regression fixtures`
 - `a38657e` — `docs(GT-35): record corrected regression results`
 - `cfd7228` — `docs(GT-35): record passing exact-head CI`
+- `16ab772` — `docs(GT-35): record PR review readiness`
 
 ## Known integration issue
 
