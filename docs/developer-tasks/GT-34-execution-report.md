@@ -54,6 +54,8 @@ Invalid transitions return 409. Missing or non-owned sessions return 404. The AP
 - `54b36ea` — `docs(GT-34): record exact-head CI results`
 - `bc5c40d` — `docs(GT-34): confirm exact-head CI results`
 - `058125a` — `test(GT-34): stabilize deadline regression fixtures`
+- `4a845e2` — `docs(GT-34): record passing regression verification`
+- `ede71e3` — `docs(GT-34): record PR review readiness`
 
 ## Tests and verification
 
@@ -66,7 +68,7 @@ Invalid transitions return 409. Missing or non-owned sessions return 404. The AP
 - Python compilation: passed for `app`, `migrations`, and `tests`.
 - `pip check`: no broken requirements.
 - `git diff --check`: passed.
-- GitHub Actions run [#47535325448](https://github.com/MahmoudNagiubX/GradTrack/actions/runs/47535325448) passed both jobs on exact pushed code head `058125a2cff61a545d1e54bd3f47157e0e81bba7`. A report-only follow-up commit will trigger a fresh run; verify that exact final documentation head before merge.
+- GitHub Actions run [#47536444545](https://github.com/MahmoudNagiubX/GradTrack/actions/runs/47536444545) passed both jobs on exact pushed head `ede71e32de7daadfe65a32736293635d84bde301`; all **326 CI tests passed**.
 
 ## Deviations and limitations
 
