@@ -1,5 +1,5 @@
 # GradTrack
-A full-stack graduation project management platform featuring a React web dashboard, Flutter mobile companion, collaborative task management, milestone tracking, supervisor reviews, analytics, and smart notifications.
+A full-stack graduation project management platform featuring a React web dashboard, Flutter mobile companion, collaborative task management, milestone tracking, supervisor reviews, meeting notes and decisions, analytics, and smart notifications.
 
 ## Backend setup - Phases 0-9
 
@@ -432,6 +432,26 @@ Example item request:
 
 Expected and actual costs are per-unit decimal values. Each line total is `quantity Ã— unit cost`, rounded to two decimal places with half-up rounding; a missing cost contributes zero. Private uploads use `GRADTRACK_PRIVATE_UPLOAD_DIR`, existing file-type/content validation, and a 20 MiB file limit. Downloads require current team membership.
 
+### Meeting notes, decisions and action items - GT-38
+
+Meetings belong to a team. Current team members can create and read meetings and contribute decisions/action items. Only the current team leader can update or delete a meeting. Decisions are append-only. The action-item creator or team leader can edit/delete an action item. All list endpoints accept `limit` (1-100, default 50) and `offset` (default 0).
+
+| Request | Permission | Behavior |
+|---|---|---|
+| `GET /teams/{team_id}/meetings?limit=50&offset=0` | Current team member | Lists meetings newest first by meeting time. |
+| `POST /teams/{team_id}/meetings` | Current team member | Creates a meeting with title, offset-aware `meeting_at`, and optional notes. |
+| `GET /teams/{team_id}/meetings/{meeting_id}` | Current team member | Reads one meeting in this team. |
+| `PATCH /teams/{team_id}/meetings/{meeting_id}` | Team leader | Updates the title, meeting time, or notes. |
+| `DELETE /teams/{team_id}/meetings/{meeting_id}` | Team leader | Deletes the meeting and its decisions/action items. |
+| `GET /teams/{team_id}/meetings/{meeting_id}/decisions` | Current team member | Lists decisions in recorded order. |
+| `POST /teams/{team_id}/meetings/{meeting_id}/decisions` | Current team member | Adds an immutable decision with creator attribution. |
+| `GET /teams/{team_id}/meetings/{meeting_id}/action-items` | Current team member | Lists due-dated action items for the meeting. |
+| `POST /teams/{team_id}/meetings/{meeting_id}/action-items` | Current team member | Creates an action item for a current same-team member, with an optional same-team task reference. |
+| `PATCH /teams/{team_id}/meetings/{meeting_id}/action-items/{action_item_id}` | Creator or team leader | Updates action details, owner, due date, or linked task. |
+| `DELETE /teams/{team_id}/meetings/{meeting_id}/action-items/{action_item_id}` | Creator or team leader | Deletes an action item. |
+
+Meeting and due timestamps require an explicit timezone and are returned in UTC. Linking an action item to a task does not create or change that task. A deleted linked task clears only the optional reference.
+
 ### Configuration
 
 Configuration is read from environment variables. Defaults are safe for local development: debug mode is off and logging is set to `INFO`.
@@ -447,7 +467,7 @@ Configuration is read from environment variables. Defaults are safe for local de
 
 For example, in PowerShell set `$env:GRADTRACK_DEBUG = "true"` before starting Uvicorn to enable local debug mode. Do not commit `.env` files or real database credentials.
 
-### Phases 1â€“8 schema
+### Phases 1-10 schema
 
 - `users` stores UUID keys, lowercase/trimmed unique email, password-hash storage, a nonempty display name, active state, and timezone-aware timestamps. Allowed system roles are `student`, `supervisor`, and `coordinator`.
 - `teams` stores UUID keys and nonblank names. A team can be unassigned.
@@ -466,12 +486,17 @@ For example, in PowerShell set `$env:GRADTRACK_DEBUG = "true"` before starting U
 - `focus_sessions` stores a student's private session, optional task association, UTC lifecycle timestamps, cumulative paused microseconds, and finalized active microseconds. Multiple sessions may be running concurrently; deleting a task clears the optional association without deleting history.
 - `inventory_items` stores team-owned hardware and purchases, positive `NUMERIC(12,3)` quantities, `NUMERIC(12,2)` expected/actual per-unit costs, supported procurement status, optional purchase details, creator/updater references, and UTC timestamps.
 - `inventory_attachments` stores validated private attachment metadata with item/uploader references, opaque storage keys, original filenames, file sizes capped at 20 MiB, media types, and UTC timestamps. Attachment downloads are authorized through the item's current team membership.
+- `meetings` stores a team-owned title, timezone-aware meeting time, notes, creator, and UTC creation/update timestamps.
+- `meeting_decisions` stores append-only meeting decisions with creator attribution and a server timestamp.
+- `meeting_action_items` stores due-dated commitments assigned to a same-team member, creator attribution, and an optional existing task reference that is cleared if that task is deleted.
 
 Phase 7B derives deadline notifications dynamically on-the-fly and persists only read receipts, avoiding duplicate notification storage and maintaining perfect freshness across deadline adjustments.
 
 Phase 8 calculates live duration from server timestamps and stores a final active duration when a session ends; client-supplied duration is never accepted.
 
 Phase 9 calculates expected and actual inventory totals from decimal per-unit costs multiplied by quantity.
+
+Phase 10 stores team meeting notes, append-only decisions, and action items without creating or mutating linked tasks.
 
 ### Tests and code checks
 
