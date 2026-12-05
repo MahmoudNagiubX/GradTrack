@@ -1,7 +1,8 @@
 """Request and response schemas for authentication and team APIs."""
 
 import re
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
+from decimal import Decimal
 from typing import Annotated, Literal, Union
 from uuid import UUID
 
@@ -20,6 +21,7 @@ class RegistrationRequest(BaseModel):
 
     email: EmailStr = Field(max_length=320)
     display_name: Annotated[str, StringConstraints(min_length=1, max_length=160)]
+    student_number: Annotated[str, StringConstraints(max_length=40)] | None = None
     password: Annotated[str, StringConstraints(min_length=16, max_length=128)]
 
     @field_validator("email", mode="before")
@@ -35,6 +37,22 @@ class RegistrationRequest(BaseModel):
         if isinstance(value, str):
             return value.strip()
         return value
+
+    @field_validator("student_number")
+    @classmethod
+    def validate_student_number(cls, value: str | None) -> str | None:
+        """Normalize a user-reviewed student number before profile creation."""
+        if value is None:
+            return None
+        trimmed = value.strip()
+        if not trimmed:
+            return None
+        if not re.fullmatch(r"[A-Za-z0-9_/-]+", trimmed):
+            raise ValueError(
+                "student_number may only contain letters, digits, "
+                "and separators (-, _, /)"
+            )
+        return trimmed
 
 
 class LoginRequest(BaseModel):
@@ -71,6 +89,17 @@ class UserProfileResponse(PublicUser):
     academic_level: str | None = None
     bio: str | None = None
     has_avatar: bool = False
+
+
+class UniversityIdOCRResponse(BaseModel):
+    """Reviewable name/student-number suggestions without raw OCR text."""
+
+    suggested_full_name: str | None
+    suggested_student_number: str | None
+    full_name_confidence: Annotated[float, Field(ge=0, le=1)] | None
+    student_number_confidence: Annotated[float, Field(ge=0, le=1)] | None
+    manual_entry_required: bool
+    message: str
 
 
 class UserProfileUpdateRequest(BaseModel):
@@ -466,6 +495,342 @@ class FocusSessionResponse(BaseModel):
     finished_at: datetime | None
     active_duration_microseconds: int
     active_duration_seconds: float
+    created_at: datetime
+    updated_at: datetime
+
+
+InventoryStatus = Literal["planned", "ordered", "received", "used"]
+
+
+class InventoryItemCreateRequest(BaseModel):
+    """Leader-supplied fields when creating a team inventory item."""
+
+    model_config = {"extra": "forbid"}
+
+    name: Annotated[
+        str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)
+    ]
+    description: Annotated[str, StringConstraints(max_length=4000)] | None = None
+    quantity: Annotated[
+        Decimal,
+        Field(gt=0, max_digits=12, decimal_places=3, allow_inf_nan=False),
+    ]
+    unit: (
+        Annotated[
+            str, StringConstraints(strip_whitespace=True, min_length=1, max_length=32)
+        ]
+        | None
+    ) = None
+    purchase_date: date | None = None
+    status: InventoryStatus = "planned"
+    supplier: (
+        Annotated[
+            str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)
+        ]
+        | None
+    ) = None
+    expected_unit_cost: (
+        Annotated[
+            Decimal,
+            Field(ge=0, max_digits=12, decimal_places=2, allow_inf_nan=False),
+        ]
+        | None
+    ) = None
+    actual_unit_cost: (
+        Annotated[
+            Decimal,
+            Field(ge=0, max_digits=12, decimal_places=2, allow_inf_nan=False),
+        ]
+        | None
+    ) = None
+    product_url: (
+        Annotated[
+            str, StringConstraints(strip_whitespace=True, min_length=1, max_length=2048)
+        ]
+        | None
+    ) = None
+
+
+class InventoryItemUpdateRequest(BaseModel):
+    """Partial leader-supplied changes to editable inventory details."""
+
+    model_config = {"extra": "forbid"}
+
+    name: (
+        Annotated[
+            str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)
+        ]
+        | None
+    ) = None
+    description: Annotated[str, StringConstraints(max_length=4000)] | None = None
+    quantity: (
+        Annotated[
+            Decimal,
+            Field(gt=0, max_digits=12, decimal_places=3, allow_inf_nan=False),
+        ]
+        | None
+    ) = None
+    unit: (
+        Annotated[
+            str, StringConstraints(strip_whitespace=True, min_length=1, max_length=32)
+        ]
+        | None
+    ) = None
+    purchase_date: date | None = None
+    supplier: (
+        Annotated[
+            str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)
+        ]
+        | None
+    ) = None
+    expected_unit_cost: (
+        Annotated[
+            Decimal,
+            Field(ge=0, max_digits=12, decimal_places=2, allow_inf_nan=False),
+        ]
+        | None
+    ) = None
+    actual_unit_cost: (
+        Annotated[
+            Decimal,
+            Field(ge=0, max_digits=12, decimal_places=2, allow_inf_nan=False),
+        ]
+        | None
+    ) = None
+    product_url: (
+        Annotated[
+            str, StringConstraints(strip_whitespace=True, min_length=1, max_length=2048)
+        ]
+        | None
+    ) = None
+
+    @model_validator(mode="after")
+    def reject_null_required_fields(self) -> "InventoryItemUpdateRequest":
+        """Reject explicit nulls for fields that must retain a value."""
+        for field_name in ("name", "quantity"):
+            if (
+                field_name in self.model_fields_set
+                and getattr(self, field_name) is None
+            ):
+                raise ValueError(f"{field_name} cannot be null")
+        return self
+
+
+class InventoryStatusUpdateRequest(BaseModel):
+    """Supported procurement status change submitted by a team member."""
+
+    model_config = {"extra": "forbid"}
+
+    status: InventoryStatus
+
+
+class InventoryItemResponse(BaseModel):
+    """Public inventory details without private attachment storage metadata."""
+
+    id: UUID
+    team_id: UUID
+    name: str
+    description: str | None
+    quantity: Decimal
+    unit: str | None
+    purchase_date: date | None
+    status: InventoryStatus
+    supplier: str | None
+    expected_unit_cost: Decimal | None
+    actual_unit_cost: Decimal | None
+    product_url: str | None
+    created_by: UUID
+    updated_by: UUID
+    created_at: datetime
+    updated_at: datetime
+
+
+class InventoryAttachmentResponse(BaseModel):
+    """Metadata for an authorized private inventory attachment."""
+
+    id: UUID
+    inventory_item_id: UUID
+    uploader_id: UUID
+    original_filename: str
+    file_size_bytes: int
+    media_type: str
+    created_at: datetime
+
+
+class InventoryStatusCostSummary(BaseModel):
+    """Expected and actual extended costs for one procurement status."""
+
+    status: InventoryStatus
+    item_count: int
+    expected_total_cost: Decimal
+    actual_total_cost: Decimal
+
+
+class InventoryBudgetSummary(BaseModel):
+    """Team-wide expected and recorded inventory costs."""
+
+    team_id: UUID
+    item_count: int
+    expected_total_cost: Decimal
+    actual_total_cost: Decimal
+    by_status: list[InventoryStatusCostSummary]
+
+
+class MeetingCreateRequest(BaseModel):
+    """Member-supplied meeting details."""
+
+    model_config = {"extra": "forbid"}
+
+    title: Annotated[
+        str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)
+    ]
+    meeting_at: datetime
+    notes: Annotated[str, StringConstraints(max_length=20000)] = ""
+
+    @field_validator("meeting_at")
+    @classmethod
+    def normalize_meeting_at(cls, value: datetime) -> datetime:
+        """Require an explicit timezone and store the meeting instant in UTC."""
+        if value.tzinfo is None or value.utcoffset() is None:
+            raise ValueError("meeting_at must be timezone-aware and include an offset")
+        return value.astimezone(timezone.utc)
+
+
+class MeetingUpdateRequest(BaseModel):
+    """Partial meeting edits reserved for the current team leader."""
+
+    model_config = {"extra": "forbid"}
+
+    title: (
+        Annotated[
+            str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)
+        ]
+        | None
+    ) = None
+    meeting_at: datetime | None = None
+    notes: Annotated[str, StringConstraints(max_length=20000)] | None = None
+
+    @field_validator("meeting_at")
+    @classmethod
+    def normalize_meeting_at(cls, value: datetime | None) -> datetime | None:
+        """Require an explicit timezone for a changed meeting time."""
+        if value is None:
+            return None
+        if value.tzinfo is None or value.utcoffset() is None:
+            raise ValueError("meeting_at must be timezone-aware and include an offset")
+        return value.astimezone(timezone.utc)
+
+    @model_validator(mode="after")
+    def validate_changes(self) -> "MeetingUpdateRequest":
+        """Require a real update and reject nulls for nonnullable fields."""
+        if not self.model_fields_set:
+            raise ValueError("At least one meeting field must be supplied")
+        for field_name in ("title", "meeting_at", "notes"):
+            if (
+                field_name in self.model_fields_set
+                and getattr(self, field_name) is None
+            ):
+                raise ValueError(f"{field_name} cannot be null")
+        return self
+
+
+class MeetingResponse(BaseModel):
+    """Team meeting with creator attribution and UTC timestamps."""
+
+    id: UUID
+    team_id: UUID
+    title: str
+    meeting_at: datetime
+    notes: str
+    created_by: UUID
+    created_at: datetime
+    updated_at: datetime
+
+
+class MeetingDecisionCreateRequest(BaseModel):
+    """A decision recorded by a current team member."""
+
+    model_config = {"extra": "forbid"}
+
+    description: Annotated[
+        str, StringConstraints(strip_whitespace=True, min_length=1, max_length=4000)
+    ]
+
+
+class MeetingDecisionResponse(BaseModel):
+    """An immutable meeting decision and its author."""
+
+    id: UUID
+    meeting_id: UUID
+    description: str
+    created_by: UUID
+    created_at: datetime
+
+
+class MeetingActionItemCreateRequest(BaseModel):
+    """A due-dated commitment assigned to a team member."""
+
+    model_config = {"extra": "forbid"}
+
+    description: Annotated[
+        str, StringConstraints(strip_whitespace=True, min_length=1, max_length=4000)
+    ]
+    assignee_id: UUID
+    due_at: datetime
+    task_id: UUID | None = None
+
+    @field_validator("due_at")
+    @classmethod
+    def normalize_due_at(cls, value: datetime) -> datetime:
+        """Require an explicit offset and normalize the due instant to UTC."""
+        return _normalize_aware_utc(value)
+
+
+class MeetingActionItemUpdateRequest(BaseModel):
+    """Partial action-item edits by its creator or the current team leader."""
+
+    model_config = {"extra": "forbid"}
+
+    description: (
+        Annotated[
+            str, StringConstraints(strip_whitespace=True, min_length=1, max_length=4000)
+        ]
+        | None
+    ) = None
+    assignee_id: UUID | None = None
+    due_at: datetime | None = None
+    task_id: UUID | None = None
+
+    @field_validator("due_at")
+    @classmethod
+    def normalize_due_at(cls, value: datetime | None) -> datetime | None:
+        """Require an explicit offset for an updated due instant."""
+        return _normalize_aware_utc(value) if value is not None else None
+
+    @model_validator(mode="after")
+    def validate_changes(self) -> "MeetingActionItemUpdateRequest":
+        """Require at least one valid change and reject null required fields."""
+        if not self.model_fields_set:
+            raise ValueError("At least one action item field must be supplied")
+        for field_name in ("description", "assignee_id", "due_at"):
+            if (
+                field_name in self.model_fields_set
+                and getattr(self, field_name) is None
+            ):
+                raise ValueError(f"{field_name} cannot be null")
+        return self
+
+
+class MeetingActionItemResponse(BaseModel):
+    """Due-dated meeting commitment with an optional existing task reference."""
+
+    id: UUID
+    meeting_id: UUID
+    description: str
+    assignee_id: UUID
+    due_at: datetime
+    task_id: UUID | None
+    created_by: UUID
     created_at: datetime
     updated_at: datetime
 

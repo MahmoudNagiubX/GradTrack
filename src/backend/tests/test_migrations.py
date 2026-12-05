@@ -42,8 +42,17 @@ def test_empty_schema_can_upgrade_downgrade_and_upgrade_again(
                 "task_attachments",
                 "notification_read_receipts",
                 "focus_sessions",
+                "inventory_items",
+                "inventory_attachments",
+                "meetings",
+                "meeting_decisions",
+                "meeting_action_items",
             }
             assert expected_tables <= set(inspect(connection).get_table_names())
+            assert (
+                connection.scalar(text("SELECT version_num FROM alembic_version"))
+                == "gt38_0012"
+            )
 
             command.downgrade(config, "base")
             remaining = set(inspect(connection).get_table_names())
@@ -55,6 +64,10 @@ def test_empty_schema_can_upgrade_downgrade_and_upgrade_again(
 
             command.upgrade(config, "head")
             assert expected_tables <= set(inspect(connection).get_table_names())
+            assert (
+                connection.scalar(text("SELECT version_num FROM alembic_version"))
+                == "gt38_0012"
+            )
             transaction.rollback()
     finally:
         with postgres_engine.begin() as connection:
@@ -960,6 +973,233 @@ def test_phase8_focus_sessions_migration_and_downgrade(
             assert "focus_sessions" in set(
                 inspect(connection).get_table_names(schema=schema)
             )
+            transaction.rollback()
+    finally:
+        with postgres_engine.begin() as connection:
+            connection.exec_driver_sql(f'DROP SCHEMA "{schema}" CASCADE')
+
+
+def test_phase9_inventory_migration_preserves_prior_data_and_round_trips(
+    postgres_engine: Engine,
+) -> None:
+    schema = f"inventory_migration_{uuid4().hex}"
+    user_id = uuid4()
+    team_id = uuid4()
+    item_id = uuid4()
+    attachment_id = uuid4()
+
+    with postgres_engine.begin() as connection:
+        connection.exec_driver_sql(f'CREATE SCHEMA "{schema}"')
+
+    try:
+        with postgres_engine.connect() as connection:
+            transaction = connection.begin()
+            connection.exec_driver_sql(f'SET LOCAL search_path TO "{schema}"')
+            config = Config("alembic.ini")
+            config.attributes["connection"] = connection
+
+            command.upgrade(config, "gt32_0008")
+            connection.execute(
+                text(
+                    "INSERT INTO users (id, email, password_hash, display_name, "
+                    "system_role) VALUES (:id, 'inventory-migration@example.test', "
+                    "'synthetic-hash', 'Synthetic Student', 'student')"
+                ),
+                {"id": user_id},
+            )
+            connection.execute(
+                text("INSERT INTO teams (id, name) VALUES (:id, 'Inventory Team')"),
+                {"id": team_id},
+            )
+
+            command.upgrade(config, "head")
+            item_columns = {
+                column["name"]: column
+                for column in inspect(connection).get_columns(
+                    "inventory_items", schema=schema
+                )
+            }
+            assert item_columns["quantity"]["type"].precision == 12
+            assert item_columns["quantity"]["type"].scale == 3
+            assert item_columns["expected_unit_cost"]["type"].precision == 12
+            assert item_columns["expected_unit_cost"]["type"].scale == 2
+            assert item_columns["created_at"]["type"].timezone is True
+            assert item_columns["updated_at"]["type"].timezone is True
+
+            connection.execute(
+                text(
+                    "INSERT INTO inventory_items (id, team_id, name, quantity, "
+                    "expected_unit_cost, actual_unit_cost, created_by, updated_by) "
+                    "VALUES (:id, :team_id, 'Synthetic component', 2.500, 10.25, "
+                    "9.75, :user_id, :user_id)"
+                ),
+                {"id": item_id, "team_id": team_id, "user_id": user_id},
+            )
+            connection.execute(
+                text(
+                    "INSERT INTO inventory_attachments (id, inventory_item_id, "
+                    "uploader_id, storage_key, original_filename, file_size_bytes, "
+                    "media_type) VALUES (:id, :item_id, :user_id, :storage_key, "
+                    "'receipt.pdf', 16, 'application/pdf')"
+                ),
+                {
+                    "id": attachment_id,
+                    "item_id": item_id,
+                    "user_id": user_id,
+                    "storage_key": "a" * 32,
+                },
+            )
+            saved_item = connection.execute(
+                text(
+                    "SELECT quantity, expected_unit_cost, actual_unit_cost, status "
+                    "FROM inventory_items WHERE id = :id"
+                ),
+                {"id": item_id},
+            ).one()
+            assert saved_item == (2.500, 10.25, 9.75, "planned")
+            assert (
+                connection.scalar(
+                    text("SELECT count(*) FROM inventory_attachments WHERE id = :id"),
+                    {"id": attachment_id},
+                )
+                == 1
+            )
+
+            command.downgrade(config, "gt32_0008")
+            assert "inventory_items" not in inspect(connection).get_table_names(
+                schema=schema
+            )
+            assert "inventory_attachments" not in inspect(connection).get_table_names(
+                schema=schema
+            )
+            assert (
+                connection.scalar(
+                    text("SELECT count(*) FROM users WHERE id = :id"), {"id": user_id}
+                )
+                == 1
+            )
+            assert (
+                connection.scalar(
+                    text("SELECT count(*) FROM teams WHERE id = :id"), {"id": team_id}
+                )
+                == 1
+            )
+
+            command.upgrade(config, "head")
+            assert {"inventory_items", "inventory_attachments"} <= set(
+                inspect(connection).get_table_names(schema=schema)
+            )
+            transaction.rollback()
+    finally:
+        with postgres_engine.begin() as connection:
+            connection.exec_driver_sql(f'DROP SCHEMA "{schema}" CASCADE')
+
+
+def test_gt38_meeting_migration_round_trips_without_changing_prior_data(
+    postgres_engine: Engine,
+) -> None:
+    schema = f"meeting_migration_{uuid4().hex}"
+    user_id = uuid4()
+    team_id = uuid4()
+    meeting_id = uuid4()
+    decision_id = uuid4()
+    action_item_id = uuid4()
+
+    with postgres_engine.begin() as connection:
+        connection.exec_driver_sql(f'CREATE SCHEMA "{schema}"')
+
+    try:
+        with postgres_engine.connect() as connection:
+            transaction = connection.begin()
+            connection.exec_driver_sql(f'SET LOCAL search_path TO "{schema}"')
+            config = Config("alembic.ini")
+            config.attributes["connection"] = connection
+
+            command.upgrade(config, "gtb01_0011_merge_batch01")
+            connection.execute(
+                text(
+                    "INSERT INTO users (id, email, password_hash, display_name, "
+                    "system_role) VALUES (:id, 'meeting-migration@example.test', "
+                    "'synthetic-hash', 'Synthetic Member', 'student')"
+                ),
+                {"id": user_id},
+            )
+            connection.execute(
+                text("INSERT INTO teams (id, name) VALUES (:id, 'Meeting Team')"),
+                {"id": team_id},
+            )
+
+            command.upgrade(config, "head")
+            table_names = set(inspect(connection).get_table_names(schema=schema))
+            assert {
+                "meetings",
+                "meeting_decisions",
+                "meeting_action_items",
+            } <= table_names
+            meeting_columns = {
+                column["name"]: column
+                for column in inspect(connection).get_columns("meetings", schema=schema)
+            }
+            assert meeting_columns["meeting_at"]["type"].timezone is True
+
+            connection.execute(
+                text(
+                    "INSERT INTO meetings (id, team_id, title, meeting_at, "
+                    "created_by) VALUES (:id, :team_id, 'Synthetic review', "
+                    "'2026-12-05T08:00:00Z', :user_id)"
+                ),
+                {"id": meeting_id, "team_id": team_id, "user_id": user_id},
+            )
+            connection.execute(
+                text(
+                    "INSERT INTO meeting_decisions (id, meeting_id, description, "
+                    "created_by) VALUES (:id, :meeting_id, 'Keep the test scoped', "
+                    ":user_id)"
+                ),
+                {"id": decision_id, "meeting_id": meeting_id, "user_id": user_id},
+            )
+            connection.execute(
+                text(
+                    "INSERT INTO meeting_action_items (id, meeting_id, description, "
+                    "assignee_id, due_at, created_by) VALUES (:id, :meeting_id, "
+                    "'Review the synthetic notes', :user_id, '2026-12-10T08:00:00Z', "
+                    ":user_id)"
+                ),
+                {"id": action_item_id, "meeting_id": meeting_id, "user_id": user_id},
+            )
+
+            command.downgrade(config, "gtb01_0011_merge_batch01")
+            remaining_tables = set(inspect(connection).get_table_names(schema=schema))
+            assert not remaining_tables.intersection(
+                {"meetings", "meeting_decisions", "meeting_action_items"}
+            )
+            assert {"focus_sessions", "inventory_items", "inventory_attachments"} <= (
+                remaining_tables
+            )
+            assert (
+                connection.scalar(
+                    text("SELECT count(*) FROM users WHERE id = :id"),
+                    {"id": user_id},
+                )
+                == 1
+            )
+            assert (
+                connection.scalar(
+                    text("SELECT count(*) FROM teams WHERE id = :id"),
+                    {"id": team_id},
+                )
+                == 1
+            )
+
+            command.upgrade(config, "head")
+            assert {
+                "meetings",
+                "meeting_decisions",
+                "meeting_action_items",
+            } <= set(inspect(connection).get_table_names(schema=schema))
+            assert connection.scalar(
+                text("SELECT version_num FROM alembic_version")
+            ) == ("gt38_0012")
             transaction.rollback()
     finally:
         with postgres_engine.begin() as connection:

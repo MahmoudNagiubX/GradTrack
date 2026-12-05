@@ -214,6 +214,7 @@ def register_student(payload: RegistrationRequest, session: DbSession) -> User:
         email=str(payload.email),
         password_hash=security.hash_password(payload.password),
         display_name=payload.display_name,
+        student_number=payload.student_number,
         system_role="student",
     )
     session.add(user)

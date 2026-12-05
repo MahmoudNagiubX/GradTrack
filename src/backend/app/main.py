@@ -14,6 +14,8 @@ from app.auth import router as auth_router
 from app.config import Settings
 from app.database import check_database_connection, engine
 from app.focus_sessions import router as focus_sessions_router
+from app.inventory import router as inventory_router
+from app.meetings import router as meetings_router
 from app.milestones import router as milestones_router
 from app.notifications import router as notifications_router
 from app.progress import router as progress_router
@@ -22,6 +24,7 @@ from app.reviews import review_router as submission_reviews_router
 from app.submissions import router as submissions_router
 from app.tasks import router as tasks_router
 from app.teams import router as teams_router
+from app.university_id_ocr_api import router as university_id_ocr_router
 
 settings = Settings.from_environment()
 
@@ -45,11 +48,14 @@ async def lifespan(_: FastAPI) -> AsyncIterator[None]:
 app = FastAPI(title=settings.app_name, debug=settings.debug, lifespan=lifespan)
 app.include_router(auth_router)
 app.include_router(teams_router)
+app.include_router(university_id_ocr_router)
 app.include_router(milestones_router)
 app.include_router(submissions_router)
 app.include_router(pending_reviews_router)
 app.include_router(submission_reviews_router)
 app.include_router(focus_sessions_router)
+app.include_router(inventory_router)
+app.include_router(meetings_router)
 app.include_router(tasks_router)
 app.include_router(progress_router)
 app.include_router(notifications_router)
