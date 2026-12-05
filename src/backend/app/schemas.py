@@ -648,6 +648,165 @@ class InventoryBudgetSummary(BaseModel):
     by_status: list[InventoryStatusCostSummary]
 
 
+class MeetingCreateRequest(BaseModel):
+    """Member-supplied meeting details."""
+
+    model_config = {"extra": "forbid"}
+
+    title: Annotated[
+        str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)
+    ]
+    meeting_at: datetime
+    notes: Annotated[str, StringConstraints(max_length=20000)] = ""
+
+    @field_validator("meeting_at")
+    @classmethod
+    def normalize_meeting_at(cls, value: datetime) -> datetime:
+        """Require an explicit timezone and store the meeting instant in UTC."""
+        if value.tzinfo is None or value.utcoffset() is None:
+            raise ValueError("meeting_at must be timezone-aware and include an offset")
+        return value.astimezone(timezone.utc)
+
+
+class MeetingUpdateRequest(BaseModel):
+    """Partial meeting edits reserved for the current team leader."""
+
+    model_config = {"extra": "forbid"}
+
+    title: (
+        Annotated[
+            str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)
+        ]
+        | None
+    ) = None
+    meeting_at: datetime | None = None
+    notes: Annotated[str, StringConstraints(max_length=20000)] | None = None
+
+    @field_validator("meeting_at")
+    @classmethod
+    def normalize_meeting_at(cls, value: datetime | None) -> datetime | None:
+        """Require an explicit timezone for a changed meeting time."""
+        if value is None:
+            return None
+        if value.tzinfo is None or value.utcoffset() is None:
+            raise ValueError("meeting_at must be timezone-aware and include an offset")
+        return value.astimezone(timezone.utc)
+
+    @model_validator(mode="after")
+    def validate_changes(self) -> "MeetingUpdateRequest":
+        """Require a real update and reject nulls for nonnullable fields."""
+        if not self.model_fields_set:
+            raise ValueError("At least one meeting field must be supplied")
+        for field_name in ("title", "meeting_at", "notes"):
+            if (
+                field_name in self.model_fields_set
+                and getattr(self, field_name) is None
+            ):
+                raise ValueError(f"{field_name} cannot be null")
+        return self
+
+
+class MeetingResponse(BaseModel):
+    """Team meeting with creator attribution and UTC timestamps."""
+
+    id: UUID
+    team_id: UUID
+    title: str
+    meeting_at: datetime
+    notes: str
+    created_by: UUID
+    created_at: datetime
+    updated_at: datetime
+
+
+class MeetingDecisionCreateRequest(BaseModel):
+    """A decision recorded by a current team member."""
+
+    model_config = {"extra": "forbid"}
+
+    description: Annotated[
+        str, StringConstraints(strip_whitespace=True, min_length=1, max_length=4000)
+    ]
+
+
+class MeetingDecisionResponse(BaseModel):
+    """An immutable meeting decision and its author."""
+
+    id: UUID
+    meeting_id: UUID
+    description: str
+    created_by: UUID
+    created_at: datetime
+
+
+class MeetingActionItemCreateRequest(BaseModel):
+    """A due-dated commitment assigned to a team member."""
+
+    model_config = {"extra": "forbid"}
+
+    description: Annotated[
+        str, StringConstraints(strip_whitespace=True, min_length=1, max_length=4000)
+    ]
+    assignee_id: UUID
+    due_at: datetime
+    task_id: UUID | None = None
+
+    @field_validator("due_at")
+    @classmethod
+    def normalize_due_at(cls, value: datetime) -> datetime:
+        """Require an explicit offset and normalize the due instant to UTC."""
+        return _normalize_aware_utc(value)
+
+
+class MeetingActionItemUpdateRequest(BaseModel):
+    """Partial action-item edits by its creator or the current team leader."""
+
+    model_config = {"extra": "forbid"}
+
+    description: (
+        Annotated[
+            str, StringConstraints(strip_whitespace=True, min_length=1, max_length=4000)
+        ]
+        | None
+    ) = None
+    assignee_id: UUID | None = None
+    due_at: datetime | None = None
+    task_id: UUID | None = None
+
+    @field_validator("due_at")
+    @classmethod
+    def normalize_due_at(cls, value: datetime | None) -> datetime | None:
+        """Require an explicit offset for an updated due instant."""
+        return _normalize_aware_utc(value) if value is not None else None
+
+    @model_validator(mode="after")
+    def validate_changes(self) -> "MeetingActionItemUpdateRequest":
+        """Require at least one valid change and reject null required fields."""
+        if not self.model_fields_set:
+            raise ValueError("At least one action item field must be supplied")
+        for field_name in ("description", "assignee_id", "due_at"):
+            if (
+                field_name in self.model_fields_set
+                and getattr(self, field_name) is None
+            ):
+                raise ValueError(f"{field_name} cannot be null")
+        return self
+
+
+class MeetingActionItemResponse(BaseModel):
+    """Due-dated meeting commitment with an optional existing task reference."""
+
+    id: UUID
+    meeting_id: UUID
+    description: str
+    assignee_id: UUID
+    due_at: datetime
+    task_id: UUID | None
+    created_by: UUID
+    created_at: datetime
+    updated_at: datetime
+
+
 class TaskChecklistItemCreateRequest(BaseModel):
     """Client fields accepted when adding a checklist item."""
 

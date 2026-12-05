@@ -847,6 +847,134 @@ class InventoryAttachment(Base):
     )
 
 
+class Meeting(Base):
+    """A team meeting with notes and creator attribution."""
+
+    __tablename__ = "meetings"
+    __table_args__ = (
+        CheckConstraint(
+            "length(btrim(title)) > 0 AND title = btrim(title) "
+            "AND length(title) <= 200",
+            name="ck_meetings_title",
+        ),
+        Index("ix_meetings_team_date", "team_id", "meeting_at", "id"),
+    )
+
+    id: Mapped[UUID] = mapped_column(
+        Uuid(as_uuid=True), primary_key=True, default=uuid4
+    )
+    team_id: Mapped[UUID] = mapped_column(
+        Uuid(as_uuid=True),
+        ForeignKey("teams.id", name="fk_meetings_team", ondelete="CASCADE"),
+        nullable=False,
+    )
+    title: Mapped[str] = mapped_column(String(200), nullable=False)
+    meeting_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False
+    )
+    notes: Mapped[str] = mapped_column(Text, nullable=False, server_default=text("''"))
+    created_by: Mapped[UUID] = mapped_column(
+        Uuid(as_uuid=True),
+        ForeignKey("users.id", name="fk_meetings_created_by"),
+        nullable=False,
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        nullable=False,
+        server_default=func.now(),
+        onupdate=func.now(),
+    )
+
+
+class MeetingDecision(Base):
+    """An append-only decision recorded during a team meeting."""
+
+    __tablename__ = "meeting_decisions"
+    __table_args__ = (
+        CheckConstraint(
+            "length(btrim(description)) BETWEEN 1 AND 4000",
+            name="ck_meeting_decisions_description",
+        ),
+        Index("ix_meeting_decisions_meeting_created", "meeting_id", "created_at", "id"),
+    )
+
+    id: Mapped[UUID] = mapped_column(
+        Uuid(as_uuid=True), primary_key=True, default=uuid4
+    )
+    meeting_id: Mapped[UUID] = mapped_column(
+        Uuid(as_uuid=True),
+        ForeignKey(
+            "meetings.id", name="fk_meeting_decisions_meeting", ondelete="CASCADE"
+        ),
+        nullable=False,
+    )
+    description: Mapped[str] = mapped_column(Text, nullable=False)
+    created_by: Mapped[UUID] = mapped_column(
+        Uuid(as_uuid=True),
+        ForeignKey("users.id", name="fk_meeting_decisions_created_by"),
+        nullable=False,
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+
+
+class MeetingActionItem(Base):
+    """A due-dated team commitment, optionally referencing an existing task."""
+
+    __tablename__ = "meeting_action_items"
+    __table_args__ = (
+        CheckConstraint(
+            "length(btrim(description)) BETWEEN 1 AND 4000",
+            name="ck_meeting_action_items_description",
+        ),
+        Index("ix_meeting_action_items_meeting_due", "meeting_id", "due_at", "id"),
+        Index("ix_meeting_action_items_assignee_due", "assignee_id", "due_at"),
+    )
+
+    id: Mapped[UUID] = mapped_column(
+        Uuid(as_uuid=True), primary_key=True, default=uuid4
+    )
+    meeting_id: Mapped[UUID] = mapped_column(
+        Uuid(as_uuid=True),
+        ForeignKey(
+            "meetings.id", name="fk_meeting_action_items_meeting", ondelete="CASCADE"
+        ),
+        nullable=False,
+    )
+    description: Mapped[str] = mapped_column(Text, nullable=False)
+    assignee_id: Mapped[UUID] = mapped_column(
+        Uuid(as_uuid=True),
+        ForeignKey("users.id", name="fk_meeting_action_items_assignee"),
+        nullable=False,
+    )
+    due_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    task_id: Mapped[UUID | None] = mapped_column(
+        Uuid(as_uuid=True),
+        ForeignKey(
+            "tasks.id", name="fk_meeting_action_items_task", ondelete="SET NULL"
+        ),
+        nullable=True,
+    )
+    created_by: Mapped[UUID] = mapped_column(
+        Uuid(as_uuid=True),
+        ForeignKey("users.id", name="fk_meeting_action_items_created_by"),
+        nullable=False,
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        nullable=False,
+        server_default=func.now(),
+        onupdate=func.now(),
+    )
+
+
 class NotificationReadReceipt(Base):
     """Stores persistent read receipts for derived deadline reminders."""
 
