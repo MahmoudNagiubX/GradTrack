@@ -244,6 +244,73 @@ def test_text_region_targets_ecu_labels_and_excludes_other_fields() -> None:
     assert bounds[2] < 300
 
 
+def test_field_confidence_ignores_repeated_words_outside_the_labeled_line() -> None:
+    word_confidences = [
+        ("Alice", 92.0, 2),
+        ("Smith", 88.0, 2),
+        ("Alice", 5.0, 7),
+        ("Smith", 7.0, 7),
+    ]
+
+    confidence = ocr._field_confidence("Alice Smith", word_confidences, line_index=2)
+
+    assert confidence == pytest.approx(0.9)
+
+
+def test_field_confidence_stops_at_the_next_labeled_card_field() -> None:
+    word_confidences = [
+        ("Name:", 99.0, 2),
+        ("Alice", 92.0, 2),
+        ("Smith", 88.0, 2),
+        ("Level:", 20.0, 2),
+        ("Alice", 5.0, 2),
+        ("Smith", 7.0, 2),
+    ]
+
+    confidence = ocr._field_confidence("Alice Smith", word_confidences, line_index=2)
+
+    assert confidence == pytest.approx(0.9)
+
+
+def test_field_confidence_matches_hyphenated_and_apostrophe_name_words() -> None:
+    word_confidences = [("Mary-Jane", 95.0, 2), ("O'Connor", 90.0, 2)]
+
+    confidence = ocr._field_confidence(
+        "Mary-Jane O'Connor", word_confidences, line_index=2
+    )
+
+    assert confidence == pytest.approx(0.925)
+
+
+def test_student_id_confidence_ignores_repeated_number_outside_its_line() -> None:
+    word_confidences = [
+        ("00123456", 95.0, 3),
+        ("00123456", 4.0, 8),
+    ]
+
+    confidence = ocr._field_confidence(
+        "00123456", word_confidences, line_index=3, is_student_number=True
+    )
+
+    assert confidence == pytest.approx(0.95)
+
+
+def test_student_id_confidence_stops_at_the_next_labeled_card_field() -> None:
+    word_confidences = [
+        ("Student", 99.0, 3),
+        ("ID:", 99.0, 3),
+        ("00123456", 95.0, 3),
+        ("Level:", 20.0, 3),
+        ("00123456", 4.0, 3),
+    ]
+
+    confidence = ocr._field_confidence(
+        "00123456", word_confidences, line_index=3, is_student_number=True
+    )
+
+    assert confidence == pytest.approx(0.95)
+
+
 @pytest.mark.parametrize("rotation", (0, 90, 180, 270))
 def test_ecu_card_detection_normalizes_rotated_landscape_cards(rotation: int) -> None:
     card = _synthetic_ecu_card()
@@ -332,6 +399,77 @@ def test_low_confidence_fields_are_not_returned(
 
     assert result.suggested_full_name is None
     assert result.suggested_student_number is None
+    assert result.manual_entry_required
+
+
+def _ocr_data_for_fields(
+    name: str, *, name_confidence: float, id_confidence: float
+) -> dict[str, list[object]]:
+    name_words = name.split()
+    words = ["Name:", *name_words, "Student", "ID:", "00001234"]
+    line_numbers = [1] * (1 + len(name_words)) + [2, 2, 2]
+    confidences = [
+        99.0,
+        *([name_confidence] * len(name_words)),
+        99.0,
+        99.0,
+        id_confidence,
+    ]
+    return {
+        "text": words,
+        "conf": confidences,
+        "block_num": [1] * len(words),
+        "par_num": [1] * len(words),
+        "line_num": line_numbers,
+    }
+
+
+def test_retry_uses_stronger_confidence_for_same_field_value(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    primary = _ocr_data_for_fields(
+        "Alice Smith", name_confidence=75.0, id_confidence=65.0
+    )
+    alternative = _ocr_data_for_fields(
+        "Alice Smith", name_confidence=97.0, id_confidence=94.0
+    )
+
+    def configured_ocr(
+        _image: Image.Image, *, psm: int = 6, **_kwargs: object
+    ) -> dict[str, list[object]]:
+        return alternative if psm == 11 else primary
+
+    monkeypatch.setattr(ocr, "_ocr_data", configured_ocr)
+
+    result = ocr.process_university_id_image(_png_bytes(), "image/png")
+
+    assert result.suggested_full_name == "Alice Smith"
+    assert result.suggested_student_number == "00001234"
+    assert result.full_name_confidence == pytest.approx(0.97)
+    assert result.student_number_confidence == pytest.approx(0.94)
+
+
+def test_retry_abstains_when_two_confident_passes_disagree_on_name(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    primary = _ocr_data_for_fields(
+        "Alice Smith", name_confidence=92.0, id_confidence=60.0
+    )
+    alternative = _ocr_data_for_fields(
+        "Alicia Smith", name_confidence=96.0, id_confidence=94.0
+    )
+
+    def configured_ocr(
+        _image: Image.Image, *, psm: int = 6, **_kwargs: object
+    ) -> dict[str, list[object]]:
+        return alternative if psm == 11 else primary
+
+    monkeypatch.setattr(ocr, "_ocr_data", configured_ocr)
+
+    result = ocr.process_university_id_image(_png_bytes(), "image/png")
+
+    assert result.suggested_full_name is None
+    assert result.suggested_student_number == "00001234"
     assert result.manual_entry_required
 
 

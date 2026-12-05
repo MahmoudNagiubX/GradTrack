@@ -571,10 +571,11 @@ def _ocr_data(
         raise OCRProcessingTimeoutError from None
 
 
-def _ocr_lines(data: dict[str, list[object]]) -> tuple[str, list[tuple[str, float]]]:
+def _ocr_lines(
+    data: dict[str, list[object]],
+) -> tuple[str, list[tuple[str, float, int]]]:
     """Build parser lines and retain word confidences only in memory."""
-    lines: dict[tuple[object, object, object], list[str]] = {}
-    word_confidences: list[tuple[str, float]] = []
+    lines: dict[tuple[object, object, object], list[tuple[str, float | None]]] = {}
     texts = data.get("text", [])
     confidences = data.get("conf", [])
     block_numbers = data.get("block_num", [])
@@ -589,42 +590,115 @@ def _ocr_lines(data: dict[str, list[object]]) -> tuple[str, list[tuple[str, floa
             paragraph_numbers[index],
             line_numbers[index],
         )
-        lines.setdefault(key, []).append(raw_text)
         try:
             confidence = float(confidences[index])
         except (IndexError, TypeError, ValueError):
-            continue
-        if confidence >= 0:
-            word_confidences.append((raw_text, confidence))
+            confidence = None
+        lines.setdefault(key, []).append((raw_text, confidence))
 
-    raw_text = "\n".join(" ".join(words) for words in lines.values())
+    raw_text = "\n".join(
+        " ".join(word for word, _ in words) for words in lines.values()
+    )
+    word_confidences = [
+        (word, confidence, line_index)
+        for line_index, words in enumerate(lines.values())
+        for word, confidence in words
+        if confidence is not None and confidence >= 0
+    ]
     return raw_text, word_confidences
 
 
 def _field_confidence(
     raw_match: str | None,
-    word_confidences: list[tuple[str, float]],
+    word_confidences: list[tuple[str, float, int]],
     *,
+    line_index: int | None,
     is_student_number: bool = False,
 ) -> float | None:
     """Average Tesseract word confidence for words in one selected field."""
-    if not raw_match:
+    if not raw_match or line_index is None:
+        return None
+
+    line_words = [
+        (word, confidence)
+        for word, confidence, candidate_line in word_confidences
+        if candidate_line == line_index
+    ]
+    line_tokens = [
+        (normalized_word, word_index)
+        for word_index, (word, _) in enumerate(line_words)
+        for normalized_word in normalize_name_for_comparison(word).split()
+    ]
+
+    def find_sequence(sequence: list[str], start: int = 0) -> int | None:
+        for index in range(start, len(line_tokens) - len(sequence) + 1):
+            actual = [token for token, _ in line_tokens[index : index + len(sequence)]]
+            if actual == sequence:
+                return index
         return None
 
     if is_student_number:
-        candidate = STUDENT_ID_REGEX.search(raw_match)
-        if candidate is None:
+        candidates = STUDENT_ID_REGEX.findall(raw_match)
+        if len(candidates) != 1:
             return None
-        target = candidate.group(0)
-        selected = [
-            confidence for word, confidence in word_confidences if target in word
+        target = candidates[0]
+        label_index = find_sequence(["student", "id"])
+        value_start = (
+            line_tokens[label_index + 1][1] + 1 if label_index is not None else 0
+        )
+        marker_start = label_index + 2 if label_index is not None else 0
+        stop_markers = (
+            ["student", "id"],
+            ["name"],
+            ["level"],
+            ["faculty"],
+            ["academic", "year"],
+        )
+        stop_indices = [
+            index
+            for marker in stop_markers
+            if (index := find_sequence(marker, marker_start)) is not None
         ]
-    else:
-        target_words = set(normalize_name_for_comparison(raw_match).split())
+        value_stop = (
+            line_tokens[min(stop_indices)][1] if stop_indices else len(line_words)
+        )
+        target_pattern = re.compile(
+            rf"(?<![A-Za-z0-9-]){re.escape(target)}(?![A-Za-z0-9-])"
+        )
         selected = [
             confidence
-            for word, confidence in word_confidences
-            if normalize_name_for_comparison(word) in target_words
+            for word, confidence in line_words[value_start:value_stop]
+            if target_pattern.search(word) is not None
+        ][:1]
+    else:
+        label_index = find_sequence(["name"])
+        value_start = label_index + 1 if label_index is not None else 0
+        stop_markers = (
+            ["student", "id"],
+            ["level"],
+            ["faculty"],
+            ["academic", "year"],
+        )
+        stop_indices = [
+            index
+            for marker in stop_markers
+            if (index := find_sequence(marker, value_start)) is not None
+        ]
+        value_stop = min(stop_indices) if stop_indices else len(line_tokens)
+        target_words = normalize_name_for_comparison(raw_match).split()
+        target_index = find_sequence(target_words, value_start)
+        if target_index is None or target_index + len(target_words) > value_stop:
+            return None
+        target_word_indices = {
+            word_index
+            for _, word_index in line_tokens[
+                target_index : target_index + len(target_words)
+            ]
+        }
+        selected = [
+            confidence
+            for word_index, (_, confidence) in enumerate(line_words)
+            if word_index in target_word_indices
         ]
 
     if not selected:
@@ -751,11 +825,14 @@ def process_university_id_image(data: bytes, media_type: str) -> OCRSuggestions:
             raw_text, word_confidences = _ocr_lines(engine_data)
             parsed = parse_ocr_text(raw_text)
             name_confidence = _field_confidence(
-                parsed["raw_name_match"], word_confidences
+                parsed["raw_name_match"],
+                word_confidences,
+                line_index=parsed["raw_name_line_index"],
             )
             number_confidence = _field_confidence(
                 parsed["raw_id_match"],
                 word_confidences,
+                line_index=parsed["raw_id_line_index"],
                 is_student_number=True,
             )
             quality = _parsed_quality(parsed, name_confidence, number_confidence)
@@ -800,40 +877,24 @@ def process_university_id_image(data: bytes, media_type: str) -> OCRSuggestions:
             alternative_text, alternative_confidences = _ocr_lines(alternative)
             alternative_parsed = parse_ocr_text(alternative_text)
             alternative_name_confidence = _field_confidence(
-                alternative_parsed["raw_name_match"], alternative_confidences
+                alternative_parsed["raw_name_match"],
+                alternative_confidences,
+                line_index=alternative_parsed["raw_name_line_index"],
             )
             alternative_id_confidence = _field_confidence(
                 alternative_parsed["raw_id_match"],
                 alternative_confidences,
+                line_index=alternative_parsed["raw_id_line_index"],
                 is_student_number=True,
             )
-            alternative_quality = _parsed_quality(
+            parsed, name_confidence, number_confidence = _reconcile_parsed_fields(
+                parsed,
+                name_confidence,
+                number_confidence,
                 alternative_parsed,
                 alternative_name_confidence,
                 alternative_id_confidence,
             )
-            if parsed["full_name"] is None and alternative_parsed["full_name"]:
-                parsed = parsed.copy()
-                parsed["full_name"] = alternative_parsed["full_name"]
-                parsed["raw_name_match"] = alternative_parsed["raw_name_match"]
-                best_data = alternative
-                name_confidence = alternative_name_confidence
-            if (
-                parsed["student_number"] is None
-                and not parsed["is_ambiguous"]
-                and alternative_parsed["student_number"]
-            ):
-                parsed = parsed.copy()
-                parsed["student_number"] = alternative_parsed["student_number"]
-                parsed["raw_id_match"] = alternative_parsed["raw_id_match"]
-                best_data = alternative
-                number_confidence = alternative_id_confidence
-            if (
-                alternative_quality[0] > quality[0]
-                and alternative_parsed["is_ambiguous"]
-            ):
-                parsed = parsed.copy()
-                parsed["is_ambiguous"] = True
 
         roi_bounds = _find_text_region(best_image, best_data)
         roi_needed = (
@@ -857,27 +918,24 @@ def process_university_id_image(data: bytes, media_type: str) -> OCRSuggestions:
             roi_text, roi_confidences = _ocr_lines(roi_data)
             roi_parsed = parse_ocr_text(roi_text)
             roi_name_confidence = _field_confidence(
-                roi_parsed["raw_name_match"], roi_confidences
+                roi_parsed["raw_name_match"],
+                roi_confidences,
+                line_index=roi_parsed["raw_name_line_index"],
             )
             roi_id_confidence = _field_confidence(
                 roi_parsed["raw_id_match"],
                 roi_confidences,
+                line_index=roi_parsed["raw_id_line_index"],
                 is_student_number=True,
             )
-            if parsed["full_name"] is None and roi_parsed["full_name"]:
-                parsed = parsed.copy()
-                parsed["full_name"] = roi_parsed["full_name"]
-                parsed["raw_name_match"] = roi_parsed["raw_name_match"]
-                name_confidence = roi_name_confidence
-            if (
-                parsed["student_number"] is None
-                and not parsed["is_ambiguous"]
-                and roi_parsed["student_number"]
-            ):
-                parsed = parsed.copy()
-                parsed["student_number"] = roi_parsed["student_number"]
-                parsed["raw_id_match"] = roi_parsed["raw_id_match"]
-                number_confidence = roi_id_confidence
+            parsed, name_confidence, number_confidence = _reconcile_parsed_fields(
+                parsed,
+                name_confidence,
+                number_confidence,
+                roi_parsed,
+                roi_name_confidence,
+                roi_id_confidence,
+            )
     finally:
         for candidate in candidates:
             candidate.close()
@@ -915,6 +973,8 @@ class ParsedFields(TypedDict):
     student_number: str | None
     raw_name_match: str | None
     raw_id_match: str | None
+    raw_name_line_index: int | None
+    raw_id_line_index: int | None
     is_name_ambiguous: bool
     is_student_number_ambiguous: bool
     is_ambiguous: bool
@@ -992,52 +1052,213 @@ def parse_ocr_text(raw_text: str) -> ParsedFields:
         for line in raw_text.splitlines()
         if line.strip()
     ]
-    name_candidates: dict[str, str] = {}
-    id_candidates: dict[str, str] = {}
+    name_candidates: dict[str, tuple[str, int]] = {}
+    id_candidates: dict[str, tuple[str, int]] = {}
 
     for index, line in enumerate(lines):
         name_match = NAME_LABEL_REGEX.search(line)
         if name_match is not None:
             candidate_text = _name_value_after_label(line, name_match)
+            candidate_line_index = index
             if not candidate_text and index + 1 < len(lines):
                 candidate_text = lines[index + 1]
+                candidate_line_index = index + 1
             candidate_name = clean_name_candidate(candidate_text)
             if candidate_name is not None:
-                name_candidates.setdefault(candidate_name, candidate_text)
+                name_candidates.setdefault(
+                    candidate_name, (candidate_text, candidate_line_index)
+                )
 
         id_match = ID_LABEL_REGEX.search(line)
         if id_match is not None:
             value = line[id_match.end() :].strip()
+            value_line_index = index
             next_field = OTHER_FIELD_LABEL_REGEX.search(value)
             if next_field is not None:
                 value = value[: next_field.start()].strip()
             ids = STUDENT_ID_REGEX.findall(value)
             if not ids and not value and index + 1 < len(lines):
                 value = lines[index + 1]
+                value_line_index = index + 1
                 next_field = OTHER_FIELD_LABEL_REGEX.search(value)
                 if next_field is not None:
                     value = value[: next_field.start()].strip()
                 ids = STUDENT_ID_REGEX.findall(value)
             for candidate in dict.fromkeys(ids):
-                id_candidates.setdefault(candidate, value)
+                id_candidates.setdefault(candidate, (value, value_line_index))
 
     is_name_ambiguous = len(name_candidates) > 1
     is_student_number_ambiguous = len(id_candidates) > 1
-    parsed_name, raw_name_match = (
+    parsed_name, name_source = (
         next(iter(name_candidates.items()))
         if len(name_candidates) == 1
         else (None, None)
     )
-    parsed_id, raw_id_match = (
+    parsed_id, id_source = (
         next(iter(id_candidates.items())) if len(id_candidates) == 1 else (None, None)
     )
+    raw_name_match, raw_name_line_index = name_source or (None, None)
+    raw_id_match, raw_id_line_index = id_source or (None, None)
 
     return ParsedFields(
         full_name=parsed_name,
         student_number=parsed_id,
         raw_name_match=raw_name_match,
         raw_id_match=raw_id_match,
+        raw_name_line_index=raw_name_line_index,
+        raw_id_line_index=raw_id_line_index,
         is_name_ambiguous=is_name_ambiguous,
         is_student_number_ambiguous=is_student_number_ambiguous,
         is_ambiguous=is_name_ambiguous or is_student_number_ambiguous,
     )
+
+
+def _reconcile_field(
+    primary_value: str | None,
+    primary_raw_match: str | None,
+    primary_line_index: int | None,
+    primary_confidence: float | None,
+    primary_ambiguous: bool,
+    alternative_value: str | None,
+    alternative_raw_match: str | None,
+    alternative_line_index: int | None,
+    alternative_confidence: float | None,
+    alternative_ambiguous: bool,
+) -> tuple[str | None, str | None, int | None, float | None, bool]:
+    """Select a consistent field read, preferring confidence only when safe."""
+    if primary_value is not None and alternative_value is not None:
+        if primary_value == alternative_value:
+            if alternative_confidence is not None and (
+                primary_confidence is None
+                or alternative_confidence > primary_confidence
+            ):
+                return (
+                    alternative_value,
+                    alternative_raw_match,
+                    alternative_line_index,
+                    alternative_confidence,
+                    False,
+                )
+            return (
+                primary_value,
+                primary_raw_match,
+                primary_line_index,
+                primary_confidence,
+                False,
+            )
+
+        primary_confident = (
+            primary_confidence is not None
+            and primary_confidence >= MIN_FIELD_CONFIDENCE
+        )
+        alternative_confident = (
+            alternative_confidence is not None
+            and alternative_confidence >= MIN_FIELD_CONFIDENCE
+        )
+        if primary_confident != alternative_confident:
+            if primary_confident:
+                return (
+                    primary_value,
+                    primary_raw_match,
+                    primary_line_index,
+                    primary_confidence,
+                    False,
+                )
+            return (
+                alternative_value,
+                alternative_raw_match,
+                alternative_line_index,
+                alternative_confidence,
+                False,
+            )
+        return None, None, None, None, True
+
+    if primary_ambiguous or alternative_ambiguous:
+        confidence = max(
+            (
+                value
+                for value in (primary_confidence, alternative_confidence)
+                if value is not None
+            ),
+            default=None,
+        )
+        return None, None, None, confidence, True
+
+    if primary_value is not None:
+        return (
+            primary_value,
+            primary_raw_match,
+            primary_line_index,
+            primary_confidence,
+            False,
+        )
+    if alternative_value is not None:
+        return (
+            alternative_value,
+            alternative_raw_match,
+            alternative_line_index,
+            alternative_confidence,
+            False,
+        )
+
+    confidence = max(
+        (
+            value
+            for value in (primary_confidence, alternative_confidence)
+            if value is not None
+        ),
+        default=None,
+    )
+    return None, None, None, confidence, primary_ambiguous or alternative_ambiguous
+
+
+def _reconcile_parsed_fields(
+    primary: ParsedFields,
+    primary_name_confidence: float | None,
+    primary_id_confidence: float | None,
+    alternative: ParsedFields,
+    alternative_name_confidence: float | None,
+    alternative_id_confidence: float | None,
+) -> tuple[ParsedFields, float | None, float | None]:
+    """Reconcile independent OCR passes field by field without hiding conflicts."""
+    merged = primary.copy()
+    (
+        merged["full_name"],
+        merged["raw_name_match"],
+        merged["raw_name_line_index"],
+        name_confidence,
+        merged["is_name_ambiguous"],
+    ) = _reconcile_field(
+        primary["full_name"],
+        primary["raw_name_match"],
+        primary["raw_name_line_index"],
+        primary_name_confidence,
+        primary["is_name_ambiguous"],
+        alternative["full_name"],
+        alternative["raw_name_match"],
+        alternative["raw_name_line_index"],
+        alternative_name_confidence,
+        alternative["is_name_ambiguous"],
+    )
+    (
+        merged["student_number"],
+        merged["raw_id_match"],
+        merged["raw_id_line_index"],
+        id_confidence,
+        merged["is_student_number_ambiguous"],
+    ) = _reconcile_field(
+        primary["student_number"],
+        primary["raw_id_match"],
+        primary["raw_id_line_index"],
+        primary_id_confidence,
+        primary["is_student_number_ambiguous"],
+        alternative["student_number"],
+        alternative["raw_id_match"],
+        alternative["raw_id_line_index"],
+        alternative_id_confidence,
+        alternative["is_student_number_ambiguous"],
+    )
+    merged["is_ambiguous"] = (
+        merged["is_name_ambiguous"] or merged["is_student_number_ambiguous"]
+    )
+    return merged, name_confidence, id_confidence
