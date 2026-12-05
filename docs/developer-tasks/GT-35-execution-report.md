@@ -38,7 +38,7 @@
 - `alembic upgrade head` succeeded on a clean PostgreSQL test database and applied through `gt35_0010`. The isolated migration tests upgraded, downgraded to `gt32_0008`, and upgraded again while preserving prior user/team data.
 - Ruff lint passed; Ruff formatting check passed (52 files); Python compilation passed; `pip check` reported no broken requirements; `git diff --check` passed.
 
-**GitHub Actions:** Run [#47535697450](https://github.com/MahmoudNagiubX/GradTrack/actions/runs/47535697450) passed both jobs on exact pushed head `a38657e018c42777a1cc19c19186dc7ac97e6776`: **320 tests passed** and repository validation passed. The earlier run [#47534241511](https://github.com/MahmoudNagiubX/GradTrack/actions/runs/47534241511) on `8916aa605ea9797781d0eed618ace1c9812a9b84` failed on the two date-dependent baseline assertions; the follow-up fixed them.
+**GitHub Actions:** Run [#47535966640](https://github.com/MahmoudNagiubX/GradTrack/actions/runs/47535966640) passed both jobs on exact pushed head `cfd722811cb6df1dd2991ba261867de64be3b8e7`: **320 tests passed** and repository validation passed. The earlier run [#47534241511](https://github.com/MahmoudNagiubX/GradTrack/actions/runs/47534241511) on `8916aa605ea9797781d0eed618ace1c9812a9b84` failed on the two date-dependent baseline assertions; the follow-up fixed them.
 
 ## Commits
 
@@ -47,6 +47,7 @@
 - `925c265` — `docs(GT-35): phase 09 step 03 - document inventory APIs`
 - `3d25f67` — `test(GT-35): stabilize deadline regression fixtures`
 - `a38657e` — `docs(GT-35): record corrected regression results`
+- `cfd7228` — `docs(GT-35): record passing exact-head CI`
 
 ## Known integration issue
 
@@ -54,6 +55,6 @@ GT-34 revision `gt34_0009` and GT-35 revision `gt35_0010` are separate children 
 
 ## Remaining work
 
-- Verify the current PR head's CI, then make PR #16 ready for human review.
+- Make PR #16 ready for human review after the next report commit passes its exact-head CI.
 - After both independent migrations are integrated, add an Alembic merge revision before advancing a single database to both feature heads.
 - Jira remains In Progress; no status transition was made.
