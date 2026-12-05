@@ -915,6 +915,8 @@ class ParsedFields(TypedDict):
     student_number: str | None
     raw_name_match: str | None
     raw_id_match: str | None
+    is_name_ambiguous: bool
+    is_student_number_ambiguous: bool
     is_ambiguous: bool
 
 
@@ -924,7 +926,7 @@ OTHER_FIELD_LABEL_REGEX = re.compile(
     r"(?<!\w)(?:name|student\s+id|level|faculty|academic\s+year)\s*:",
     re.IGNORECASE,
 )
-STUDENT_ID_REGEX = re.compile(r"(?<![0-9])[0-9]{1,40}(?![0-9])")
+STUDENT_ID_REGEX = re.compile(r"(?<![A-Za-z0-9-])[0-9]{1,40}(?![A-Za-z0-9-])")
 _NAME_NOISE_WORDS = {
     "university",
     "faculty",
@@ -990,23 +992,18 @@ def parse_ocr_text(raw_text: str) -> ParsedFields:
         for line in raw_text.splitlines()
         if line.strip()
     ]
-    parsed_name: str | None = None
-    raw_name_match: str | None = None
-    parsed_id: str | None = None
-    raw_id_match: str | None = None
+    name_candidates: dict[str, str] = {}
     id_candidates: dict[str, str] = {}
-    is_ambiguous = False
 
     for index, line in enumerate(lines):
-        if parsed_name is None:
-            name_match = NAME_LABEL_REGEX.search(line)
-            if name_match is not None:
-                candidate_text = _name_value_after_label(line, name_match)
-                if not candidate_text and index + 1 < len(lines):
-                    candidate_text = lines[index + 1]
-                parsed_name = clean_name_candidate(candidate_text)
-                if parsed_name is not None:
-                    raw_name_match = candidate_text
+        name_match = NAME_LABEL_REGEX.search(line)
+        if name_match is not None:
+            candidate_text = _name_value_after_label(line, name_match)
+            if not candidate_text and index + 1 < len(lines):
+                candidate_text = lines[index + 1]
+            candidate_name = clean_name_candidate(candidate_text)
+            if candidate_name is not None:
+                name_candidates.setdefault(candidate_name, candidate_text)
 
         id_match = ID_LABEL_REGEX.search(line)
         if id_match is not None:
@@ -1024,15 +1021,23 @@ def parse_ocr_text(raw_text: str) -> ParsedFields:
             for candidate in dict.fromkeys(ids):
                 id_candidates.setdefault(candidate, value)
 
-    if len(id_candidates) == 1:
-        parsed_id, raw_id_match = next(iter(id_candidates.items()))
-    elif len(id_candidates) > 1:
-        is_ambiguous = True
+    is_name_ambiguous = len(name_candidates) > 1
+    is_student_number_ambiguous = len(id_candidates) > 1
+    parsed_name, raw_name_match = (
+        next(iter(name_candidates.items()))
+        if len(name_candidates) == 1
+        else (None, None)
+    )
+    parsed_id, raw_id_match = (
+        next(iter(id_candidates.items())) if len(id_candidates) == 1 else (None, None)
+    )
 
     return ParsedFields(
         full_name=parsed_name,
         student_number=parsed_id,
         raw_name_match=raw_name_match,
         raw_id_match=raw_id_match,
-        is_ambiguous=is_ambiguous,
+        is_name_ambiguous=is_name_ambiguous,
+        is_student_number_ambiguous=is_student_number_ambiguous,
+        is_ambiguous=is_name_ambiguous or is_student_number_ambiguous,
     )

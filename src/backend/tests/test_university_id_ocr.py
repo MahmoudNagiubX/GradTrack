@@ -161,6 +161,40 @@ def test_parser_rejects_non_ascii_student_id_digits(digits: str) -> None:
     assert parsed["student_number"] is None
 
 
+@pytest.mark.parametrize(
+    "token", ("ABC123456", "123456XYZ", "A123B", "ABC-123456", "123456-XYZ")
+)
+def test_parser_does_not_extract_digits_embedded_in_alphanumeric_tokens(
+    token: str,
+) -> None:
+    parsed = ocr.parse_ocr_text(f"Student ID: {token}")
+
+    assert parsed["student_number"] is None
+    assert not parsed["is_student_number_ambiguous"]
+
+
+def test_parser_abstains_on_conflicting_labeled_names() -> None:
+    parsed = ocr.parse_ocr_text(
+        "Name: Alice Smith\nStudent ID: 00123456\nName: Alicia Smith"
+    )
+
+    assert parsed["full_name"] is None
+    assert parsed["student_number"] == "00123456"
+    assert parsed["is_name_ambiguous"]
+    assert not parsed["is_student_number_ambiguous"]
+    assert parsed["is_ambiguous"]
+
+
+def test_parser_accepts_repeated_identical_labeled_names() -> None:
+    parsed = ocr.parse_ocr_text(
+        "Name: Alice Smith\nStudent ID: 00123456\nName: Alice Smith"
+    )
+
+    assert parsed["full_name"] == "Alice Smith"
+    assert parsed["student_number"] == "00123456"
+    assert not parsed["is_ambiguous"]
+
+
 def test_parser_does_not_guess_unlabeled_fields() -> None:
     parsed = ocr.parse_ocr_text("Alice Smith\n00123456\nLevel: 3")
 
