@@ -16,7 +16,7 @@ from app.auth import get_db_session
 from app.main import app
 from app.models import User
 from fastapi.testclient import TestClient
-from PIL import Image
+from PIL import Image, ImageDraw
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -58,11 +58,30 @@ def _png_bytes(width: int = 600, height: int = 400) -> bytes:
     return buffer.getvalue()
 
 
+def _synthetic_ecu_card(*, perspective: bool = False) -> Image.Image:
+    image = Image.new("RGB", (900, 560), color=(132, 132, 132))
+    draw = ImageDraw.Draw(image)
+    if perspective:
+        card = [(160, 100), (750, 135), (800, 430), (100, 400)]
+        draw.polygon(card, fill="white")
+        draw.polygon(
+            [(160, 100), (750, 135), (758, 180), (155, 145)], fill=(232, 115, 38)
+        )
+        draw.polygon(
+            [(100, 355), (795, 382), (800, 430), (100, 400)], fill=(232, 115, 38)
+        )
+    else:
+        draw.rectangle((90, 115, 810, 445), fill="white")
+        draw.rectangle((90, 115, 810, 170), fill=(232, 115, 38))
+        draw.rectangle((90, 390, 810, 445), fill=(232, 115, 38))
+    return image
+
+
 def _tesseract_ready() -> bool:
     command = os.getenv("GRADTRACK_TESSERACT_CMD", "tesseract")
     pytesseract.pytesseract.tesseract_cmd = command
     try:
-        return {"ara", "eng"}.issubset(set(pytesseract.get_languages(config="")))
+        return "eng" in set(pytesseract.get_languages(config=""))
     except (pytesseract.TesseractNotFoundError, pytesseract.TesseractError):
         return False
 
@@ -71,23 +90,18 @@ def _tesseract_ready() -> bool:
     ("text", "expected_name", "expected_number"),
     [
         (
-            "Name: Alice M. Smith\nStudent ID: 20240182",
-            "Alice M. Smith",
+            "Name: Alice Marie Smith\nStudent ID: 20240182",
+            "Alice Marie Smith",
             "20240182",
         ),
         (
-            "الاسم: فاطمة أحمد علي\nالرقم الجامعي: ٢٠٢٣٠٤٩١",
-            "فاطمة أحمد علي",
+            "Name: Victoria Hughes\nStudent ID: 20230491",
+            "Victoria Hughes",
             "20230491",
-        ),
-        (
-            "Name / الاسم: Omar Hassan\nID / الرقم: 20229871",
-            "Omar Hassan",
-            "20229871",
         ),
     ],
 )
-def test_parser_extracts_labeled_english_arabic_and_bilingual_fields(
+def test_parser_extracts_labeled_english_name_and_student_id(
     text: str, expected_name: str, expected_number: str
 ) -> None:
     parsed = ocr.parse_ocr_text(text)
@@ -97,13 +111,125 @@ def test_parser_extracts_labeled_english_arabic_and_bilingual_fields(
     assert not parsed["is_ambiguous"]
 
 
-def test_parser_normalizes_persian_digits_and_bidi_controls() -> None:
+def test_parser_preserves_leading_zero_and_ignores_other_card_fields() -> None:
     parsed = ocr.parse_ocr_text(
-        "\u200eName: Tarek Mansour\u200f\n\u200eStudent ID: ۰۱۲۳۴۵۶۷\u200f"
+        "Egyptian Chinese University\n"
+        "Name: Alice Smith\n"
+        "Student ID: 00123456\n"
+        "Level: 3\nFaculty: Engineering\nAcademic Year: 2026"
     )
 
-    assert parsed["full_name"] == "Tarek Mansour"
-    assert parsed["student_number"] == "01234567"
+    assert parsed["full_name"] == "Alice Smith"
+    assert parsed["student_number"] == "00123456"
+
+
+@pytest.mark.parametrize(
+    "name",
+    ("Mary-Jane O'Connor", "Mary-Jane O\u2019Connor"),
+)
+def test_parser_accepts_hyphenated_name_and_apostrophe(name: str) -> None:
+    parsed = ocr.parse_ocr_text(f"Name: {name}\nStudent ID: 00123456")
+
+    assert parsed["full_name"] == name
+    assert parsed["student_number"] == "00123456"
+
+
+@pytest.mark.parametrize(
+    "digits",
+    (
+        "\u0660\u0660\u0661\u0662\u0663\u0664\u0665\u0666",
+        "\u06f0\u06f0\u06f1\u06f2\u06f3\u06f4\u06f5\u06f6",
+    ),
+)
+def test_parser_rejects_non_ascii_student_id_digits(digits: str) -> None:
+    parsed = ocr.parse_ocr_text(f"Student ID: {digits}")
+
+    assert parsed["student_number"] is None
+
+
+def test_parser_does_not_guess_unlabeled_fields() -> None:
+    parsed = ocr.parse_ocr_text("Alice Smith\n00123456\nLevel: 3")
+
+    assert parsed["full_name"] is None
+    assert parsed["student_number"] is None
+
+
+def test_tesseract_is_configured_for_english_only(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    captured: dict[str, object] = {}
+
+    def capture_ocr(_image: Image.Image, **kwargs: object) -> dict[str, list[object]]:
+        captured.update(kwargs)
+        return {}
+
+    monkeypatch.setattr(ocr.pytesseract, "image_to_data", capture_ocr)
+    image = Image.new("RGB", (200, 100), color="white")
+    try:
+        ocr._ocr_data(image)
+    finally:
+        image.close()
+
+    assert captured["lang"] == "eng"
+    assert captured["config"] == "--oem 1 --psm 6"
+
+
+def test_text_region_targets_ecu_labels_and_excludes_other_fields() -> None:
+    image = Image.new("RGB", (600, 300), color="white")
+    data: dict[str, list[object]] = {
+        "text": ["Name:", "Alice", "Student", "ID:", "00123456", "Level:", "4"],
+        "left": [40, 110, 40, 105, 145, 400, 470],
+        "top": [80, 80, 130, 130, 130, 200, 200],
+        "width": [60, 45, 60, 35, 90, 60, 10],
+        "height": [20, 20, 20, 20, 20, 20, 20],
+        "block_num": [1] * 7,
+        "par_num": [1] * 7,
+        "line_num": [1, 1, 2, 2, 2, 3, 3],
+    }
+
+    try:
+        bounds = ocr._find_text_region(image, data)
+    finally:
+        image.close()
+
+    assert bounds is not None
+    assert bounds[2] < 300
+
+
+@pytest.mark.parametrize("rotation", (0, 90, 180, 270))
+def test_ecu_card_detection_normalizes_rotated_landscape_cards(rotation: int) -> None:
+    card = _synthetic_ecu_card()
+    rotated = card.rotate(rotation, expand=True)
+    try:
+        detection = ocr._detect_card_bounds(rotated)
+        assert detection is not None
+        candidates = ocr._prepare_card_candidates(rotated)
+        try:
+            assert len(candidates) == 4
+            assert all(candidate.width >= candidate.height for candidate in candidates)
+        finally:
+            for candidate in candidates:
+                candidate.close()
+    finally:
+        card.close()
+        rotated.close()
+
+
+def test_ecu_card_detection_rectifies_perspective() -> None:
+    card = _synthetic_ecu_card(perspective=True)
+    try:
+        detection = ocr._detect_card_bounds(card)
+        assert detection is not None
+        candidates = ocr._prepare_card_candidates(card)
+        try:
+            assert candidates[0].width > candidates[0].height
+            ratio = candidates[0].width / candidates[0].height
+            assert 1.2 <= ratio <= 2.8
+        finally:
+            for candidate in candidates:
+                candidate.close()
+    finally:
+        card.close()
 
 
 def test_parser_abstains_when_both_fields_are_missing() -> None:
@@ -117,19 +243,12 @@ def test_parser_abstains_when_both_fields_are_missing() -> None:
 
 def test_parser_abstains_when_student_numbers_conflict() -> None:
     parsed = ocr.parse_ocr_text(
-        "Name: David Miller\nSerial: 10293847\nBarcode: 99887766"
+        "Name: David Miller\nStudent ID: 10293847\nStudent ID: 99887766"
     )
 
     assert parsed["full_name"] == "David Miller"
     assert parsed["student_number"] is None
     assert parsed["is_ambiguous"]
-
-
-def test_parser_abstains_on_mixed_script_name_and_keeps_number() -> None:
-    parsed = ocr.parse_ocr_text("الاسم: أحمد محمود gle\nالرقم الجامعي: 20242201")
-
-    assert parsed["full_name"] is None
-    assert parsed["student_number"] == "20242201"
 
 
 def test_parser_abstains_on_blank_text() -> None:
@@ -143,16 +262,22 @@ def test_low_confidence_fields_are_not_returned(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     words = ["Name:", "John", "Doe", "Student", "ID:", "20240182"]
-    monkeypatch.setattr(
-        ocr,
-        "_ocr_data",
-        lambda _image: {
+
+    def low_confidence_ocr(
+        _image: Image.Image, **_kwargs: object
+    ) -> dict[str, list[object]]:
+        return {
             "text": words,
-            "conf": ["50"] * len(words),
+            "conf": ["65"] * len(words),
             "block_num": [1] * len(words),
             "par_num": [1] * len(words),
             "line_num": [1, 1, 1, 2, 2, 2],
-        },
+        }
+
+    monkeypatch.setattr(
+        ocr,
+        "_ocr_data",
+        low_confidence_ocr,
     )
 
     result = ocr.process_university_id_image(_png_bytes(), "image/png")
@@ -166,28 +291,22 @@ def test_low_confidence_fields_are_not_returned(
     ("filename", "expected_name", "expected_number"),
     [
         ("english_clean_synthetic.png", "Alexander Clark", "20240182"),
-        ("arabic_clean_synthetic.png", "أحمد محمود علي", "20242201"),
         ("missing_number_synthetic.png", "Victoria Hughes", None),
         ("missing_fields_synthetic.png", None, None),
     ],
 )
-def test_real_tesseract_synthetic_cards(
+def test_real_tesseract_synthetic_english_cards(
     filename: str, expected_name: str | None, expected_number: str | None
 ) -> None:
     if not _tesseract_ready():
-        pytest.skip("Tesseract 5 with both ara and eng language data is unavailable")
+        pytest.skip("Tesseract 5 with English (eng) language data is unavailable")
 
     result = ocr.process_university_id_image(_fixture(filename), "image/png")
 
-    if expected_name and any("\u0600" <= char <= "\u06ff" for char in expected_name):
-        assert result.suggested_full_name in {expected_name, None}
-        if result.suggested_full_name is None:
-            assert result.manual_entry_required
-    else:
-        assert result.suggested_full_name == expected_name
+    assert result.suggested_full_name == expected_name
     assert result.suggested_student_number == expected_number
     assert result.manual_entry_required is (
-        expected_name is None or expected_number is None
+        result.suggested_full_name is None or result.suggested_student_number is None
     )
 
 
@@ -252,7 +371,7 @@ def test_missing_tesseract_returns_manual_entry_fallback(
 def test_ocr_timeout_returns_bounded_manual_entry_fallback(
     api_client: TestClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    def timeout(_: Image.Image) -> dict[str, list[object]]:
+    def timeout(_image: Image.Image, **_kwargs: object) -> dict[str, list[object]]:
         raise ocr.OCRProcessingTimeoutError
 
     monkeypatch.setattr(ocr, "_ocr_data", timeout)
@@ -273,7 +392,7 @@ def test_scan_returns_only_suggestions_and_does_not_retain_or_log_image(
     caplog: pytest.LogCaptureFixture,
 ) -> None:
     if not _tesseract_ready():
-        pytest.skip("Tesseract 5 with both ara and eng language data is unavailable")
+        pytest.skip("Tesseract 5 with English (eng) language data is unavailable")
     caplog.set_level(logging.INFO)
 
     response = api_client.post(
