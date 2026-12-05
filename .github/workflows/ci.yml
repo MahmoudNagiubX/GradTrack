@@ -129,7 +129,7 @@ jobs:
         with:
           # Keep CI aligned with the validated project SDK. Flutter 3.50 currently
           # marks package:flutter/material.dart deprecated across the app.
-          version: 3.47.2
+          flutter-version: 3.47.2
           channel: stable
           cache: true
           cache-key: flutter-${{ runner.os }}-${{ hashFiles('src/mobile/pubspec.lock') }}
