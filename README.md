@@ -1,9 +1,9 @@
 # GradTrack
 A full-stack graduation project management platform featuring a React web dashboard, Flutter mobile companion, collaborative task management, milestone tracking, supervisor reviews, analytics, and smart notifications.
 
-## Backend setup - Phases 0-5B
+## Backend setup
 
-The FastAPI backend provides process and database health endpoints, a migration-managed PostgreSQL persistence foundation, manual student registration with Argon2id password hashing and short-lived JWT bearer access tokens, team creation and membership, supervisor assignment, team-scoped milestone and deadline APIs, and first-version file or HTTPS-link milestone submissions, supervisor reviews, feedback, approval, and returned-version revisions with immutable deadline snapshots.
+The FastAPI backend provides process and database health endpoints, a migration-managed PostgreSQL persistence foundation, manual student registration with Argon2id password hashing and short-lived JWT bearer access tokens, team creation and membership, supervisor assignment, team-scoped milestone and deadline APIs, first-version file or HTTPS-link milestone submissions, supervisor reviews, feedback, approval, returned-version revisions with immutable deadline snapshots, collaborative task management, and team hardware inventory with purchase-cost tracking.
 
 Use Python 3.12 or newer. From the repository root, create the backend virtual environment and move into the backend directory:
 
@@ -381,6 +381,42 @@ Example reminder payload:
 ]
 ```
 
+### Hardware inventory and purchase APIs - GT-35
+
+Inventory is scoped to a team. Current team members can list and read that team's items, read its budget summary, update procurement status, and upload/list/download item attachments. Only the current team leader can create, edit item details, or delete items. Attempts to use another team's inventory are denied.
+
+| Request | Permission | Behavior |
+|---|---|---|
+| `GET /teams/{team_id}/inventory` | Current team member | Lists items; optional `?status=planned` filter. |
+| `POST /teams/{team_id}/inventory` | Team leader | Creates an item with quantity, optional unit/date/supplier/product URL, status, and expected/actual per-unit costs. |
+| `GET /teams/{team_id}/inventory/{item_id}` | Current team member | Reads item details and creator/updater attribution. |
+| `PATCH /teams/{team_id}/inventory/{item_id}` | Team leader | Updates item details. |
+| `PATCH /teams/{team_id}/inventory/{item_id}/status` | Current team member | Updates procurement status to `planned`, `ordered`, `received`, or `used`. |
+| `DELETE /teams/{team_id}/inventory/{item_id}` | Team leader | Deletes the item and its attachment records; privately stored files are removed after the database commit. |
+| `GET /teams/{team_id}/inventory/summary` | Current team member | Returns expected and actual costs overall and by status. |
+| `POST /teams/{team_id}/inventory/{item_id}/attachments` | Current team member | Uploads one validated file using the existing private-storage configuration. |
+| `GET /teams/{team_id}/inventory/{item_id}/attachments` | Current team member | Lists attachment metadata without storage paths or keys. |
+| `GET /teams/{team_id}/inventory/{item_id}/attachments/{attachment_id}/download` | Current team member | Streams the file with private cache and `nosniff` headers. |
+
+Example item request:
+
+```json
+{
+  "name": "ESP32 development board",
+  "description": "Main controller for the prototype",
+  "quantity": "2",
+  "unit": "pcs",
+  "purchase_date": "2026-11-30",
+  "status": "planned",
+  "supplier": "Example Electronics",
+  "expected_unit_cost": "15.25",
+  "actual_unit_cost": null,
+  "product_url": "https://example.com/catalog/esp32"
+}
+```
+
+Expected and actual costs are per-unit decimal values. Each line total is `quantity × unit cost`, rounded to two decimal places with half-up rounding; a missing cost contributes zero. Private uploads use `GRADTRACK_PRIVATE_UPLOAD_DIR`, existing file-type/content validation, and a 20 MiB file limit. Downloads require current team membership.
+
 ### Configuration
 
 Configuration is read from environment variables. Defaults are safe for local development: debug mode is off and logging is set to `INFO`.
@@ -396,7 +432,7 @@ Configuration is read from environment variables. Defaults are safe for local de
 
 For example, in PowerShell set `$env:GRADTRACK_DEBUG = "true"` before starting Uvicorn to enable local debug mode. Do not commit `.env` files or real database credentials.
 
-### Phases 1–7B schema
+### PostgreSQL schema
 
 - `users` stores UUID keys, lowercase/trimmed unique email, password-hash storage, a nonempty display name, active state, and timezone-aware timestamps. Allowed system roles are `student`, `supervisor`, and `coordinator`.
 - `teams` stores UUID keys and nonblank names. A team can be unassigned.
@@ -412,6 +448,8 @@ For example, in PowerShell set `$env:GRADTRACK_DEBUG = "true"` before starting U
 - `task_comments` stores append-only comments posted by active team student members with trimmed content (1–2000 chars), author foreign key, and server UTC timestamps.
 - `task_attachments` stores validated private file/image attachments with task foreign key, uploader foreign key, opaque 64-character storage key, original filename, bounded file size (<= 20 MiB), media type, and server UTC timestamps.
 - `notification_read_receipts` stores persistent read receipts for derived deadline reminders with user foreign key, deterministic reminder UUID, and UTC read timestamp with primary key `(user_id, reminder_id)`.
+- `inventory_items` stores team-owned hardware and purchases, positive `NUMERIC(12,3)` quantities, `NUMERIC(12,2)` expected/actual per-unit costs, supported procurement status, optional purchase details, creator/updater references, and UTC timestamps.
+- `inventory_attachments` stores validated private attachment metadata with item/uploader references, opaque storage keys, original filenames, file sizes capped at 20 MiB, media types, and UTC timestamps. Attachment downloads are authorized through the item's current team membership.
 
 Phase 7B derives deadline notifications dynamically on-the-fly and persists only read receipts, avoiding duplicate notification storage and maintaining perfect freshness across deadline adjustments.
 
