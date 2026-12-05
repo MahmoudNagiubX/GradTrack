@@ -8,7 +8,7 @@
 
 **Base:** `feature/GT-32-user-profiles` at `a31a09e9dc580b07e6b530c85c652a42c61d5f23`; stacked on open PR [#13](https://github.com/MahmoudNagiubX/GradTrack/pull/13).
 
-**Status:** Pushed; PR #15 is open as a draft pending review of the latest passing CI run.
+**Status:** Pushed; PR #15 is open and ready for human review.
 **Pull request:** [#15 — Add persistent focus sessions](https://github.com/MahmoudNagiubX/GradTrack/pull/15), targeting `develop` and stacked on PR #13.
 
 ## Implemented
