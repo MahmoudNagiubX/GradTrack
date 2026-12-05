@@ -90,15 +90,15 @@ OpenAPI documentation is available at <http://127.0.0.1:8000/docs>. Authenticati
 | `DELETE /auth/me/avatar` | Remove user profile photo | Clears avatar reference and safely removes the stored file (idempotent) |
 | `GET /auth/me/avatar` | Stream authenticated user's own profile photo | Image stream (`image/png` or `image/jpeg`) with nosniff and private cache headers |
 
-The university-ID scan accepts JPEG, PNG, or WebP up to 5 MiB, with bounded decoded dimensions. It uses local Tesseract with English and Arabic language data and a 15-second process timeout. Images and OCR text are processed temporarily and are not stored or logged. Confidence is returned per field; missing or low-confidence fields are omitted and manual entry remains available. Review and correct suggestions before submitting the existing registration request. OCR does not verify identity, enrollment, or graduation eligibility.
+The university-ID scan accepts JPEG, PNG, or WebP up to 5 MiB, with bounded decoded dimensions. It uses local Tesseract with English (`eng`) recognition only and a 15-second total OCR timeout. For ECU cards, it detects the orange accent bands where possible, normalizes the card to landscape, and focuses OCR on the `Name:` and `Student ID:` lines when those regions can be located. It suggests only a Latin-script English full name and the digits following `Student ID:`; university branding, Level, Faculty, academic year, portrait text, and other numbers are ignored. Images and OCR text are processed temporarily and are not stored or logged. A per-field OCR score below 0.70 is omitted; this score is a Tesseract heuristic, not a calibrated probability. Review and correct suggestions before submitting the existing registration request. OCR does not verify identity, enrollment, or graduation eligibility.
 
-Install Tesseract 5 with both `eng` and `ara` language packs in addition to the Python requirements. On Debian or Ubuntu:
+Install Tesseract 5 and its English (`eng`) language data in addition to the Python requirements. On Debian or Ubuntu:
 
 ```shell
-sudo apt-get install tesseract-ocr tesseract-ocr-eng tesseract-ocr-ara
+sudo apt-get install tesseract-ocr tesseract-ocr-eng
 ```
 
-If the executable is not on `PATH`, set `GRADTRACK_TESSERACT_CMD` to its absolute path before starting the API. If Tesseract or either language pack is unavailable, scanning returns HTTP 503 with manual-registration guidance; manual registration remains usable. The synthetic OCR fixtures can be checked from `src/backend` with `python -m pytest tests/test_university_id_ocr.py`.
+If the executable is not on `PATH`, set `GRADTRACK_TESSERACT_CMD` to its absolute path before starting the API. If Tesseract or its English language data is unavailable, scanning returns HTTP 503 with manual-registration guidance; manual registration remains usable. The committed OCR fixtures are fictional synthetic cards and can be checked from `src/backend` with `python -m pytest tests/test_university_id_ocr.py`. Owner-supplied real reference cards, if used locally, belong only in the ignored `src/backend/tests/fixtures/private/ecu_id/` folder and must not be committed or logged.
 
 Send the login token in `Authorization: Bearer <access_token>` when calling `/auth/me`. Password hashes and plaintext passwords are never included in response schemas. Unknown accounts and wrong passwords use the same generic login error. A disabled account cannot log in or use a previously issued token. The shared auth module also provides server-side system-role and team-membership/leader dependencies for protected routes; no public supervisor/coordinator provisioning or role-elevation endpoint exists. Privileged-role accounts are created only by synthetic database fixtures in tests.
 
@@ -475,7 +475,7 @@ Configuration is read from environment variables. Defaults are safe for local de
 | `GRADTRACK_DATABASE_URL` | `postgresql+psycopg://gradtrack:gradtrack@127.0.0.1:5432/gradtrack_dev` | PostgreSQL URL using the Psycopg 3 driver |
 | `GRADTRACK_AUTH_SECRET_KEY` | No default | Required for authentication; at least 32 UTF-8 bytes |
 | `GRADTRACK_PRIVATE_UPLOAD_DIR` | No default | Required for private file uploads/downloads; absolute path outside the repository and public roots |
-| `GRADTRACK_TESSERACT_CMD` | `tesseract` | Optional absolute path to the local Tesseract executable; install `eng` and `ara` data |
+| `GRADTRACK_TESSERACT_CMD` | `tesseract` | Optional absolute path to the local Tesseract executable; install English (`eng`) data |
 
 For example, in PowerShell set `$env:GRADTRACK_DEBUG = "true"` before starting Uvicorn to enable local debug mode. Do not commit `.env` files or real database credentials.
 

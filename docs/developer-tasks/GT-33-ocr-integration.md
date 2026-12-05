@@ -1,11 +1,11 @@
-# Developer Task Specification — GT-33 University ID OCR Integration
+# Developer Task Specification - GT-33 ECU Student ID OCR
 
 ## 1. Task Information
 
 | Field | Value |
 |---|---|
 | Jira Issue | `GT-33` |
-| Task Title | Suggest profile name and student number from a university ID image |
+| Task Title | Suggest English student name and ID from an ECU card image |
 | Epic | Account creation and profile |
 | Assigned Developer | Unassigned |
 | Priority | High |
@@ -13,120 +13,101 @@
 | Target Client | Backend |
 | Depends On | GT-32, GT-34, GT-35 and GT-38 stacked backend branches |
 | Status | In Progress |
-| Specification Version | 1.0 |
+| Specification Version | 1.2 - ECU template, English-only |
 | Prepared By / Date | Codex / 2026-12-05 |
 
 ## 2. Objective
 
-Provide a public pre-registration OCR endpoint that accepts a temporary university ID image and returns only suggested full name and student number, with field-level confidence. The route never saves a recognized value. Existing registration/profile endpoints remain responsible for saving the values the user has corrected or entered manually.
+Provide a public pre-registration endpoint that temporarily processes a university card image and suggests exactly two fields: the student's English full name and university student ID. Production recognition uses English (`eng`) only. OCR results are editable suggestions; the user confirms or corrects both fields through the existing manual registration/profile flow.
 
-## 3. Context and Existing Implementation
+## 3. ECU Card Template
 
-- **Master Plan:** §5.1, account creation/authentication/profile and university ID OCR registration option.
-- **Relevant user/role:** Prospective student during registration; OCR endpoint is unauthenticated for pre-registration use.
-- **Current behavior:** Registration accepts a display name; the self-profile schema supports a student number. No OCR runtime or image-scan endpoint exists.
-- **Expected behavior:** OCR returns editable suggestions and confidence; missing or low-confidence fields fall back to manual entry. Registration can save the user-corrected name and optional student number through its existing route.
-- **Reference evidence:** `spike/GT-33-university-id-ocr`, especially `docs/developer-tasks/GT-33-ocr-feasibility-report.md` and `experiments/gt33_ocr_spike/parse_fields.py`. The spike selected Tesseract 5.4.0 with `ara+eng`, `--psm 6` and deterministic label parsing. Do not merge experimental tooling or generated datasets.
-- **Relevant implementation files:**
-  - `src/backend/app/auth.py` and `schemas.py` — existing registration/profile contract.
-  - `src/backend/app/main.py` — route registration.
-  - `src/backend/requirements.txt` — pinned Python dependencies.
-  - `.github/workflows/ci.yml` — backend verification workflow.
+The supplied private reference set contains four photographs of the same Egyptian Chinese University (ECU) student card under different framing, rotation, lighting and glare. They are one template reference set, not four independent training examples.
+
+The card is a white landscape card with orange header/footer accents. Relevant labels are `Name:` and `Student ID:`. Ignore the university heading/branding, `Level:`, `Faculty:`, academic year, portrait, Arabic text and watermark. The photographed card may be sideways/upside down, skewed, perspective-distorted, unevenly lit, blurred or affected by glare.
+
+Real reference photographs are private test material. Keep them only under the ignored local path `src/backend/tests/fixtures/private/ecu_id/`. Do not commit, log, screenshot, or document the real name or ID. Committed tests use fictional synthetic fixtures only.
 
 ## 4. Scope
 
 ### In Scope
 
 1. Add `POST /auth/university-id/scan` with multipart field `image`.
-2. Validate upload MIME/type signature, byte size, image dimensions and malformed-image errors before OCR.
-3. Run local Tesseract with Arabic and English recognition, a bounded timeout and deterministic field parsing.
-4. Return only suggested full name, suggested student number, their confidence, and a manual-entry/review indication; never return raw OCR text.
-5. Keep images in memory/temporary processing only; do not persist images or OCR output.
-6. Allow an optional user-corrected `student_number` on the existing registration request so both reviewed values can be saved through existing authentication logic. Manual entry remains supported.
-7. Add parser/API tests, real OCR tests against committed synthetic cards when Tesseract is available, installation and benchmark documentation, and an execution report.
+2. Validate upload type/signature, byte size, dimensions and malformed-image errors before OCR.
+3. Correct EXIF orientation; where ECU orange-band detection is reliable, crop the card, normalize it to landscape, deskew and apply conservative perspective correction. Fall back to the full image when card detection is uncertain.
+4. Normalize local contrast/lighting, apply restrained denoising/sharpening, and enlarge small text within safe pixel bounds.
+5. Identify the text region around `Name:` and `Student ID:` labels from bounded OCR word boxes and prefer a focused OCR pass when available.
+6. Run local Tesseract 5 with `lang="eng"` only, a small bounded set of page segmentation modes and a 15-second total OCR timeout.
+7. Extract only the Latin-script value after `Name:` and ASCII digits after `Student ID:`. Preserve spelling, word order and leading zeroes. Never infer an unlabeled value or take unrelated card numbers.
+8. Return only editable suggestions, field-level OCR confidence and manual-entry/review guidance. Confidence is a heuristic, not a calibrated probability.
+9. Keep uploaded images temporary and do not persist raw OCR text or profile data.
+10. Keep manual registration available. OCR never silently saves or overwrites profile fields.
+11. Do not install or load Arabic Tesseract language data, add Level/Faculty profile fields, or alter authentication, registration/profile behavior, or Arabic UI behavior.
 
 ### Out of Scope
 
-1. Identity/enrollment verification, role assignment, eligibility checks, face/photo matching, barcode/QR use, or extraction of faculty/department/year.
-2. Persistent ID images, public/private file storage, cloud OCR, network calls, external identity providers, or model downloads.
-3. React/Flutter screens, account/authentication redesign, database migration, or OCR history.
+1. Identity/enrollment verification, eligibility checks, facial/photo matching, barcode/QR use or extraction of any additional field.
+2. Persistent card images, cloud OCR, external identity providers, model training/downloads, or an OCR-history database.
+3. React/Flutter screens, registration/profile redesign or unrelated backend changes.
 
 ## 5. API Contract
 
 `POST /auth/university-id/scan`
 
 - Multipart form field: `image`.
-- Accepted image formats: JPEG, PNG and WebP, checked against both declared media type and decoded format.
-- Maximum image size: 5 MiB. Maximum decoded dimensions: 20 megapixels and 6000 pixels on either side; very small images are rejected.
-- Success response contains `suggested_full_name`, `suggested_student_number`, `full_name_confidence`, `student_number_confidence`, `manual_entry_required`, and a short review/fallback message.
-- Confidence is a normalized 0–1 value derived from Tesseract word confidence for the selected field; absent/ambiguous fields return `null`.
-- Unreadable/missing/low-confidence fields return manual-entry guidance. Missing Tesseract or language data returns HTTP 503 with explicit manual-entry guidance; processing timeout returns a bounded service error.
-- The endpoint does not require a logged-in account and never writes to a user profile.
-- User-corrected values are submitted to the existing `POST /auth/register` or `PATCH /auth/me`; OCR never submits those requests.
+- Accept JPEG, PNG and WebP after checking declared media type against decoded format.
+- Limit uploads to 5 MiB, 20 megapixels and 6000 pixels per side; reject images smaller than 100 by 60 pixels.
+- Return `suggested_full_name`, `suggested_student_number`, `full_name_confidence`, `student_number_confidence`, `manual_entry_required`, and a short review/fallback message. Do not return OCR text or unrelated fields.
+- Confidence is normalized Tesseract word confidence in the range 0 to 1 and must not be presented as probability of correctness.
+- Missing/ambiguous/unreadable/low-confidence fields are `null` and require manual correction. Missing engine or English data returns HTTP 503; timeout returns HTTP 504.
+- The endpoint does not require a logged-in account, does not save profile fields and does not call registration.
 
 ## 6. Functional Requirements
 
-### FR-1 — Temporary image processing
+### FR-1 - Temporary image processing
 
-- Given a valid supported image within limits, the endpoint decodes it in memory, normalizes orientation, runs OCR and closes the upload.
-- Invalid MIME/signature, oversize files, oversized/small dimensions, malformed images and empty uploads are rejected with clear client errors.
-- No image or recognized text is written to application storage, the database, logs or API response.
+- Decode and process the validated image temporarily; clean up decoded/cropped/preprocessed images after OCR.
+- Reject invalid MIME/signature, excess size/dimensions, too-small images and malformed images safely.
+- Do not write images, recognized text, suggested personal values or confidence records to storage or logs.
 
-### FR-2 — Arabic and English extraction
+### FR-2 - ECU template preprocessing and English extraction
 
-- Configure Tesseract for `ara+eng` with page segmentation mode 6 and a finite execution timeout.
-- Parse labeled English/Arabic name and ID fields; normalize Arabic/Persian digits and bidirectional formatting marks.
-- Abstain for missing or conflicting fields; never guess an unlabeled name from headers.
-- Return only the two requested fields, their confidence and review/fallback information.
+- Apply EXIF orientation, accent-band card detection, safe landscape normalization and perspective correction when the card boundaries are reliable; otherwise use the full-image fallback.
+- Apply gentle grayscale/local-contrast normalization and denoise/sharpen without erasing character strokes.
+- Prefer the OCR-detected region containing the two field labels and their values; use a full-card pass when region detection fails.
+- Recognize English only. Extract the name only after `Name:` and the student number only after `Student ID:`. Stop a field at `Level:`, `Faculty:`, `Academic Year:` or the next target field label.
+- Preserve digits as a string, including leading zeroes. Do not accept unrelated numbers.
+- Bound OCR to at most a few justified PSM configurations and a total 15-second timeout. Abstain on missing or uncertain values.
 
-### FR-3 — Manual review and saving
+### FR-3 - Manual review and privacy
 
-- OCR success does not save or verify identity. Every result remains an editable suggestion.
-- Missing or low-confidence fields prompt manual entry; OCR unavailability leaves existing manual registration routes usable.
-- Optional corrected `student_number` is accepted by the existing registration schema using the same validation as profile updates.
+- OCR is assisted entry only, not identity, enrollment or eligibility verification.
+- The user reviews and may edit both suggestions before using existing registration/profile behavior.
+- OCR failure/unavailability leaves manual entry usable; the scanner never saves fields itself.
+- Private reference photos remain ignored local files and never appear in committed tests or output logs.
 
-## 7. Acceptance Criteria
+## 7. Testing Requirements
 
-- [x] Synthetic English and Arabic cards produce the expected name and number locally with Tesseract 5.4.0.
-- [x] Missing/unreadable name or number is returned as `null` with manual fallback.
-- [x] Invalid file, MIME mismatch, over-limit size, malformed image and excessive dimensions are rejected safely.
-- [x] Missing Tesseract/language data returns 503; timeout is bounded and does not retain the image.
-- [x] Response does not include raw OCR output or save a profile.
-- [x] User-supplied corrected registration name and optional student number are persisted only by the existing registration route; manual registration without a student number still works.
-- [x] Tests verify no OCR image is retained and extracted personal data is not written to logs.
-- [ ] Full backend PostgreSQL regression, Ruff, formatting, compilation, `pip check`, migration checks and exact-head CI pass.
-- [x] OCR setup, benchmark context, limitations and actual test evidence are documented.
+- Synthetic tests: English name and student ID, leading-zero preservation, ignoring Level/Faculty/year/unrelated values, missing labels, unreadable/ambiguous values and blank OCR.
+- Image tests: valid, invalid/mismatched type, empty, oversized, malformed, small and excessive-dimension inputs.
+- Preprocessing tests: landscape, sideways and upside-down orientations; card-boundary detection/fallback; synthetic perspective rectification; focused label-region detection.
+- API tests: English-only engine configuration, engine unavailable, bounded timeout, manual fallback, no profile write, corrected user values saved only by existing registration behavior, no image retention or sensitive logging.
+- Real Tesseract tests use committed synthetic ECU-style cards when `eng` is available; otherwise skip with a reason.
+- If the four private ECU reference photos are present locally, run them separately without committing expected personal values. Report how many images/conditions were checked and whether both fields were correctly readable, without printing the values. Do not claim an accuracy percentage from four views of one card.
+- Full backend PostgreSQL regression, migration/lint/format/compile/dependency checks and exact-head CI.
 
-## 8. Security and Privacy Constraints
+## 8. Security and Privacy
 
-- Treat uploaded bytes and image metadata as untrusted; cap size/pixels and catch decoder errors.
-- OCR runs locally with no cloud/network service and a finite process timeout.
-- Do not log the image filename, bytes, OCR text, suggested name or student number.
-- Do not persist images, raw OCR text or OCR confidence records.
-- Use only fictional synthetic fixtures. Do not commit real student records or ID images.
-- OCR is assisted data extraction only, never proof of identity, enrollment or graduation eligibility.
+- Treat image bytes and metadata as untrusted; enforce size/pixel limits and catch decoder errors.
+- Run local OCR only, with no network service and a finite total timeout.
+- Never log filenames, image contents, OCR text, names, IDs or confidences.
+- Do not persist uploaded card images, except the four owner-provided photographs retained in the explicitly ignored local-only test folder.
+- Use fictional synthetic fixtures for Git/CI.
 
-## 9. Testing Requirements
+## 9. Git Deliverables
 
-- Parser unit tests: English, Arabic, bilingual labels, Eastern Arabic digits, bidi controls, missing/ambiguous fields and blank OCR text.
-- API tests: valid synthetic upload, content type/signature, size, dimensions, malformed files, engine unavailable, timeout and manual fallback.
-- Real Tesseract tests on synthetic English/Arabic/missing-field fixtures when the local engine is installed; skip with a clear reason otherwise.
-- Registration test: manually corrected values persist through existing auth; OCR route itself creates no user.
-- Privacy tests: image not placed in project/private storage and extracted text absent from logs.
-- Full backend regression and migration round-trip tests.
-
-## 10. Git Deliverables
-
-- **Branch:** `feature/GT-33-ocr-integration`
-- **Base:** completed `feature/GT-38-meeting-notes` (itself stacked on integration and PRs #13/#15/#16).
-- **Target PR branch:** `develop`
-- **Commit format:** `feat(GT-33): phase 11 step 01 - integrate Tesseract OCR`
-- **Expected PR title:** `[GT-33] Add private university ID OCR suggestions`
-- **PR dependency note:** merge PRs #13, #15, #16 and #17 before this stacked PR.
-
-## 11. Definition of Done
-
-- All local acceptance criteria are verified and evidence is reported honestly.
-- Branch is pushed and a PR is ready for human review.
-- CI is checked on the exact final pushed SHA.
-- Jira remains In Progress until human review/CI and the team's Definition of Done are satisfied.
+- **Branch:** `feature/GT-33-ocr-integration`.
+- **Base:** completed GT-38 branch, stacked on Batch 01 integration and PRs #13/#15/#16.
+- **Target:** PR to `develop`, dependent on PRs #13, #15, #16 and #17.
+- Preserve meaningful implementation, tests and documentation commits. Never force-push or alter unrelated branches.
+- Jira remains In Progress pending human review, CI and team Definition of Done.
