@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { ApiError, GradTrackApiClient } from '../api/client';
+import { ApiError, GradTrackApiClient, triggerBlobDownload } from '../api/client';
 import type {
   PendingSubmissionResponse,
   ReviewDecision,
@@ -171,15 +171,10 @@ export function SupervisorReviewView({
         item.milestone_id,
         item.id,
       );
-      const objectUrl = URL.createObjectURL(blob);
-      const anchor = document.createElement('a');
-      anchor.href = objectUrl;
-      anchor.download =
-        filename ?? item.original_filename ?? `submission-v${item.version_number}`;
-      document.body.appendChild(anchor);
-      anchor.click();
-      anchor.remove();
-      URL.revokeObjectURL(objectUrl);
+      triggerBlobDownload(
+        blob,
+        filename ?? item.original_filename ?? `submission-v${item.version_number}`,
+      );
     } catch (err) {
       if (err instanceof ApiError && err.status === 401) {
         onUnauthorized();

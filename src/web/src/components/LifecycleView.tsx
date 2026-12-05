@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
-import { ApiError, GradTrackApiClient } from '../api/client';
+import { ApiError, GradTrackApiClient, triggerBlobDownload } from '../api/client';
 import type {
   MilestoneResponse,
   MilestoneReviewState,
@@ -46,8 +46,8 @@ function formatDateTime(iso: string | null): string {
 function isSafeExternalUrl(url: string | null): string | null {
   if (!url) return null;
   try {
-    const parsed = new URL(url);
-    if (parsed.protocol === 'http:' || parsed.protocol === 'https:') {
+    const parsed = new URL(url.trim());
+    if (parsed.protocol === 'https:' && Boolean(parsed.hostname)) {
       return parsed.toString();
     }
   } catch {
@@ -190,7 +190,7 @@ export function LifecycleView({
     if (submitMode === 'link') {
       const safeUrl = isSafeExternalUrl(linkUrl.trim());
       if (!safeUrl) {
-        setSubmitError('Enter a valid http:// or https:// URL.');
+        setSubmitError('Enter a valid https:// URL.');
         return;
       }
       setSubmitting(true);
@@ -256,15 +256,10 @@ export function LifecycleView({
         version.milestone_id,
         version.id,
       );
-      const objectUrl = URL.createObjectURL(blob);
-      const anchor = document.createElement('a');
-      anchor.href = objectUrl;
-      anchor.download =
-        filename ?? version.original_filename ?? `submission-v${version.version_number}`;
-      document.body.appendChild(anchor);
-      anchor.click();
-      anchor.remove();
-      URL.revokeObjectURL(objectUrl);
+      triggerBlobDownload(
+        blob,
+        filename ?? version.original_filename ?? `submission-v${version.version_number}`,
+      );
     } catch (err) {
       if (err instanceof ApiError && err.status === 401) {
         onUnauthorized();

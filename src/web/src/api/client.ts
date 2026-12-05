@@ -68,6 +68,30 @@ export function writeSessionToken(token: string): void {
   }
 }
 
+export const BLOB_DOWNLOAD_REVOKE_DELAY_MS = 60_000;
+
+export function triggerBlobDownload(
+  blob: Blob,
+  filename: string,
+  revokeDelayMs = BLOB_DOWNLOAD_REVOKE_DELAY_MS,
+): void {
+  const objectUrl = URL.createObjectURL(blob);
+  const anchor = document.createElement('a');
+  anchor.href = objectUrl;
+  anchor.download = filename;
+  anchor.style.display = 'none';
+  document.body.appendChild(anchor);
+  try {
+    anchor.click();
+  } finally {
+    anchor.remove();
+    // Defer revocation so browsers finish starting the blob download before the URL is invalidated.
+    window.setTimeout(() => {
+      URL.revokeObjectURL(objectUrl);
+    }, revokeDelayMs);
+  }
+}
+
 export function clearSessionToken(): void {
   try {
     window.sessionStorage.removeItem(SESSION_TOKEN_STORAGE_KEY);

@@ -1,8 +1,9 @@
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { App } from '../App';
 import {
+  BLOB_DOWNLOAD_REVOKE_DELAY_MS,
   clearSessionToken,
   GradTrackApiClient,
   readSessionToken,
@@ -488,6 +489,10 @@ describe('SignInView and role routing', () => {
 });
 
 describe('SupervisorReviewView workflow', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
   it('validates feedback on return, supports returning and approving with confirmation dialog', async () => {
     writeSessionToken('supervisor-jwt');
     const user = userEvent.setup();
@@ -582,5 +587,443 @@ describe('SupervisorReviewView workflow', () => {
     expect(
       screen.getByText(/no pending submissions waiting for review/i),
     ).toBeInTheDocument();
+  });
+
+  it('delays blob URL revocation on supervisor deliverable download', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const originalCreateObjectUrl = URL.createObjectURL;
+    const originalRevokeObjectUrl = URL.revokeObjectURL;
+    const createSpy = vi.fn(() => 'blob:supervisor-file-1');
+    const revokeSpy = vi.fn();
+    Object.defineProperty(URL, 'createObjectURL', {
+      configurable: true,
+      writable: true,
+      value: createSpy,
+    });
+    Object.defineProperty(URL, 'revokeObjectURL', {
+      configurable: true,
+      writable: true,
+      value: revokeSpy,
+    });
+    const clickSpy = vi
+      .spyOn(HTMLAnchorElement.prototype, 'click')
+      .mockImplementation(() => {});
+
+    try {
+      writeSessionToken('supervisor-jwt');
+      const filePendingItem: PendingSubmissionResponse = {
+        ...RETURNED_VERSION,
+        id: 'ver-file-1',
+        version_number: 1,
+        source_type: 'file',
+        url: null,
+        original_filename: 'design-report.pdf',
+        file_size_bytes: 2048,
+        media_type: 'application/pdf',
+        review_status: 'pending_review',
+        team_name: SAMPLE_TEAM.name,
+        milestone_name: 'Proposal Document',
+        submitter_name: 'Sara Ahmed',
+      };
+
+      const fetchMock = vi.fn<typeof fetch>(async (input) => {
+        const url = typeof input === 'string' ? input : input.toString();
+        if (url === '/auth/me') return jsonResponse(SUPERVISOR_USER);
+        if (url === '/supervisor/submissions/pending') {
+          return jsonResponse([filePendingItem]);
+        }
+        if (url === '/supervisor/teams/progress') {
+          return jsonResponse([SAMPLE_PROGRESS]);
+        }
+        if (
+          url ===
+          `/teams/${SAMPLE_TEAM.id}/milestones/${filePendingItem.milestone_id}/submissions/${filePendingItem.id}/download`
+        ) {
+          return new Response('pdf-content', {
+            status: 200,
+            headers: {
+              'Content-Disposition': 'attachment; filename="design-report.pdf"',
+            },
+          });
+        }
+        return jsonResponse({ detail: 'Not found' }, 404);
+      });
+
+      const client = new GradTrackApiClient({ baseUrl: '', fetchImpl: fetchMock });
+      render(<App apiClient={client} />);
+
+      const downloadBtn = await screen.findByRole('button', {
+        name: /download deliverable/i,
+      });
+      fireEvent.click(downloadBtn);
+
+      await waitFor(() => expect(createSpy).toHaveBeenCalledTimes(1));
+      expect(clickSpy).toHaveBeenCalledTimes(1);
+      expect(revokeSpy).not.toHaveBeenCalled();
+
+      await vi.advanceTimersByTimeAsync(BLOB_DOWNLOAD_REVOKE_DELAY_MS - 1000);
+      expect(revokeSpy).not.toHaveBeenCalled();
+
+      await vi.advanceTimersByTimeAsync(1000);
+      expect(revokeSpy).toHaveBeenCalledWith('blob:supervisor-file-1');
+    } finally {
+      clickSpy.mockRestore();
+      Object.defineProperty(URL, 'createObjectURL', {
+        configurable: true,
+        writable: true,
+        value: originalCreateObjectUrl,
+      });
+      Object.defineProperty(URL, 'revokeObjectURL', {
+        configurable: true,
+        writable: true,
+        value: originalRevokeObjectUrl,
+      });
+      vi.useRealTimers();
+    }
+  });
+
+  it('handles supervisor queue retry, 403 review authorization errors, and 401 session expiry', async () => {
+    writeSessionToken('supervisor-jwt');
+    const user = userEvent.setup();
+    let failQueueLoad = true;
+    let reviewErrorStatus: 403 | 401 = 403;
+
+    const pendingItem: PendingSubmissionResponse = {
+      ...RETURNED_VERSION,
+      id: 'ver-auth-1',
+      version_number: 1,
+      review_status: 'pending_review',
+      team_name: SAMPLE_TEAM.name,
+      milestone_name: 'Proposal Document',
+      submitter_name: 'Sara Ahmed',
+    };
+
+    const fetchMock = vi.fn<typeof fetch>(async (input, init) => {
+      const url = typeof input === 'string' ? input : input.toString();
+      if (url === '/auth/me') return jsonResponse(SUPERVISOR_USER);
+      if (url === '/supervisor/submissions/pending') {
+        if (failQueueLoad) {
+          return jsonResponse({ detail: 'Supervisor access required.' }, 403);
+        }
+        return jsonResponse([pendingItem]);
+      }
+      if (url === '/supervisor/teams/progress') {
+        return jsonResponse([SAMPLE_PROGRESS]);
+      }
+      if (url.endsWith('/review') && init?.method === 'POST') {
+        if (reviewErrorStatus === 403) {
+          return jsonResponse(
+            {
+              detail:
+                "Only the team's assigned supervisor may review submissions.",
+            },
+            403,
+          );
+        }
+        return jsonResponse({ detail: 'Session expired' }, 401);
+      }
+      return jsonResponse({ detail: 'Not found' }, 404);
+    });
+
+    const client = new GradTrackApiClient({ baseUrl: '', fetchImpl: fetchMock });
+    render(<App apiClient={client} />);
+
+    expect(
+      await screen.findByText(/supervisor access required\./i),
+    ).toBeInTheDocument();
+
+    failQueueLoad = false;
+    await user.click(screen.getByRole('button', { name: /retry/i }));
+    expect(
+      await screen.findByRole('heading', { name: /submission review queue/i }),
+    ).toBeInTheDocument();
+
+    // 403 review error keeps user in queue and shows error alert without approval stamp
+    await user.click(screen.getByRole('button', { name: /approve submission/i }));
+    const dialog = screen.getByRole('dialog');
+    await user.click(
+      within(dialog).getByRole('button', { name: /confirm approval/i }),
+    );
+    expect(
+      await screen.findByText(
+        /only the team's assigned supervisor may review submissions\./i,
+      ),
+    ).toBeInTheDocument();
+    expect(screen.queryByText('APPROVED')).not.toBeInTheDocument();
+
+    // 401 during review triggers App's unauthorized handler and returns to SignInView
+    reviewErrorStatus = 401;
+    cleanup();
+    const originalFetch = globalThis.fetch;
+    globalThis.fetch = fetchMock;
+    try {
+      writeSessionToken('supervisor-jwt');
+      render(<App />);
+      expect(
+        await screen.findByRole('heading', { name: /submission review queue/i }),
+      ).toBeInTheDocument();
+      await user.click(screen.getByRole('button', { name: /approve submission/i }));
+      const activeDialog = screen.getByRole('dialog');
+      await user.click(
+        within(activeDialog).getByRole('button', { name: /confirm approval/i }),
+      );
+      expect(
+        await screen.findByRole('button', { name: /^sign in$/i }),
+      ).toBeInTheDocument();
+      expect(readSessionToken()).toBeNull();
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
+  });
+});
+
+describe('LifecycleView HTTPS validation, delayed download revocation, and team isolation', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('rejects http:// links locally without sending a request and submits valid https:// links', async () => {
+    writeSessionToken('student-jwt');
+    const user = userEvent.setup();
+    const submittedPayloads: Array<{ url: string }> = [];
+    let submittedRevision = false;
+
+    const fetchMock = vi.fn<typeof fetch>(async (input, init) => {
+      const url = typeof input === 'string' ? input : input.toString();
+      if (url === '/auth/me') return jsonResponse(STUDENT_USER);
+      if (url === '/teams') return jsonResponse([SAMPLE_TEAM]);
+      if (url === `/teams/${SAMPLE_TEAM.id}/progress`) {
+        return jsonResponse(SAMPLE_PROGRESS);
+      }
+      if (url === `/teams/${SAMPLE_TEAM.id}/milestones`) {
+        return jsonResponse(SAMPLE_MILESTONES);
+      }
+      if (url === `/teams/${SAMPLE_TEAM.id}/tasks`) return jsonResponse([]);
+      if (url.startsWith(`/teams/${SAMPLE_TEAM.id}/calendar`)) {
+        return jsonResponse([]);
+      }
+      if (url.startsWith('/notifications')) return jsonResponse([]);
+      if (
+        url ===
+        `/teams/${SAMPLE_TEAM.id}/milestones/${SAMPLE_MILESTONES[0].id}/submissions`
+      ) {
+        return jsonResponse(
+          submittedRevision
+            ? [
+                RETURNED_VERSION,
+                {
+                  ...RETURNED_VERSION,
+                  id: 'ver-https-2',
+                  version_number: 2,
+                  url: 'https://example.edu/secure-v2',
+                  review_status: 'pending_review',
+                },
+              ]
+            : [RETURNED_VERSION],
+        );
+      }
+      if (
+        url ===
+        `/teams/${SAMPLE_TEAM.id}/milestones/${SAMPLE_MILESTONES[1].id}/submissions`
+      ) {
+        return jsonResponse([]);
+      }
+      if (
+        url.endsWith('/review') &&
+        url.includes(SAMPLE_MILESTONES[0].id)
+      ) {
+        return jsonResponse(RETURNED_REVIEW);
+      }
+      if (
+        url ===
+          `/teams/${SAMPLE_TEAM.id}/milestones/${SAMPLE_MILESTONES[0].id}/submissions/revisions/link` &&
+        init?.method === 'POST'
+      ) {
+        submittedRevision = true;
+        const body = JSON.parse(String(init.body)) as { url: string };
+        submittedPayloads.push(body);
+        return jsonResponse(
+          {
+            ...RETURNED_VERSION,
+            id: 'ver-https-2',
+            version_number: 2,
+            url: body.url,
+            review_status: 'pending_review',
+          },
+          201,
+        );
+      }
+      return jsonResponse({ detail: `Unhandled ${url}` }, 404);
+    });
+
+    const client = new GradTrackApiClient({ baseUrl: '', fetchImpl: fetchMock });
+    render(<App apiClient={client} />);
+
+    await user.click(
+      await screen.findByRole('button', { name: /^project lifecycle$/i }),
+    );
+    const urlInput = await screen.findByLabelText(/deliverable url/i);
+
+    await user.type(urlInput, 'http://example.edu/insecure-v2');
+    await user.click(screen.getByRole('button', { name: /submit revision/i }));
+
+    expect(
+      await screen.findByText(/enter a valid https:\/\/ url\./i),
+    ).toBeInTheDocument();
+    expect(submittedPayloads).toHaveLength(0);
+
+    await user.clear(urlInput);
+    await user.type(urlInput, 'https://example.edu/secure-v2');
+    await user.click(screen.getByRole('button', { name: /submit revision/i }));
+
+    expect(
+      await screen.findByText(/saved submission v2 in gradtrack/i),
+    ).toBeInTheDocument();
+    expect(submittedPayloads).toEqual([
+      { url: 'https://example.edu/secure-v2' },
+    ]);
+  });
+
+  it('delays blob URL revocation on student file download and isolates LifecycleView on team switch', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const originalCreateObjectUrl = URL.createObjectURL;
+    const originalRevokeObjectUrl = URL.revokeObjectURL;
+    const createSpy = vi.fn(() => 'blob:student-file-1');
+    const revokeSpy = vi.fn();
+    Object.defineProperty(URL, 'createObjectURL', {
+      configurable: true,
+      writable: true,
+      value: createSpy,
+    });
+    Object.defineProperty(URL, 'revokeObjectURL', {
+      configurable: true,
+      writable: true,
+      value: revokeSpy,
+    });
+    const clickSpy = vi
+      .spyOn(HTMLAnchorElement.prototype, 'click')
+      .mockImplementation(() => {});
+
+    let resolveSecondTeamMilestones: ((response: Response) => void) | undefined;
+
+    try {
+      writeSessionToken('student-jwt');
+      const fileVersion: SubmissionVersionResponse = {
+        ...RETURNED_VERSION,
+        id: 'ver-student-file-1',
+        source_type: 'file',
+        url: null,
+        original_filename: 'proposal-v1.pdf',
+        file_size_bytes: 4096,
+        media_type: 'application/pdf',
+      };
+
+      const fetchMock = vi.fn<typeof fetch>(async (input) => {
+        const url = typeof input === 'string' ? input : input.toString();
+        if (url === '/auth/me') return jsonResponse(STUDENT_USER);
+        if (url === '/teams') return jsonResponse([SAMPLE_TEAM, SECOND_TEAM]);
+        if (url === `/teams/${SAMPLE_TEAM.id}/progress`) {
+          return jsonResponse(SAMPLE_PROGRESS);
+        }
+        if (url === `/teams/${SECOND_TEAM.id}/progress`) {
+          return jsonResponse({
+            ...SAMPLE_PROGRESS,
+            team_id: SECOND_TEAM.id,
+            team_name: SECOND_TEAM.name,
+          });
+        }
+        if (url === `/teams/${SAMPLE_TEAM.id}/milestones`) {
+          return jsonResponse([SAMPLE_MILESTONES[0]]);
+        }
+        if (url === `/teams/${SECOND_TEAM.id}/milestones`) {
+          return await new Promise<Response>((resolve) => {
+            resolveSecondTeamMilestones = resolve;
+          });
+        }
+        if (url.endsWith('/tasks') || url.includes('/calendar')) {
+          return jsonResponse([]);
+        }
+        if (url.startsWith('/notifications')) return jsonResponse([]);
+        if (
+          url ===
+          `/teams/${SAMPLE_TEAM.id}/milestones/${SAMPLE_MILESTONES[0].id}/submissions`
+        ) {
+          return jsonResponse([fileVersion]);
+        }
+        if (url.endsWith('/review')) return jsonResponse(RETURNED_REVIEW);
+        if (
+          url ===
+          `/teams/${SAMPLE_TEAM.id}/milestones/${SAMPLE_MILESTONES[0].id}/submissions/${fileVersion.id}/download`
+        ) {
+          return new Response('student-pdf', {
+            status: 200,
+            headers: {
+              'Content-Disposition': 'attachment; filename="proposal-v1.pdf"',
+            },
+          });
+        }
+        if (url.startsWith(`/teams/${SECOND_TEAM.id}/milestones/`)) {
+          return jsonResponse([]);
+        }
+        return jsonResponse({ detail: `Unhandled ${url}` }, 404);
+      });
+
+      const client = new GradTrackApiClient({ baseUrl: '', fetchImpl: fetchMock });
+      render(<App apiClient={client} />);
+
+      fireEvent.click(
+        await screen.findByRole('button', { name: /^project lifecycle$/i }),
+      );
+
+      const downloadBtn = await screen.findByRole('button', {
+        name: /download file/i,
+      });
+      fireEvent.click(downloadBtn);
+
+      await waitFor(() => expect(createSpy).toHaveBeenCalledTimes(1));
+      expect(clickSpy).toHaveBeenCalledTimes(1);
+      expect(revokeSpy).not.toHaveBeenCalled();
+
+      await vi.advanceTimersByTimeAsync(BLOB_DOWNLOAD_REVOKE_DELAY_MS);
+      expect(revokeSpy).toHaveBeenCalledWith('blob:student-file-1');
+
+      // Switch team while SECOND_TEAM milestones are pending -> clears SAMPLE_TEAM milestones immediately.
+      fireEvent.change(screen.getByLabelText(/select team/i), {
+        target: { value: SECOND_TEAM.id },
+      });
+      expect(
+        await screen.findByText(/loading milestone lifecycle\.\.\./i),
+      ).toBeInTheDocument();
+      expect(screen.queryByText('Proposal Document')).not.toBeInTheDocument();
+
+      resolveSecondTeamMilestones?.(
+        jsonResponse([
+          {
+            ...SAMPLE_MILESTONES[0],
+            id: 'ms-biosense-1',
+            team_id: SECOND_TEAM.id,
+            name: 'BioSense Hardware Spec',
+          },
+        ]),
+      );
+
+      expect(
+        await screen.findByRole('heading', { name: 'BioSense Hardware Spec' }),
+      ).toBeInTheDocument();
+      expect(screen.queryByText('Proposal Document')).not.toBeInTheDocument();
+    } finally {
+      clickSpy.mockRestore();
+      Object.defineProperty(URL, 'createObjectURL', {
+        configurable: true,
+        writable: true,
+        value: originalCreateObjectUrl,
+      });
+      Object.defineProperty(URL, 'revokeObjectURL', {
+        configurable: true,
+        writable: true,
+        value: originalRevokeObjectUrl,
+      });
+      vi.useRealTimers();
+    }
   });
 });
