@@ -9,6 +9,8 @@ import '../data/models/auth_models.dart';
 import '../data/models/team_models.dart';
 import '../data/repositories/auth_repository.dart';
 import '../data/repositories/focus_repository.dart';
+import '../data/repositories/inventory_repository.dart';
+import '../data/repositories/meeting_repository.dart';
 import '../data/repositories/milestone_repository.dart';
 import '../data/repositories/notification_repository.dart';
 import '../data/repositories/progress_repository.dart';
@@ -49,6 +51,8 @@ class SessionController extends ChangeNotifier {
     progressRepository = ProgressRepository(_apiClient);
     notificationRepository = NotificationRepository(_apiClient);
     focusRepository = FocusRepository(_apiClient);
+    meetingRepository = MeetingRepository(_apiClient);
+    inventoryRepository = InventoryRepository(_apiClient);
   }
 
   final TokenStorage _tokenStorage;
@@ -64,6 +68,8 @@ class SessionController extends ChangeNotifier {
   late final ProgressRepository progressRepository;
   late final NotificationRepository notificationRepository;
   late final FocusRepository focusRepository;
+  late final MeetingRepository meetingRepository;
+  late final InventoryRepository inventoryRepository;
 
   SessionPhase _phase = SessionPhase.splash;
   String? _accessToken;

@@ -576,6 +576,7 @@ class _AuthScreenState extends State<AuthScreen> {
                         decoration: InputDecoration(
                           hintText: '16–128 character passphrase',
                           helperText: 'Minimum 16 characters. Spaces and Unicode allowed.',
+                          helperMaxLines: 2,
                           helperStyle: GtTheme.body(
                             size: 12,
                             color: GtColors.mutedInk,

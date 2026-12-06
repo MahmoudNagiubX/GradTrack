@@ -11,12 +11,14 @@ import '../../state/session_controller.dart';
 import '../../state/workspace_controller.dart';
 import '../widgets/gt_states.dart';
 import 'focus_screen.dart';
+import 'inventory_screen.dart';
+import 'meetings_screen.dart';
 import 'milestone_detail_screen.dart';
 import 'notifications_screen.dart';
 import 'profile_detail_screen.dart';
 
 /// More tab (`ms_more.dc.html`): 3-column quick-action hub for implemented
-/// student features (Team, Milestones, Submissions, Focus, Notifications, Profile),
+/// student features (including Meetings and Purchases),
 /// API server configuration, and confirmed Sign out.
 class MoreProfileScreen extends StatefulWidget {
   const MoreProfileScreen({
@@ -625,6 +627,33 @@ class _MoreProfileScreenState extends State<MoreProfileScreen> {
                     session: widget.session,
                     workspace: widget.workspace,
                   ),
+                ),
+              );
+            },
+          ),
+          _QuickTileData(
+            key: const Key('more_tile_meetings'),
+            icon: Icons.event_note_outlined,
+            label: 'Meetings',
+            onTap: () {
+              Navigator.of(context).push(
+                GtTheme.pageRoute<void>(
+                  builder: (_) => MeetingsScreen(
+                    session: widget.session,
+                    workspace: widget.workspace,
+                  ),
+                ),
+              );
+            },
+          ),
+          _QuickTileData(
+            key: const Key('more_tile_purchases'),
+            icon: Icons.inventory_2_outlined,
+            label: 'Purchases',
+            onTap: () {
+              Navigator.of(context).push(
+                GtTheme.pageRoute<void>(
+                  builder: (_) => InventoryScreen(session: widget.session),
                 ),
               );
             },
