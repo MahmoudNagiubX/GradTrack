@@ -5,11 +5,11 @@
 
 ## Summary
 
-Flutter automated checks are green: 68 tests, 85.49% application coverage, and 87.10% state-layer coverage. Formatting, analysis, and the debug APK build pass.
+Flutter automated checks pass: 69 tests, 85.69% application coverage, and 87.10% state-layer coverage. Formatting, analysis, and the debug APK build pass.
 
 A real FastAPI service with an isolated PostgreSQL database was started. Application and database health both returned 200. Synthetic HTTP checks covered registration/login, profiles, teams, tasks, milestones, submissions/review, focus sessions, notifications, meetings, inventory, OCR, private attachments, authorization, and persistence after restarting the API.
 
-The Samsung Galaxy A54 (SM-A546E, `RZCWA0X8TKW`) was recognized by ADB. The updated debug APK installed successfully, `adb reverse tcp:8000 tcp:8000` connected the phone to the local FastAPI service, and the More screen's `Test /health` action reported `GET /health returned ok`. Using a synthetic account, I verified sign-in, Home, More, Profile, the profile edit sheet with the Android keyboard open, and creation of a task that appeared in the real task list. I also captured selected screens for review. This is a focused device smoke check, not the full A54 acceptance matrix. The backend worktree was not edited.
+The Samsung Galaxy A54 (SM-A546E, `RZCWA0X8TKW`) was recognized by ADB. The rebuilt debug APK installed successfully, `adb reverse tcp:8000 tcp:8000` connected the phone to the local FastAPI service, and the More screen's `Test /health` action reported `GET /health returned ok` in the earlier device pass. After this APK update, I opened Welcome, signed in with the synthetic account, and saw live Home data. Home, Project, and the single-task illustration were captured on this build; Calendar and More were inspected on the same device in the previous visual pass. Profile, profile editing, task creation, and keyboard behavior were checked in the preceding pass. This remains a focused device review, not the full A54 acceptance matrix. The backend worktree was not edited.
 
 ## Repository and PR state
 
@@ -17,7 +17,7 @@ The Samsung Galaxy A54 (SM-A546E, `RZCWA0X8TKW`) was recognized by ADB. The upda
 | --- | --- | --- | --- |
 | develop | develop | 52baaec8d1cee239244334d42980606ab7ea705b | Unchanged |
 | main | main | d50c5217bc58710afc6747e02b165e177a209236 | Unchanged |
-| Flutter | feature/frontend-phase-m, [PR #22](https://github.com/MahmoudNagiubX/GradTrack/pull/22) | `d55e22184c61123a1bbab0cf5828badfcaff5997` (current code; evidence report commit follows) | Draft; current commits need exact-head CI and review |
+| Flutter | feature/frontend-phase-m, [PR #22](https://github.com/MahmoudNagiubX/GradTrack/pull/22) | `f8feca35437e1fea35c4d7f194d7e64f0e6c7aac` (latest implementation/test SHA; report/evidence commit follows) | Draft; current commits need push, exact-head CI, and review |
 | Backend integration | integration/phase-m-live-validation, [PR #23](https://github.com/MahmoudNagiubX/GradTrack/pull/23) | ee2fe8cf21e599510f54f84c970f66a8e376ad63 | Draft, mergeable, no approval |
 | Active backend hardening worktree | feature/backend-hardening | ebb2b3e5d0b651a62f5764e60443595be16de45f | Preserved, with its pre-existing uncommitted deployment/configuration work |
 
@@ -38,11 +38,15 @@ Frontend commits:
 - aa8ea94 — fix(web): match password character semantics
 - 41268b0 — feat(mobile): phase M step 05 - polish profile and more hub
 - d55e221 — feat(mobile): phase M step 06 - refine task and small-screen layouts
+- 14a42d7 — feat(mobile): phase M step 07 - refine cross-screen artwork and layout
+- 08b24f7 — test(mobile): phase M step 08 - verify screen alignment and copy
+- c5283ec — fix(mobile): balance sparse task layouts
+- f8feca3 — test(mobile): cover sparse task artwork
 
 - The screen refinement pass reorganized Profile, More, and task creation, added icon-led profile details, responsive More tiles, keyboard-safe form sheets, and vector background treatments. Home, tasks, project, focus, submission, onboarding, and shared components also received Phase M polish.
 - A54 review found the User ID row wrapping its final character onto a third line. It now caps the visual row at two lines while the copy action still copies the complete ID.
 - Five selected A54 screenshots are stored in `docs/developer-tasks/evidence/phase-m/`; they use synthetic test data only. They show More, Profile, the Profile edit sheet with keyboard, the task form with keyboard, and the created task list.
-- The next requested cross-screen pass for vector backgrounds, slightly larger small text, alignment and spacing starts after this Profile/More/task-form closure.
+- The cross-screen design pass adds branded vector backgrounds and small illustrations, slightly enlarges secondary text, and tightens copy on Home, Project, Tasks, Calendar, More, Profile, authentication, focus, inventory, meetings, notifications, submissions, and supporting flows. On Project, the no-milestones state now uses the available viewport: its illustration card is wider and centered between the header and navigation instead of sitting at the top with a large unused lower area. Calendar's empty card now aligns to the content width. A single-item My Tasks view keeps its hierarchy and uses a decorative checklist illustration below the task card; it is non-interactive and excluded from screen-reader semantics.
 
 ## Live backend environment and tests
 
@@ -69,12 +73,12 @@ The first CI run on 79314ec exposed undefined Gherkin steps. Those real HTTP ste
 
 | Check | Result |
 | --- | --- |
-| `flutter test --no-pub --coverage --reporter compact` | 68 passed |
-| `python tool/check_coverage.py` | 85.49% app; 87.10% state layer |
+| `flutter test --no-pub --coverage --reporter compact` | 69 passed after the screen alignment regression assertions |
+| `python tool/check_coverage.py` | 85.69% app; 87.10% state layer |
 | `dart format --output=none --set-exit-if-changed lib test` | 71 files, zero changes |
-| `flutter analyze --no-pub` | No issues; ran in 87.1 seconds |
-| `flutter build apk --debug --no-pub` | Passed; `src/mobile/build/app/outputs/flutter-apk/app-debug.apk`; SHA-256 `81C08281275A99A43E871C230858F787A5808C5CA8FBB533C63114EA888DEB81` |
-| A54 install/launch | `adb install -r` succeeded; device reached the real FastAPI service through USB reverse |
+| `flutter analyze --no-pub` | No issues; ran in 117.9 seconds |
+| `flutter build apk --debug --no-pub` | Passed; `src/mobile/build/app/outputs/flutter-apk/app-debug.apk`; SHA-256 `3473E4F2493337B349DD6D53A9717308A008A1E5BD6111B642D5FE9CAC94EDB8` |
+| A54 install/launch | Latest APK installed with `adb install -r`; manual synthetic login loaded live backend data through USB reverse |
 | A54 Profile, More, edit sheet and task create | Passed focused smoke check; task appeared in the live task list |
 | A54 complete workflow and motion matrix | Not completed |
 
@@ -92,24 +96,24 @@ The API column reflects separate backend checks. Physical verification below is 
 | University ID OCR/edit/fallback | Widget mock tests; live backend synthetic OCR | Not device tested |
 | Unsupported supervisor/coordinator route | Role-guard widget tests | Not device tested |
 | Team setup/membership/switching | State/race tests; live membership/authorization APIs | Not device tested |
-| Home/dashboard/progress | Flutter app/state tests; live team/progress APIs | Home rendered for synthetic team |
-| Lifecycle/milestones/details | Widget/state tests; live milestone/review APIs | Not device tested |
-| Tasks/details/forms/checklists | Widget/API-client tests; live task/comment/attachment APIs | Create form shown with keyboard; task created and shown in task list |
+| Home/dashboard/progress | Flutter app/state tests; live team/progress APIs | Home rendered for synthetic team; refreshed after APK update |
+| Lifecycle/milestones/details | Widget/state tests; live milestone/review APIs | Project screen rendered; centered no-milestones state inspected on A54 |
+| Tasks/details/forms/checklists | Widget/API-client tests; live task/comment/attachment APIs | Single-task view and decorative checklist art inspected after APK update; create form shown with keyboard and a task created in the preceding pass |
 | Submissions/receipt/revisions/review | Widget/API-client tests; live submission/review/download APIs | Not device tested |
 | Focus sessions | Widget tests for concurrent sessions/lifecycle; live focus APIs | Not device tested |
-| Calendar/reminders | Widget/API-client tests; live calendar/notification APIs | Not device tested |
+| Calendar/reminders | Widget/API-client tests; live calendar/notification APIs | Month grid and aligned empty state inspected on A54 |
 | Notifications/read receipts | Widget/API-client tests; live read receipt API | Not device tested |
 | Profile/settings/avatar | Widget tests; live profile/avatar/download APIs | Profile viewed; edit sheet and pinned actions checked with keyboard open |
 | Meetings/decisions/action items | Widget/API-client tests; live backend operations | Not device tested |
 | Inventory/costs/attachments | Widget/API-client tests; live summary/status/private attachment APIs | Not device tested |
-| More hub and API server sheet | Widget tests and live backend `/health` | More grid viewed; `/health` test passed on device |
+| More hub and API server sheet | Widget tests and live backend `/health` | More grid inspected after APK update; `/health` test passed on device in the preceding pass |
 | Sheets/dialogs/navigation/animations | Automated widget coverage; no complete physical motion matrix | Profile/task sheets visually checked; other motions not verified |
 
-The A54 screenshots use the synthetic test account and are linked here: [More](evidence/phase-m/a54-more-final.png), [Profile](evidence/phase-m/a54-profile-final.png), [profile edit with keyboard](evidence/phase-m/a54-profile-edit-keyboard.png), [task form with keyboard](evidence/phase-m/a54-task-form-keyboard.png), and [created task](evidence/phase-m/a54-task-created.png). They document selected visual states, not pixel-perfect comparison to the design package.
+The A54 screenshots use synthetic test data and are linked here: [Home, current APK](evidence/phase-m/a54-home-final-apk.png), [centered Project empty state, current APK](evidence/phase-m/a54-project-empty-final-apk.png), [single-task layout with checklist art](evidence/phase-m/a54-tasks-single-item-illustrated.png), [Calendar empty state](evidence/phase-m/a54-calendar-empty-aligned.png), [More](evidence/phase-m/a54-more-refined.png), [Profile](evidence/phase-m/a54-profile-final.png), [profile edit with keyboard](evidence/phase-m/a54-profile-edit-keyboard.png), [task form with keyboard](evidence/phase-m/a54-task-form-keyboard.png), and [created task](evidence/phase-m/a54-task-created.png). They document selected visual states, not pixel-perfect comparison to the design package. Decorative artwork uses `IgnorePointer` and `ExcludeSemantics`; a full screen-reader audit remains unverified.
 
 ## Exact-head GitHub Actions
 
-- PR #22: code SHA aa8ea94c4908a6dd995e0f6f08ded5ea2588cdad; all four jobs passed in [run 47675750850](https://github.com/MahmoudNagiubX/GradTrack/actions/runs/47675750850).
+- PR #22: earlier code SHA aa8ea94c4908a6dd995e0f6f08ded5ea2588cdad passed all four jobs in [run 47675750850](https://github.com/MahmoudNagiubX/GradTrack/actions/runs/47675750850). Later exact-head run on `d60df9d5d4b03e3d50d668aa3699fbfe94cfb37d` failed two widget assertions (team-setup empty illustration and milestone start label); the corresponding current local source/tests now pass, but the updated commits still require push and exact-head CI.
 - PR #23: SHA ee2fe8cf21e599510f54f84c970f66a8e376ad63; all four jobs passed in [run 47676303592](https://github.com/MahmoudNagiubX/GradTrack/actions/runs/47676303592), including PostgreSQL tests, Behave, APK build, and React validation.
 - develop and main were not changed.
 
