@@ -14,10 +14,15 @@ import 'package:gradtrack_mobile/core/storage/token_storage.dart';
 import 'package:gradtrack_mobile/core/theme/gt_theme.dart';
 import 'package:gradtrack_mobile/state/session_controller.dart';
 import 'package:gradtrack_mobile/state/workspace_controller.dart';
+import 'package:gradtrack_mobile/ui/screens/home_screen.dart';
 import 'package:gradtrack_mobile/ui/screens/milestone_detail_screen.dart';
 import 'package:gradtrack_mobile/ui/screens/project_milestones_screen.dart';
 import 'package:gradtrack_mobile/ui/screens/submission_sent_screen.dart';
 import 'package:gradtrack_mobile/ui/screens/task_detail_sheet.dart';
+import 'package:gradtrack_mobile/ui/widgets/gt_illustrations.dart';
+import 'package:gradtrack_mobile/ui/widgets/gt_progress_ring.dart';
+import 'package:gradtrack_mobile/ui/widgets/gt_stage_track.dart';
+import 'package:gradtrack_mobile/ui/widgets/gt_states.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 
@@ -210,9 +215,9 @@ class _MilestonesFakeBackend {
             'team_name': 'Team Helios',
             'as_of': '2026-12-06T12:00:00Z',
             'tasks': {
-              'total': 1,
+              'total': tasks.length,
               'todo': 0,
-              'in_progress': 1,
+              'in_progress': tasks.length,
               'done': 0,
               'overdue': 0,
             },
@@ -420,13 +425,28 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(find.text('Team Helios'), findsOneWidget);
-        expect(find.textContaining('1 of 3 approved · 20%'), findsOneWidget);
+        expect(
+          find.textContaining('1 of 3 milestones approved'),
+          findsOneWidget,
+        );
         expect(find.text('UI Wireframes'), findsOneWidget);
         expect(find.text('Hardware Integration'), findsOneWidget);
         expect(find.text('Project Proposal'), findsOneWidget);
         expect(find.text('LATE'), findsOneWidget);
+        expect(
+          tester.getTopLeft(find.byKey(const Key('milestone_filter_all'))).dy,
+          closeTo(
+            tester
+                .getTopLeft(find.byKey(const Key('milestone_filter_approved')))
+                .dy,
+            1.0,
+          ),
+        );
 
         // Filter to Approved only.
+        await tester.ensureVisible(
+          find.byKey(const Key('milestone_filter_approved')),
+        );
         await tester.tap(find.byKey(const Key('milestone_filter_approved')));
         await tester.pumpAndSettle();
         expect(find.text('Project Proposal'), findsOneWidget);
@@ -703,6 +723,10 @@ void main() {
         );
         await tester.pumpAndSettle();
         expect(find.text('MILESTONE APPROVED'), findsOneWidget);
+        expect(find.byType(ApprovedSealStamp), findsOneWidget);
+        expect(find.text('Start'), findsOneWidget);
+        expect(find.textContaining('Stage'), findsOneWidget);
+        expect(find.text('Finish'), findsOneWidget);
         expect(find.text('Replay'), findsNothing);
         await tester.ensureVisible(
           find.byKey(const Key('approved_submission_download_ver-app-1')),
@@ -712,6 +736,223 @@ void main() {
         );
         await tester.pumpAndSettle();
         expect(find.text('Approved proposal text'), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'Home lifecycle track uses concise position labels without truncating milestone names',
+      (tester) async {
+        tester.view.physicalSize = const Size(412, 915);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.reset);
+
+        final backend = _MilestonesFakeBackend();
+        final session = _buildSession(backend);
+        await session.signIn(
+          email: 'lead@university.example',
+          password: 'valid_long_passphrase_2026',
+        );
+        final workspace = WorkspaceController(session);
+        await workspace.ensureLoaded();
+        addTearDown(() {
+          workspace.dispose();
+          session.dispose();
+        });
+
+        await tester.pumpWidget(
+          MediaQuery(
+            data: const MediaQueryData(
+              size: Size(412, 915),
+              disableAnimations: true,
+            ),
+            child: MaterialApp(
+              theme: GtTheme.light(),
+              home: Scaffold(
+                body: HomeScreen(
+                  session: session,
+                  workspace: workspace,
+                  onOpenProjectTab: () {},
+                  onOpenTasksTab: () {},
+                  onOpenAddTask: () {},
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.text('Start'), findsOneWidget);
+        expect(find.text('Current'), findsOneWidget);
+        expect(find.text('Finish'), findsOneWidget);
+        expect(find.textContaining('…'), findsNothing);
+        expect(tester.takeException(), isNull);
+      },
+    );
+
+    testWidgets(
+      'Empty milestones render single vector empty state on ProjectMilestonesScreen and clean empty card on HomeScreen',
+      (tester) async {
+        tester.view.physicalSize = const Size(412, 915);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.reset);
+
+        final backend = _MilestonesFakeBackend();
+        backend.milestones.clear();
+        backend.tasks.clear();
+        final session = _buildSession(backend);
+        await session.signIn(
+          email: 'lead@university.example',
+          password: 'valid_long_passphrase_2026',
+        );
+        final workspace = WorkspaceController(session);
+        await workspace.ensureLoaded();
+        addTearDown(() {
+          workspace.dispose();
+          session.dispose();
+        });
+
+        await tester.pumpWidget(
+          MediaQuery(
+            data: const MediaQueryData(
+              size: Size(412, 915),
+              disableAnimations: true,
+            ),
+            child: MaterialApp(
+              theme: GtTheme.light(),
+              home: Scaffold(
+                body: ProjectMilestonesScreen(
+                  session: session,
+                  workspace: workspace,
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.text('MILESTONE PROGRESS'), findsNothing);
+        expect(find.byType(GtEmptyState), findsOneWidget);
+        expect(find.byType(GtEmptyIllustration), findsOneWidget);
+        expect(find.text('No milestones yet'), findsOneWidget);
+
+        await tester.pumpWidget(
+          MediaQuery(
+            data: const MediaQueryData(
+              size: Size(412, 915),
+              disableAnimations: true,
+            ),
+            child: MaterialApp(
+              theme: GtTheme.light(),
+              home: Scaffold(
+                body: HomeScreen(
+                  session: session,
+                  workspace: workspace,
+                  onOpenProjectTab: () {},
+                  onOpenTasksTab: () {},
+                  onOpenAddTask: () {},
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.text('ACTIVE WORKSPACE'), findsOneWidget);
+        expect(find.text('Ready for your first milestone'), findsOneWidget);
+        expect(find.text('Milestones appear along this track'), findsOneWidget);
+        expect(find.text('No milestones yet'), findsOneWidget);
+        expect(find.text('Open Project'), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'ProjectMilestonesScreen orders milestones chronologically with hero motif and renders without overflow at 360x800 and 412x915',
+      (tester) async {
+        final backend = _MilestonesFakeBackend();
+        final session = _buildSession(backend);
+        await session.signIn(
+          email: 'lead@university.example',
+          password: 'valid_long_passphrase_2026',
+        );
+        final workspace = WorkspaceController(session);
+        await workspace.ensureLoaded();
+        addTearDown(() {
+          workspace.dispose();
+          session.dispose();
+        });
+
+        for (final size in const [Size(360, 800), Size(412, 915)]) {
+          tester.view.physicalSize = size;
+          tester.view.devicePixelRatio = 1.0;
+
+          await tester.pumpWidget(
+            MediaQuery(
+              data: MediaQueryData(size: size, disableAnimations: false),
+              child: MaterialApp(
+                theme: GtTheme.light(),
+                home: Scaffold(
+                  body: ProjectMilestonesScreen(
+                    session: session,
+                    workspace: workspace,
+                  ),
+                ),
+              ),
+            ),
+          );
+          await tester.pump();
+          await tester.pump(const Duration(milliseconds: 950));
+          expect(tester.takeException(), isNull);
+
+          expect(find.byType(GtScreenTrackBackdrop), findsOneWidget);
+          expect(find.byType(GtFeatureCard), findsOneWidget);
+          expect(find.byType(GtProgressRing), findsOneWidget);
+          expect(find.byType(GtStageTrack), findsOneWidget);
+          expect(find.text('Supervisor assigned'), findsOneWidget);
+          expect(find.text('1 members'), findsOneWidget);
+
+          // Chronological ordering: Project Proposal -> UI Wireframes -> Hardware Integration.
+          final proposalTop = tester
+              .getTopLeft(find.text('Project Proposal'))
+              .dy;
+          final wireframesTop = tester
+              .getTopLeft(find.text('UI Wireframes'))
+              .dy;
+          final hardwareTop = tester
+              .getTopLeft(find.text('Hardware Integration'))
+              .dy;
+          expect(proposalTop, lessThan(wireframesTop));
+          expect(wireframesTop, lessThan(hardwareTop));
+          expect(
+            tester.getTopLeft(find.byKey(const Key('milestone_filter_all'))).dy,
+            closeTo(
+              tester
+                  .getTopLeft(
+                    find.byKey(const Key('milestone_filter_approved')),
+                  )
+                  .dy,
+              1.0,
+            ),
+          );
+
+          // Filter shows explicit step badge for retained ordering context.
+          await tester.ensureVisible(
+            find.byKey(const Key('milestone_filter_returned')),
+          );
+          await tester.tap(find.byKey(const Key('milestone_filter_returned')));
+          await tester.pump();
+          await tester.pump(const Duration(milliseconds: 260));
+          expect(tester.takeException(), isNull);
+          expect(find.text('Step 2'), findsOneWidget);
+
+          await tester.ensureVisible(
+            find.byKey(const Key('milestone_filter_all')),
+          );
+          await tester.tap(find.byKey(const Key('milestone_filter_all')));
+          await tester.pump();
+          await tester.pump(const Duration(milliseconds: 260));
+        }
+
+        tester.view.reset();
       },
     );
   });

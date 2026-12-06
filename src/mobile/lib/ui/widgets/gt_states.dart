@@ -9,6 +9,8 @@ import '../../core/storage/picked_file_helper.dart';
 import '../../core/theme/gt_colors.dart';
 import '../../core/theme/gt_theme.dart';
 import '../../data/models/task_models.dart';
+import 'gt_animations.dart';
+import 'gt_illustrations.dart';
 import 'gt_logo.dart';
 
 class GtStatusChip extends StatelessWidget {
@@ -397,6 +399,8 @@ class GtEmptyState extends StatelessWidget {
     this.actionLabel,
     this.onAction,
     this.icon = Icons.inbox_outlined,
+    this.artKind,
+    this.illustration,
   });
 
   final String title;
@@ -404,48 +408,62 @@ class GtEmptyState extends StatelessWidget {
   final String? actionLabel;
   final VoidCallback? onAction;
   final IconData icon;
+  final GtEmptyArtKind? artKind;
+  final Widget? illustration;
 
   @override
   Widget build(BuildContext context) {
+    final Widget artwork =
+        illustration ??
+        (artKind != null
+            ? GtEmptyIllustration(kind: artKind!, size: 132)
+            : Container(
+                width: 64,
+                height: 64,
+                decoration: BoxDecoration(
+                  color: GtColors.softBlush,
+                  shape: BoxShape.circle,
+                  border: Border.all(
+                    color: GtColors.cardBorder.withValues(alpha: 0.7),
+                  ),
+                ),
+                child: Icon(icon, color: GtColors.burgundy, size: 28),
+              ));
+
     return Center(
       child: Padding(
         padding: const EdgeInsets.all(24),
-        child: Container(
-          padding: const EdgeInsets.all(24),
-          decoration: BoxDecoration(
-            color: GtColors.surfaceWhite,
-            borderRadius: BorderRadius.circular(22),
-            border: Border.all(color: GtColors.cardBorder),
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Container(
-                width: 52,
-                height: 52,
-                decoration: const BoxDecoration(
-                  color: GtColors.softBlush,
-                  shape: BoxShape.circle,
+        child: GtRiseIn(
+          offsetY: 12,
+          child: Container(
+            padding: const EdgeInsets.all(24),
+            decoration: BoxDecoration(
+              color: GtColors.surfaceWhite,
+              borderRadius: BorderRadius.circular(22),
+              border: Border.all(color: GtColors.cardBorder),
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                artwork,
+                const SizedBox(height: 14),
+                Text(
+                  title,
+                  textAlign: TextAlign.center,
+                  style: GtTheme.display(size: 18),
                 ),
-                child: Icon(icon, color: GtColors.burgundy, size: 26),
-              ),
-              const SizedBox(height: 14),
-              Text(
-                title,
-                textAlign: TextAlign.center,
-                style: GtTheme.display(size: 18),
-              ),
-              const SizedBox(height: 6),
-              Text(
-                message,
-                textAlign: TextAlign.center,
-                style: GtTheme.body(size: 14, color: GtColors.mutedInk),
-              ),
-              if (actionLabel != null && onAction != null) ...[
-                const SizedBox(height: 18),
-                FilledButton(onPressed: onAction, child: Text(actionLabel!)),
+                const SizedBox(height: 6),
+                Text(
+                  message,
+                  textAlign: TextAlign.center,
+                  style: GtTheme.body(size: 14, color: GtColors.mutedInk),
+                ),
+                if (actionLabel != null && onAction != null) ...[
+                  const SizedBox(height: 18),
+                  FilledButton(onPressed: onAction, child: Text(actionLabel!)),
+                ],
               ],
-            ],
+            ),
           ),
         ),
       ),

@@ -9,13 +9,14 @@ import '../../data/models/task_models.dart';
 import '../../state/session_controller.dart';
 import '../../state/workspace_controller.dart';
 import '../widgets/gt_animations.dart';
+import '../widgets/gt_illustrations.dart';
 import '../widgets/gt_progress_ring.dart';
 import '../widgets/gt_states.dart';
 import 'task_detail_sheet.dart';
 
 enum TasksTabMode { board, myTasks, allTeam }
 
-/// Tasks workspace (`ms_tasks.dc.html`, `ms_mytasks.dc.html`, `ms_alltasks.dc.html`):
+/// Tasks workspace (`m_tasks.dc.html`):
 /// Board (`To do`, `In progress`, `Done`), My tasks, and All team views,
 /// with search/filters, leader task creation, permitted status updates, and
 /// a 4-second Undo toast after completion.
@@ -172,6 +173,8 @@ class TasksScreenState extends State<TasksScreen> {
           return ListView(
             padding: const EdgeInsets.fromLTRB(18, 16, 18, 24),
             children: const [
+              GtSkeletonBox(width: 120, height: 22, borderRadius: 8),
+              SizedBox(height: 14),
               GtSkeletonCard(lines: 2),
               SizedBox(height: 12),
               GtSkeletonCard(lines: 3),
@@ -206,87 +209,147 @@ class TasksScreenState extends State<TasksScreen> {
               child: ListView(
                 padding: const EdgeInsets.fromLTRB(18, 12, 18, 96),
                 children: [
-                  Row(
+                  Stack(
+                    clipBehavior: Clip.none,
                     children: [
-                      Expanded(
-                        child: Text('Tasks', style: GtTheme.display(size: 24)),
-                      ),
-                      IconButton(
-                        key: const Key('tasks_search_toggle'),
-                        tooltip: _showSearch ? 'Hide search' : 'Search tasks',
-                        onPressed: () {
-                          setState(() {
-                            _showSearch = !_showSearch;
-                            if (!_showSearch && _searchQuery.isNotEmpty) {
-                              _searchQuery = '';
-                              _searchController.clear();
-                            }
-                          });
-                        },
-                        icon: Icon(
-                          _showSearch
-                              ? Icons.search_off_rounded
-                              : Icons.search_rounded,
+                      const Positioned(
+                        top: -12,
+                        left: -18,
+                        right: -18,
+                        child: GtScreenTrackBackdrop(
+                          variant: GtBackdropVariant.tasks,
+                          height: 74,
                         ),
                       ),
-                      if (widget.session.isCurrentUserTeamLeader) ...[
-                        const SizedBox(width: 4),
-                        FilledButton.icon(
-                          key: const Key('tasks_create_button'),
-                          onPressed: openCreateTaskSheet,
-                          style: FilledButton.styleFrom(
-                            minimumSize: const Size(44, 40),
-                            padding: const EdgeInsets.symmetric(horizontal: 14),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(12),
+                      Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          GtRiseIn(
+                            child: Row(
+                              children: [
+                                Expanded(
+                                  child: Text(
+                                    'Tasks',
+                                    style: GtTheme.display(size: 24),
+                                  ),
+                                ),
+                                _TasksHeaderIconButton(
+                                  key: const Key('tasks_search_toggle'),
+                                  tooltip: _showSearch
+                                      ? 'Hide search'
+                                      : 'Search tasks',
+                                  active: _showSearch,
+                                  icon: _showSearch
+                                      ? Icons.search_off_rounded
+                                      : Icons.search_rounded,
+                                  onPressed: () {
+                                    setState(() {
+                                      _showSearch = !_showSearch;
+                                      if (!_showSearch &&
+                                          _searchQuery.isNotEmpty) {
+                                        _searchQuery = '';
+                                        _searchController.clear();
+                                      }
+                                    });
+                                  },
+                                ),
+                                if (widget.session.isCurrentUserTeamLeader) ...[
+                                  const SizedBox(width: 8),
+                                  FilledButton.icon(
+                                    key: const Key('tasks_create_button'),
+                                    onPressed: openCreateTaskSheet,
+                                    style: FilledButton.styleFrom(
+                                      minimumSize: const Size(44, 40),
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 12,
+                                      ),
+                                      shape: RoundedRectangleBorder(
+                                        borderRadius: BorderRadius.circular(14),
+                                      ),
+                                    ),
+                                    icon: const Icon(
+                                      Icons.add_rounded,
+                                      size: 18,
+                                    ),
+                                    label: const Text('New task'),
+                                  ),
+                                ],
+                              ],
                             ),
                           ),
-                          icon: const Icon(Icons.add_rounded, size: 18),
-                          label: const Text('New task'),
-                        ),
-                      ],
+                          if (_showSearch)
+                            GtRiseIn(
+                              offsetY: 6,
+                              child: Padding(
+                                padding: const EdgeInsets.only(top: 10),
+                                child: TextField(
+                                  key: const Key('tasks_search_field'),
+                                  controller: _searchController,
+                                  onChanged: (value) =>
+                                      setState(() => _searchQuery = value),
+                                  decoration: InputDecoration(
+                                    hintText:
+                                        'Search tasks, members, or milestones…',
+                                    prefixIcon: const Icon(
+                                      Icons.search_rounded,
+                                      size: 20,
+                                    ),
+                                    suffixIcon: _searchQuery.isEmpty
+                                        ? null
+                                        : IconButton(
+                                            key: const Key(
+                                              'tasks_search_clear',
+                                            ),
+                                            onPressed: () {
+                                              _searchController.clear();
+                                              setState(() => _searchQuery = '');
+                                            },
+                                            icon: const Icon(
+                                              Icons.close_rounded,
+                                              size: 18,
+                                            ),
+                                          ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                          const SizedBox(height: 10),
+                        ],
+                      ),
                     ],
                   ),
-                  if (_showSearch) ...[
-                    const SizedBox(height: 10),
-                    TextField(
-                      key: const Key('tasks_search_field'),
-                      controller: _searchController,
-                      onChanged: (value) =>
-                          setState(() => _searchQuery = value),
-                      decoration: InputDecoration(
-                        hintText: 'Search tasks, members, or milestones…',
-                        prefixIcon: const Icon(Icons.search_rounded, size: 20),
-                        suffixIcon: _searchQuery.isEmpty
-                            ? null
-                            : IconButton(
-                                key: const Key('tasks_search_clear'),
-                                onPressed: () {
-                                  _searchController.clear();
-                                  setState(() => _searchQuery = '');
-                                },
-                                icon: const Icon(Icons.close_rounded, size: 18),
-                              ),
+                  _buildSegmentedTabs(),
+                  const SizedBox(height: 10),
+                  if (_mode != TasksTabMode.myTasks || myTotal > 0) ...[
+                    GtRiseIn(
+                      delay: const Duration(milliseconds: 45),
+                      child: _buildProgressCard(
+                        teamName: team.name,
+                        myDone: myDone,
+                        myTotal: myTotal,
+                        teamDone: teamDone,
+                        teamTotal: teamTotal,
+                        showTeamProgress: _mode != TasksTabMode.myTasks,
                       ),
                     ),
+                    const SizedBox(height: 12),
                   ],
-                  const SizedBox(height: 14),
-                  _buildSegmentedTabs(),
-                  const SizedBox(height: 14),
-                  _buildProgressCard(
-                    teamName: team.name,
-                    myDone: myDone,
-                    myTotal: myTotal,
-                    teamDone: teamDone,
-                    teamTotal: teamTotal,
+                  AnimatedSwitcher(
+                    duration: GtMotion.durationOrZero(
+                      context,
+                      GtMotion.standardDuration,
+                    ),
+                    switchInCurve: GtMotion.standard,
+                    switchOutCurve: GtMotion.standard,
+                    child: KeyedSubtree(
+                      key: ValueKey(_mode),
+                      child: switch (_mode) {
+                        TasksTabMode.board => _buildBoardView(allTasks),
+                        TasksTabMode.myTasks => _buildMyTasksView(myTasks),
+                        TasksTabMode.allTeam => _buildAllTeamView(allTasks),
+                      },
+                    ),
                   ),
-                  const SizedBox(height: 16),
-                  if (_mode == TasksTabMode.board)
-                    _buildBoardView(allTasks)
-                  else if (_mode == TasksTabMode.myTasks)
-                    _buildMyTasksView(myTasks)
-                  else
-                    _buildAllTeamView(allTasks),
                 ],
               ),
             ),
@@ -320,10 +383,10 @@ class TasksScreenState extends State<TasksScreen> {
 
   Widget _buildSegmentedTabs() {
     return Container(
-      padding: const EdgeInsets.all(4),
+      padding: const EdgeInsets.all(3),
       decoration: BoxDecoration(
         color: GtColors.softDivider,
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(13),
       ),
       child: Row(
         children: [
@@ -353,12 +416,18 @@ class TasksScreenState extends State<TasksScreen> {
     required int myTotal,
     required int teamDone,
     required int teamTotal,
+    required bool showTeamProgress,
   }) {
     final myRatio = myTotal == 0 ? 0.0 : myDone / myTotal;
     final teamRatio = teamTotal == 0 ? 0.0 : teamDone / teamTotal;
+    final progressDone = showTeamProgress ? teamDone : myDone;
+    final progressTotal = showTeamProgress ? teamTotal : myTotal;
+    final progressRatio = showTeamProgress ? teamRatio : myRatio;
     final openMy = myTotal - myDone;
-    final headline = myTotal == 0
-        ? 'No tasks assigned to you'
+    final headline = showTeamProgress
+        ? 'Team progress'
+        : myTotal == 0
+        ? 'No assigned tasks'
         : openMy == 0
         ? 'All clear for now'
         : openMy == 1
@@ -366,51 +435,46 @@ class TasksScreenState extends State<TasksScreen> {
         : '$openMy tasks need you';
 
     return Container(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
       decoration: BoxDecoration(
         color: GtColors.surfaceWhite,
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(18),
         border: Border.all(color: GtColors.cardBorder),
       ),
       child: Row(
         children: [
           GtProgressRing(
-            progress: myRatio,
-            centerLabel: '$myDone/$myTotal',
-            size: 64,
-            strokeWidth: 7,
+            progress: progressRatio,
+            centerLabel: '$progressDone/$progressTotal',
+            size: 46,
+            strokeWidth: 5.5,
             progressColor: GtColors.burgundy,
             trackColor: GtColors.softDivider,
             labelColor: GtColors.ink,
-            labelFontSize: 15,
+            labelFontSize: 13,
           ),
-          const SizedBox(width: 16),
+          const SizedBox(width: 12),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(headline, style: GtTheme.display(size: 17)),
+                Text(
+                  headline,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: GtTheme.display(size: 15.5),
+                ),
                 const SizedBox(height: 2),
                 Text(
-                  '$teamName · $teamDone of $teamTotal tasks done',
-                  style: GtTheme.body(size: 13, color: GtColors.mutedInk),
-                ),
-                const SizedBox(height: 10),
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(6),
-                  child: Container(
-                    height: 6,
-                    color: GtColors.softDivider,
-                    alignment: Alignment.centerLeft,
-                    child: AnimatedFractionallySizedBox(
-                      duration: GtMotion.durationOrZero(
-                        context,
-                        const Duration(milliseconds: 700),
-                      ),
-                      curve: GtMotion.draw,
-                      widthFactor: teamRatio,
-                      child: Container(height: 6, color: GtColors.burgundy),
-                    ),
+                  showTeamProgress
+                      ? '$teamName · $teamDone/$teamTotal done'
+                      : teamName,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: GtTheme.body(
+                    size: 12.5,
+                    color: GtColors.mutedInk,
+                    tabular: true,
                   ),
                 ),
               ],
@@ -423,15 +487,15 @@ class TasksScreenState extends State<TasksScreen> {
 
   Widget _buildMyTasksView(List<TaskItem> myTasks) {
     if (widget.workspace.myTasks.isEmpty) {
-      return const GtEmptyState(
-        icon: Icons.check_circle_outline_rounded,
-        title: 'No tasks assigned to you',
-        message: 'Tasks assigned to you by your Team Lead appear here.',
+      return const _TasksCompactEmptyCard(
+        useIllustration: true,
+        title: 'No assigned tasks',
+        message: 'New assignments appear here.',
       );
     }
 
     if (myTasks.isEmpty) {
-      return GtEmptyState(
+      return _TasksCompactEmptyCard(
         icon: Icons.search_off_rounded,
         title: 'No matching tasks',
         message: 'Try another keyword or clear your search.',
@@ -459,18 +523,14 @@ class TasksScreenState extends State<TasksScreen> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         if (urgentOpen.isNotEmpty) ...[
-          Text(
-            'OVERDUE & DUE SOON (${urgentOpen.length})',
-            style: GtTheme.body(
-              size: 12,
-              weight: FontWeight.w700,
-              color: GtColors.supportingRed,
-              letterSpacing: 1.2,
-            ),
+          _TaskSectionHeader(
+            label: 'OVERDUE & DUE SOON (${urgentOpen.length})',
+            color: GtColors.supportingRed,
           ),
           const SizedBox(height: 10),
-          ...urgentOpen.map(
-            (t) => Padding(
+          ...List.generate(urgentOpen.length, (i) {
+            final t = urgentOpen[i];
+            final card = Padding(
               padding: const EdgeInsets.only(bottom: 10),
               child: _TaskCardRow(
                 task: t,
@@ -481,21 +541,20 @@ class TasksScreenState extends State<TasksScreen> {
                 onStatusSelected: (next) => _setTaskStatus(t, next),
                 onTap: () => _openDetail(t),
               ),
-            ),
-          ),
+            );
+            return i < 3
+                ? GtRiseIn(
+                    delay: Duration(milliseconds: 35 * i),
+                    offsetY: 10,
+                    child: card,
+                  )
+                : card;
+          }),
           const SizedBox(height: 8),
         ],
-        Text(
-          'ACTIVE (${laterOpen.length})',
-          style: GtTheme.body(
-            size: 12,
-            weight: FontWeight.w700,
-            color: GtColors.mutedInk,
-            letterSpacing: 1.2,
-          ),
-        ),
-        const SizedBox(height: 10),
-        if (openTasks.isEmpty)
+        if (openTasks.isEmpty) ...[
+          _TaskSectionHeader(label: 'ACTIVE (0)', color: GtColors.mutedInk),
+          const SizedBox(height: 10),
           Container(
             width: double.infinity,
             padding: const EdgeInsets.all(16),
@@ -505,25 +564,16 @@ class TasksScreenState extends State<TasksScreen> {
               border: Border.all(color: GtColors.cardBorder),
             ),
             child: Text(
-              'You have completed all of your assigned tasks.',
+              'All assigned tasks are done.',
               style: GtTheme.body(size: 14, color: GtColors.mutedInk),
             ),
-          )
-        else if (laterOpen.isEmpty)
-          Container(
-            width: double.infinity,
-            padding: const EdgeInsets.all(14),
-            decoration: BoxDecoration(
-              color: GtColors.surfaceWhite,
-              borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: GtColors.cardBorder),
-            ),
-            child: Text(
-              'No other active tasks right now.',
-              style: GtTheme.body(size: 13, color: GtColors.mutedInk),
-            ),
-          )
-        else
+          ),
+        ] else if (laterOpen.isNotEmpty) ...[
+          _TaskSectionHeader(
+            label: 'ACTIVE (${laterOpen.length})',
+            color: GtColors.mutedInk,
+          ),
+          const SizedBox(height: 10),
           ...laterOpen.map(
             (t) => Padding(
               padding: const EdgeInsets.only(bottom: 10),
@@ -538,16 +588,12 @@ class TasksScreenState extends State<TasksScreen> {
               ),
             ),
           ),
+        ],
         if (doneTasks.isNotEmpty) ...[
           const SizedBox(height: 12),
-          Text(
-            'RECENTLY DONE (${doneTasks.length})',
-            style: GtTheme.body(
-              size: 12,
-              weight: FontWeight.w700,
-              color: GtColors.mutedInk,
-              letterSpacing: 1.2,
-            ),
+          _TaskSectionHeader(
+            label: 'RECENTLY DONE (${doneTasks.length})',
+            color: GtColors.mutedInk,
           ),
           const SizedBox(height: 10),
           ...doneTasks.map(
@@ -571,15 +617,15 @@ class TasksScreenState extends State<TasksScreen> {
 
   Widget _buildBoardView(List<TaskItem> allTasks) {
     if (widget.workspace.tasks.isEmpty) {
-      return const GtEmptyState(
-        icon: Icons.view_kanban_outlined,
+      return const _TasksCompactEmptyCard(
+        useIllustration: true,
         title: 'Board is empty',
-        message: 'Team tasks created by your Team Lead will appear across To do, In progress, and Done.',
+        message: 'Tasks appear across To do, In progress, and Done.',
       );
     }
 
     if (allTasks.isEmpty) {
-      return GtEmptyState(
+      return _TasksCompactEmptyCard(
         icon: Icons.search_off_rounded,
         title: 'No matching tasks',
         message: 'Clear search to view all board columns.',
@@ -590,6 +636,8 @@ class TasksScreenState extends State<TasksScreen> {
 
     final visibleStatuses = _boardStatusFilter == null
         ? TaskStatus.values
+              .where((status) => allTasks.any((task) => task.status == status))
+              .toList(growable: false)
         : <TaskStatus>[_boardStatusFilter!];
 
     return Column(
@@ -600,22 +648,22 @@ class TasksScreenState extends State<TasksScreen> {
           child: Row(
             children: [
               Padding(
-                padding: const EdgeInsets.only(right: 8),
-                child: ChoiceChip(
-                  label: Text('All (${allTasks.length})'),
+                padding: const EdgeInsets.only(right: 6),
+                child: _TasksFilterPill(
+                  label: 'All (${allTasks.length})',
                   selected: _boardStatusFilter == null,
-                  onSelected: (_) => setState(() => _boardStatusFilter = null),
+                  onTap: () => setState(() => _boardStatusFilter = null),
                 ),
               ),
               ...TaskStatus.values.map((status) {
                 final count = allTasks.where((t) => t.status == status).length;
                 final selected = _boardStatusFilter == status;
                 return Padding(
-                  padding: const EdgeInsets.only(right: 8),
-                  child: ChoiceChip(
-                    label: Text('${status.label} ($count)'),
+                  padding: const EdgeInsets.only(right: 6),
+                  child: _TasksFilterPill(
+                    label: '${status.label} ($count)',
                     selected: selected,
-                    onSelected: (_) => setState(
+                    onTap: () => setState(
                       () => _boardStatusFilter = selected ? null : status,
                     ),
                   ),
@@ -624,18 +672,31 @@ class TasksScreenState extends State<TasksScreen> {
             ],
           ),
         ),
-        const SizedBox(height: 14),
+        const SizedBox(height: 10),
         ...visibleStatuses.map((status) {
           final items = _sortByDue(
             allTasks.where((t) => t.status == status).toList(),
           );
           return Padding(
-            padding: const EdgeInsets.only(bottom: 18),
+            padding: const EdgeInsets.only(bottom: 14),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Row(
                   children: [
+                    Container(
+                      width: 8,
+                      height: 8,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: status == TaskStatus.done
+                            ? GtColors.statusNavyDeep
+                            : status == TaskStatus.inProgress
+                            ? GtColors.statusCobalt
+                            : GtColors.burgundy,
+                      ),
+                    ),
+                    const SizedBox(width: 8),
                     Text(
                       status.label.toUpperCase(),
                       style: GtTheme.body(
@@ -646,10 +707,24 @@ class TasksScreenState extends State<TasksScreen> {
                       ),
                     ),
                     const SizedBox(width: 8),
-                    GtStatusChip(
-                      label: '${items.length}',
-                      foreground: GtColors.burgundy,
-                      background: GtColors.softBlush,
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 2,
+                      ),
+                      decoration: BoxDecoration(
+                        color: GtColors.softBlush,
+                        borderRadius: BorderRadius.circular(GtTheme.radiusPill),
+                      ),
+                      child: Text(
+                        '${items.length}',
+                        style: GtTheme.body(
+                          size: 11.5,
+                          weight: FontWeight.w700,
+                          color: GtColors.burgundy,
+                          tabular: true,
+                        ),
+                      ),
                     ),
                   ],
                 ),
@@ -674,6 +749,7 @@ class TasksScreenState extends State<TasksScreen> {
                       padding: const EdgeInsets.only(bottom: 10),
                       child: _TaskCardRow(
                         task: t,
+                        showStatusChip: false,
                         assigneeName: widget.workspace.memberName(t.assigneeId),
                         milestoneName: widget.workspace.milestoneName(
                           t.milestoneId,
@@ -696,10 +772,10 @@ class TasksScreenState extends State<TasksScreen> {
 
   Widget _buildAllTeamView(List<TaskItem> allTasks) {
     if (widget.workspace.tasks.isEmpty) {
-      return const GtEmptyState(
-        icon: Icons.group_outlined,
+      return const _TasksCompactEmptyCard(
+        useIllustration: true,
         title: 'No team tasks yet',
-        message: 'Team tasks assigned across members appear here.',
+        message: 'Team tasks appear here.',
       );
     }
 
@@ -730,147 +806,158 @@ class TasksScreenState extends State<TasksScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          children: [
-            PopupMenuButton<TaskStatus?>(
-              key: const Key('tasks_filter_status'),
-              onSelected: (value) => setState(() => _allStatusFilter = value),
-              itemBuilder: (_) => [
-                const PopupMenuItem<TaskStatus?>(
-                  value: null,
-                  child: Text('All statuses'),
-                ),
-                ...TaskStatus.values.map(
-                  (s) => PopupMenuItem<TaskStatus?>(
-                    value: s,
-                    child: Text(s.label),
-                  ),
-                ),
-              ],
-              child: Chip(
-                label: Text(_allStatusFilter?.label ?? 'Status'),
-                avatar: const Icon(Icons.expand_more_rounded, size: 16),
-              ),
-            ),
-            PopupMenuButton<TaskPriority?>(
-              key: const Key('tasks_filter_priority'),
-              onSelected: (value) => setState(() => _allPriorityFilter = value),
-              itemBuilder: (_) => [
-                const PopupMenuItem<TaskPriority?>(
-                  value: null,
-                  child: Text('All priorities'),
-                ),
-                ...TaskPriority.values.map(
-                  (p) => PopupMenuItem<TaskPriority?>(
-                    value: p,
-                    child: Text(p.label),
-                  ),
-                ),
-              ],
-              child: Chip(
-                label: Text(_allPriorityFilter?.label ?? 'Priority'),
-                avatar: const Icon(Icons.expand_more_rounded, size: 16),
-              ),
-            ),
-            if (teamMembers.isNotEmpty)
-              PopupMenuButton<String?>(
-                key: const Key('tasks_filter_assignee'),
-                onSelected: (value) =>
-                    setState(() => _allAssigneeFilter = value),
+        SingleChildScrollView(
+          key: const Key('tasks_filter_scroll'),
+          scrollDirection: Axis.horizontal,
+          child: Row(
+            children: [
+              PopupMenuButton<TaskStatus?>(
+                key: const Key('tasks_filter_status'),
+                onSelected: (value) => setState(() => _allStatusFilter = value),
                 itemBuilder: (_) => [
-                  const PopupMenuItem<String?>(
+                  const PopupMenuItem<TaskStatus?>(
                     value: null,
-                    child: Text('All assignees'),
+                    child: Text('All statuses'),
                   ),
-                  ...teamMembers.map(
-                    (m) => PopupMenuItem<String?>(
-                      value: m.userId,
-                      child: Text(m.displayName),
+                  ...TaskStatus.values.map(
+                    (s) => PopupMenuItem<TaskStatus?>(
+                      value: s,
+                      child: Text(s.label),
                     ),
                   ),
                 ],
-                child: Chip(
-                  label: Text(
-                    _allAssigneeFilter == null
+                child: _TasksDropdownPill(
+                  label: _allStatusFilter?.label ?? 'Status',
+                  active: _allStatusFilter != null,
+                ),
+              ),
+              PopupMenuButton<TaskPriority?>(
+                key: const Key('tasks_filter_priority'),
+                onSelected: (value) =>
+                    setState(() => _allPriorityFilter = value),
+                itemBuilder: (_) => [
+                  const PopupMenuItem<TaskPriority?>(
+                    value: null,
+                    child: Text('All priorities'),
+                  ),
+                  ...TaskPriority.values.map(
+                    (p) => PopupMenuItem<TaskPriority?>(
+                      value: p,
+                      child: Text(p.label),
+                    ),
+                  ),
+                ],
+                child: _TasksDropdownPill(
+                  label: _allPriorityFilter?.label ?? 'Priority',
+                  active: _allPriorityFilter != null,
+                ),
+              ),
+              if (teamMembers.isNotEmpty)
+                PopupMenuButton<String?>(
+                  key: const Key('tasks_filter_assignee'),
+                  onSelected: (value) =>
+                      setState(() => _allAssigneeFilter = value),
+                  itemBuilder: (_) => [
+                    const PopupMenuItem<String?>(
+                      value: null,
+                      child: Text('All assignees'),
+                    ),
+                    ...teamMembers.map(
+                      (m) => PopupMenuItem<String?>(
+                        value: m.userId,
+                        child: Text(m.displayName),
+                      ),
+                    ),
+                  ],
+                  child: _TasksDropdownPill(
+                    label: _allAssigneeFilter == null
                         ? 'Assignee'
                         : widget.workspace.memberName(_allAssigneeFilter!),
+                    active: _allAssigneeFilter != null,
                   ),
-                  avatar: const Icon(Icons.expand_more_rounded, size: 16),
                 ),
-              ),
-            if (milestones.isNotEmpty)
-              PopupMenuButton<String?>(
-                key: const Key('tasks_filter_milestone'),
-                onSelected: (value) =>
-                    setState(() => _allMilestoneFilter = value),
-                itemBuilder: (_) => [
-                  const PopupMenuItem<String?>(
-                    value: null,
-                    child: Text('All milestones'),
-                  ),
-                  ...milestones.map(
-                    (m) => PopupMenuItem<String?>(
-                      value: m.id,
-                      child: Text(m.name),
+              if (milestones.isNotEmpty)
+                PopupMenuButton<String?>(
+                  key: const Key('tasks_filter_milestone'),
+                  onSelected: (value) =>
+                      setState(() => _allMilestoneFilter = value),
+                  itemBuilder: (_) => [
+                    const PopupMenuItem<String?>(
+                      value: null,
+                      child: Text('All milestones'),
                     ),
-                  ),
-                ],
-                child: Chip(
-                  label: Text(
-                    _allMilestoneFilter == null
+                    ...milestones.map(
+                      (m) => PopupMenuItem<String?>(
+                        value: m.id,
+                        child: Text(m.name),
+                      ),
+                    ),
+                  ],
+                  child: _TasksDropdownPill(
+                    label: _allMilestoneFilter == null
                         ? 'Milestone'
                         : (widget.workspace.milestoneName(
                                 _allMilestoneFilter,
                               ) ??
                               'Milestone'),
+                    active: _allMilestoneFilter != null,
                   ),
-                  avatar: const Icon(Icons.expand_more_rounded, size: 16),
                 ),
-              ),
-            if (_hasAllTeamFilters)
-              ActionChip(
-                key: const Key('tasks_filter_clear'),
-                label: const Text('Clear'),
-                onPressed: _clearAllFilters,
-              ),
-          ],
+              if (_hasAllTeamFilters)
+                _TasksFilterPill(
+                  key: const Key('tasks_filter_clear'),
+                  label: 'Clear',
+                  selected: false,
+                  onTap: _clearAllFilters,
+                ),
+            ],
+          ),
         ),
-        const SizedBox(height: 10),
-        Wrap(
-          spacing: 12,
-          runSpacing: 4,
-          crossAxisAlignment: WrapCrossAlignment.center,
+        const SizedBox(height: 8),
+        Row(
           children: [
             Text(
-              '${filtered.length} tasks · sorted by due date',
-              style: GtTheme.body(size: 12, color: GtColors.mutedInk),
+              '${filtered.length} ${filtered.length == 1 ? 'task' : 'tasks'}',
+              style: GtTheme.body(
+                size: 12,
+                weight: FontWeight.w600,
+                color: GtColors.mutedInk,
+                tabular: true,
+              ),
             ),
+            const Spacer(),
             if (overdueCount > 0)
-              Text(
-                '$overdueCount overdue',
-                style: GtTheme.body(
-                  size: 12,
-                  weight: FontWeight.w700,
-                  color: GtColors.supportingRed,
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                decoration: BoxDecoration(
+                  color: GtColors.errorBg,
+                  borderRadius: BorderRadius.circular(GtTheme.radiusPill),
+                ),
+                child: Text(
+                  '$overdueCount overdue',
+                  style: GtTheme.body(
+                    size: 11.5,
+                    weight: FontWeight.w700,
+                    color: GtColors.supportingRed,
+                    tabular: true,
+                  ),
                 ),
               ),
           ],
         ),
-        const SizedBox(height: 10),
+        const SizedBox(height: 8),
         if (filtered.isEmpty)
-          GtEmptyState(
+          _TasksCompactEmptyCard(
             icon: Icons.filter_alt_off_outlined,
             title: 'No tasks match these filters',
-            message: 'Try widening or clearing one of your filters.',
+            message: 'Clear or adjust a filter.',
             actionLabel: 'Reset filters',
             onAction: _clearAllFilters,
           )
         else
           ...filtered.map(
             (t) => Padding(
-              padding: const EdgeInsets.only(bottom: 10),
+              padding: const EdgeInsets.only(bottom: 9),
               child: _TaskCardRow(
                 task: t,
                 assigneeName: widget.workspace.memberName(t.assigneeId),
@@ -884,6 +971,239 @@ class TasksScreenState extends State<TasksScreen> {
             ),
           ),
       ],
+    );
+  }
+}
+
+class _TasksCompactEmptyCard extends StatelessWidget {
+  const _TasksCompactEmptyCard({
+    required this.title,
+    required this.message,
+    this.useIllustration = false,
+    this.icon = Icons.inbox_outlined,
+    this.actionLabel,
+    this.onAction,
+  });
+
+  final String title;
+  final String message;
+  final bool useIllustration;
+  final IconData icon;
+  final String? actionLabel;
+  final VoidCallback? onAction;
+
+  @override
+  Widget build(BuildContext context) {
+    return GtRiseIn(
+      offsetY: 10,
+      child: Container(
+        width: double.infinity,
+        padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
+        decoration: BoxDecoration(
+          color: GtColors.surfaceWhite,
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(color: GtColors.cardBorder),
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (useIllustration)
+              const GtEmptyIllustration(kind: GtEmptyArtKind.tasks, size: 78)
+            else
+              Container(
+                width: 44,
+                height: 44,
+                decoration: BoxDecoration(
+                  color: GtColors.softBlush,
+                  shape: BoxShape.circle,
+                  border: Border.all(
+                    color: GtColors.cardBorder.withValues(alpha: 0.7),
+                  ),
+                ),
+                child: Icon(icon, color: GtColors.burgundy, size: 22),
+              ),
+            const SizedBox(height: 10),
+            Text(
+              title,
+              textAlign: TextAlign.center,
+              style: GtTheme.display(size: 16.5),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              message,
+              textAlign: TextAlign.center,
+              style: GtTheme.body(size: 13, color: GtColors.mutedInk),
+            ),
+            if (actionLabel != null && onAction != null) ...[
+              const SizedBox(height: 12),
+              FilledButton(
+                onPressed: onAction,
+                style: FilledButton.styleFrom(
+                  minimumSize: const Size(48, 42),
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                ),
+                child: Text(actionLabel!),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _TasksHeaderIconButton extends StatelessWidget {
+  const _TasksHeaderIconButton({
+    super.key,
+    required this.tooltip,
+    required this.icon,
+    required this.onPressed,
+    this.active = false,
+  });
+
+  final String tooltip;
+  final IconData icon;
+  final VoidCallback onPressed;
+  final bool active;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: active ? GtColors.softBlush : GtColors.surfaceWhite,
+      borderRadius: BorderRadius.circular(14),
+      child: InkWell(
+        onTap: onPressed,
+        borderRadius: BorderRadius.circular(14),
+        child: Container(
+          width: 44,
+          height: 44,
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(
+              color: active ? GtColors.burgundy : GtColors.cardBorder,
+            ),
+          ),
+          child: Tooltip(
+            message: tooltip,
+            child: Icon(
+              icon,
+              size: 20,
+              color: active ? GtColors.burgundy : GtColors.ink,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _TaskSectionHeader extends StatelessWidget {
+  const _TaskSectionHeader({required this.label, required this.color});
+
+  final String label;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    return Text(
+      label,
+      style: GtTheme.body(
+        size: 11.5,
+        weight: FontWeight.w700,
+        color: color,
+        letterSpacing: 1.2,
+      ),
+    );
+  }
+}
+
+class _TasksFilterPill extends StatelessWidget {
+  const _TasksFilterPill({
+    super.key,
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      button: true,
+      selected: selected,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(GtTheme.radiusPill),
+        child: AnimatedContainer(
+          duration: GtMotion.durationOrZero(context, GtMotion.microDuration),
+          padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 5.5),
+          decoration: BoxDecoration(
+            color: selected ? GtColors.softBlush : GtColors.surfaceWhite,
+            borderRadius: BorderRadius.circular(GtTheme.radiusPill),
+            border: Border.all(
+              color: selected ? GtColors.burgundy : GtColors.cardBorder,
+              width: selected ? 1.4 : 1.0,
+            ),
+          ),
+          child: Text(
+            label,
+            style: GtTheme.body(
+              size: 12.5,
+              weight: selected ? FontWeight.w700 : FontWeight.w600,
+              color: selected ? GtColors.burgundy : GtColors.mutedInk,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _TasksDropdownPill extends StatelessWidget {
+  const _TasksDropdownPill({required this.label, required this.active});
+
+  final String label;
+  final bool active;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5.5),
+      decoration: BoxDecoration(
+        color: active ? GtColors.softBlush : GtColors.surfaceWhite,
+        borderRadius: BorderRadius.circular(GtTheme.radiusPill),
+        border: Border.all(
+          color: active ? GtColors.burgundy : GtColors.cardBorder,
+          width: active ? 1.4 : 1.0,
+        ),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 118),
+            child: Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: GtTheme.body(
+                size: 12,
+                weight: active ? FontWeight.w700 : FontWeight.w600,
+                color: active ? GtColors.burgundy : GtColors.ink,
+              ),
+            ),
+          ),
+          const SizedBox(width: 3),
+          Icon(
+            Icons.expand_more_rounded,
+            size: 15,
+            color: active ? GtColors.burgundy : GtColors.mutedInk,
+          ),
+        ],
+      ),
     );
   }
 }
@@ -902,30 +1222,38 @@ class _SegmentTab extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Expanded(
-      child: GestureDetector(
-        onTap: onTap,
-        child: Container(
-          height: 40,
-          decoration: BoxDecoration(
-            color: selected ? GtColors.surfaceWhite : Colors.transparent,
-            borderRadius: BorderRadius.circular(11),
-            boxShadow: selected
-                ? [
-                    BoxShadow(
-                      color: GtColors.ink.withValues(alpha: 0.08),
-                      blurRadius: 3,
-                      offset: const Offset(0, 1),
-                    ),
-                  ]
-                : null,
-          ),
-          alignment: Alignment.center,
-          child: Text(
-            label,
-            style: GtTheme.body(
-              size: 14,
-              weight: selected ? FontWeight.w700 : FontWeight.w600,
-              color: selected ? GtColors.burgundy : GtColors.mutedInk,
+      child: Semantics(
+        button: true,
+        selected: selected,
+        child: GestureDetector(
+          onTap: onTap,
+          child: AnimatedContainer(
+            duration: GtMotion.durationOrZero(context, GtMotion.microDuration),
+            height: 36,
+            padding: const EdgeInsets.symmetric(horizontal: 6),
+            decoration: BoxDecoration(
+              color: selected ? GtColors.surfaceWhite : Colors.transparent,
+              borderRadius: BorderRadius.circular(11),
+              boxShadow: selected
+                  ? [
+                      BoxShadow(
+                        color: GtColors.ink.withValues(alpha: 0.08),
+                        blurRadius: 3,
+                        offset: const Offset(0, 1),
+                      ),
+                    ]
+                  : null,
+            ),
+            alignment: Alignment.center,
+            child: Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: GtTheme.body(
+                size: 13.5,
+                weight: selected ? FontWeight.w700 : FontWeight.w600,
+                color: selected ? GtColors.burgundy : GtColors.mutedInk,
+              ),
             ),
           ),
         ),
@@ -941,6 +1269,7 @@ class _TaskCardRow extends StatelessWidget {
     required this.isBusy,
     required this.onToggle,
     required this.onTap,
+    this.showStatusChip = true,
     this.assigneeName,
     this.milestoneName,
     this.onStatusSelected,
@@ -951,6 +1280,7 @@ class _TaskCardRow extends StatelessWidget {
   final bool isBusy;
   final VoidCallback onToggle;
   final VoidCallback onTap;
+  final bool showStatusChip;
   final String? assigneeName;
   final String? milestoneName;
   final ValueChanged<TaskStatus>? onStatusSelected;
@@ -963,6 +1293,14 @@ class _TaskCardRow extends StatelessWidget {
         ? DateFormat('d MMM').format(task.dueAt!.toLocal())
         : null;
 
+    final accentColor = isDone
+        ? GtColors.softDivider
+        : isOverdue || task.priority == TaskPriority.high
+        ? GtColors.supportingRed
+        : task.status == TaskStatus.inProgress
+        ? GtColors.statusCobalt
+        : GtColors.mutedBorder;
+
     return InkWell(
       onTap: onTap,
       borderRadius: BorderRadius.circular(18),
@@ -971,7 +1309,7 @@ class _TaskCardRow extends StatelessWidget {
           context,
           const Duration(milliseconds: 260),
         ),
-        padding: const EdgeInsets.fromLTRB(8, 12, 14, 12),
+        padding: const EdgeInsets.fromLTRB(8, 9, 8, 9),
         decoration: BoxDecoration(
           color: isDone ? GtColors.completedRowBg : GtColors.surfaceWhite,
           borderRadius: BorderRadius.circular(18),
@@ -979,140 +1317,218 @@ class _TaskCardRow extends StatelessWidget {
             color: isDone ? GtColors.softDivider : GtColors.cardBorder,
           ),
         ),
-        child: Row(
-          children: [
-            GtSparkCheckbox(
-              checked: isDone,
-              enabled: canToggle,
-              isBusy: isBusy,
-              semanticLabel:
-                  '${isDone ? 'Mark not done' : 'Mark done'}: ${task.title}',
-              onTap: onToggle,
-            ),
-            const SizedBox(width: 6),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  if (milestoneName != null) ...[
+        child: IntrinsicHeight(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Container(
+                width: 3.5,
+                margin: const EdgeInsets.symmetric(vertical: 2),
+                decoration: BoxDecoration(
+                  color: accentColor,
+                  borderRadius: BorderRadius.circular(4),
+                ),
+              ),
+              const SizedBox(width: 4),
+              Center(
+                child: GtSparkCheckbox(
+                  checked: isDone,
+                  enabled: canToggle,
+                  isBusy: isBusy,
+                  semanticLabel:
+                      '${isDone ? 'Mark not done' : 'Mark done'}: ${task.title}',
+                  onTap: onToggle,
+                ),
+              ),
+              const SizedBox(width: 4),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
                     Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Icon(
-                          Icons.flag_outlined,
-                          size: 13,
-                          color: GtColors.mutedInk,
-                        ),
-                        const SizedBox(width: 4),
                         Expanded(
-                          child: Text(
-                            milestoneName!,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: GtTheme.body(
-                              size: 12,
-                              color: GtColors.mutedInk,
+                          child: Padding(
+                            padding: const EdgeInsets.only(top: 2),
+                            child: Text(
+                              task.title,
+                              style:
+                                  GtTheme.body(
+                                    size: 15,
+                                    weight: FontWeight.w600,
+                                    color: isDone
+                                        ? GtColors.mutedInk
+                                        : GtColors.ink,
+                                    height: 1.3,
+                                  ).copyWith(
+                                    decoration: isDone
+                                        ? TextDecoration.lineThrough
+                                        : null,
+                                    decorationColor: GtColors.mutedInk,
+                                  ),
                             ),
                           ),
                         ),
+                        if (dueText != null) ...[
+                          const SizedBox(width: 8),
+                          Padding(
+                            padding: const EdgeInsets.only(top: 3),
+                            child: Text(
+                              dueText,
+                              style: GtTheme.body(
+                                size: 12,
+                                weight: FontWeight.w700,
+                                tabular: true,
+                                color:
+                                    !isDone &&
+                                        (isOverdue ||
+                                            task.priority == TaskPriority.high)
+                                    ? GtColors.supportingRed
+                                    : GtColors.mutedInk,
+                              ),
+                            ),
+                          ),
+                        ],
+                        if (onStatusSelected != null && canToggle)
+                          PopupMenuButton<TaskStatus>(
+                            tooltip: 'Move status',
+                            enabled: !isBusy,
+                            padding: EdgeInsets.zero,
+                            constraints: const BoxConstraints(
+                              minWidth: 36,
+                              minHeight: 36,
+                            ),
+                            icon: const Icon(
+                              Icons.more_vert_rounded,
+                              size: 18,
+                              color: GtColors.mutedInk,
+                            ),
+                            onSelected: onStatusSelected,
+                            itemBuilder: (_) => TaskStatus.values
+                                .map(
+                                  (s) => PopupMenuItem<TaskStatus>(
+                                    value: s,
+                                    child: Text(s.label),
+                                  ),
+                                )
+                                .toList(),
+                          )
+                        else
+                          const SizedBox(width: 6),
                       ],
                     ),
-                    const SizedBox(height: 3),
-                  ],
-                  Text(
-                    task.title,
-                    style:
-                        GtTheme.body(
-                          size: 15,
-                          weight: FontWeight.w600,
-                          color: isDone ? GtColors.mutedInk : GtColors.ink,
-                        ).copyWith(
-                          decoration: isDone
-                              ? TextDecoration.lineThrough
-                              : null,
-                          decorationColor: GtColors.mutedInk,
+                    if (milestoneName != null || assigneeName != null) ...[
+                      const SizedBox(height: 4),
+                      Padding(
+                        padding: const EdgeInsets.only(right: 6),
+                        child: Wrap(
+                          spacing: 6,
+                          runSpacing: 4,
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          children: [
+                            if (assigneeName != null)
+                              Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  GtInitialsAvatar(
+                                    displayName: assigneeName!,
+                                    size: 16,
+                                    background: GtColors.softBlush,
+                                    foreground: GtColors.burgundy,
+                                    fontSize: 8,
+                                  ),
+                                  const SizedBox(width: 5),
+                                  ConstrainedBox(
+                                    constraints: const BoxConstraints(
+                                      maxWidth: 125,
+                                    ),
+                                    child: Text(
+                                      assigneeName!,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: GtTheme.body(
+                                        size: 12,
+                                        weight: FontWeight.w500,
+                                        color: GtColors.mutedInk,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            if (assigneeName != null && milestoneName != null)
+                              Text(
+                                '·',
+                                style: GtTheme.body(
+                                  size: 12,
+                                  weight: FontWeight.w700,
+                                  color: GtColors.mutedBorder,
+                                ),
+                              ),
+                            if (milestoneName != null)
+                              Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  const Icon(
+                                    Icons.flag_outlined,
+                                    size: 12,
+                                    color: GtColors.mutedInk,
+                                  ),
+                                  const SizedBox(width: 3),
+                                  ConstrainedBox(
+                                    constraints: const BoxConstraints(
+                                      maxWidth: 136,
+                                    ),
+                                    child: Text(
+                                      milestoneName!,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: GtTheme.body(
+                                        size: 12,
+                                        color: GtColors.mutedInk,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                          ],
                         ),
-                  ),
-                  const SizedBox(height: 6),
-                  Wrap(
-                    spacing: 6,
-                    runSpacing: 4,
-                    crossAxisAlignment: WrapCrossAlignment.center,
-                    children: [
-                      GtStatusChip(
-                        label: task.status.label,
-                        foreground: isDone
-                            ? GtColors.statusNavyDeep
-                            : task.status == TaskStatus.inProgress
-                            ? GtColors.statusCobalt
-                            : GtColors.mutedInk,
-                        background:
-                            isDone || task.status == TaskStatus.inProgress
-                            ? GtColors.statusBlueBg
-                            : GtColors.softDivider,
-                        icon: isDone
-                            ? Icons.check_circle_outline_rounded
-                            : task.status == TaskStatus.inProgress
-                            ? Icons.timelapse_rounded
-                            : Icons.radio_button_unchecked_rounded,
                       ),
-                      GtPriorityBars.fromTaskPriority(task.priority),
-                      if (isOverdue) const GtLateBadge(label: 'OVERDUE'),
-                      if (assigneeName != null) ...[
-                        GtInitialsAvatar(
-                          displayName: assigneeName!,
-                          size: 20,
-                          background: GtColors.softBlush,
-                          foreground: GtColors.burgundy,
-                          fontSize: 9,
-                        ),
-                        Text(
-                          assigneeName!,
-                          style: GtTheme.body(
-                            size: 12,
-                            color: GtColors.mutedInk,
-                          ),
-                        ),
-                      ],
                     ],
-                  ),
-                ],
-              ),
-            ),
-            if (dueText != null) ...[
-              const SizedBox(width: 8),
-              Text(
-                dueText,
-                style: GtTheme.body(
-                  size: 12,
-                  weight: FontWeight.w700,
-                  color:
-                      !isDone &&
-                          (isOverdue || task.priority == TaskPriority.high)
-                      ? GtColors.supportingRed
-                      : GtColors.mutedInk,
+                    const SizedBox(height: 5),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 4,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        if (showStatusChip)
+                          GtStatusChip(
+                            label: task.status.label,
+                            foreground: isDone
+                                ? GtColors.statusNavyDeep
+                                : task.status == TaskStatus.inProgress
+                                ? GtColors.statusCobalt
+                                : GtColors.mutedInk,
+                            background:
+                                isDone || task.status == TaskStatus.inProgress
+                                ? GtColors.statusBlueBg
+                                : GtColors.softDivider,
+                            icon: isDone
+                                ? Icons.check_circle_outline_rounded
+                                : task.status == TaskStatus.inProgress
+                                ? Icons.timelapse_rounded
+                                : Icons.radio_button_unchecked_rounded,
+                          ),
+                        GtPriorityBars.fromTaskPriority(task.priority),
+                        if (isOverdue) const GtLateBadge(label: 'OVERDUE'),
+                      ],
+                    ),
+                  ],
                 ),
               ),
             ],
-            if (onStatusSelected != null && canToggle)
-              PopupMenuButton<TaskStatus>(
-                tooltip: 'Move status',
-                enabled: !isBusy,
-                icon: const Icon(
-                  Icons.more_vert_rounded,
-                  size: 18,
-                  color: GtColors.mutedInk,
-                ),
-                onSelected: onStatusSelected,
-                itemBuilder: (_) => TaskStatus.values
-                    .map(
-                      (s) => PopupMenuItem<TaskStatus>(
-                        value: s,
-                        child: Text(s.label),
-                      ),
-                    )
-                    .toList(),
-              ),
-          ],
+          ),
         ),
       ),
     );

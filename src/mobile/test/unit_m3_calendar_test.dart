@@ -13,6 +13,7 @@ import 'package:gradtrack_mobile/state/workspace_controller.dart';
 import 'package:gradtrack_mobile/ui/screens/calendar_screen.dart';
 import 'package:gradtrack_mobile/ui/screens/milestone_detail_screen.dart';
 import 'package:gradtrack_mobile/ui/screens/task_detail_sheet.dart';
+import 'package:gradtrack_mobile/ui/widgets/gt_illustrations.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 
@@ -20,6 +21,7 @@ class _CalendarFakeBackend {
   final List<DateTime> requestedStartDates = [];
   final List<String> requestedCalendarPaths = [];
   bool failNextMonthQuery = false;
+  List<Map<String, dynamic>> notifications = const [];
 
   late final DateTime now = DateTime.now();
   late final DateTime nextMonth = DateTime(now.year, now.month + 1, 14, 15);
@@ -284,8 +286,10 @@ class _CalendarFakeBackend {
         }).toList();
         return http.Response(jsonEncode(items), 200);
       }
-      if (path == '/notifications' ||
-          path == '/focus-sessions' ||
+      if (path == '/notifications') {
+        return http.Response(jsonEncode(notifications), 200);
+      }
+      if (path == '/focus-sessions' ||
           path == '/teams/team-1/milestones/ms-known/submissions') {
         return http.Response(jsonEncode([]), 200);
       }
@@ -435,6 +439,18 @@ void main() {
         await tester.pumpAndSettle();
         await tester.tap(find.byKey(const Key('calendar_mode_agenda')));
         await tester.pumpAndSettle();
+        expect(
+          tester.getTopLeft(find.byKey(const Key('calendar_filter_all'))).dy,
+          closeTo(
+            tester
+                .getTopLeft(find.byKey(const Key('calendar_filter_reminder')))
+                .dy,
+            1.0,
+          ),
+        );
+        await tester.ensureVisible(
+          find.byKey(const Key('calendar_filter_milestone')),
+        );
         await tester.tap(find.byKey(const Key('calendar_filter_milestone')));
         await tester.pumpAndSettle();
         expect(find.text('Known Milestone'), findsOneWidget);
@@ -511,6 +527,113 @@ void main() {
         ]);
         expect(find.text('Team-2 Past Audit'), findsOneWidget);
         expect(find.text('Team-1 Past Audit'), findsNothing);
+      },
+    );
+
+    testWidgets(
+      'CalendarScreen renders without overflow at 360x800 and 412x915, distinguishes milestones, tasks, and team reminders, and opens reminder details',
+      (tester) async {
+        final backend = _CalendarFakeBackend();
+        final currentMilestoneDue = DateTime(
+          backend.now.year,
+          backend.now.month,
+          12,
+          16,
+        );
+        backend.notifications = [
+          {
+            'id': 'rem-task-1',
+            'kind': 'task_overdue',
+            'source_id': 'task-known',
+            'team_id': 'team-1',
+            'title': 'Sensor enclosure overdue reminder',
+            'due_at': backend.currentDue.toUtc().toIso8601String(),
+            'is_read': false,
+          },
+          {
+            'id': 'rem-other-team',
+            'kind': 'milestone_due_soon',
+            'source_id': 'ms-other-team',
+            'team_id': 'team-other',
+            'title': 'Foreign team reminder should stay hidden',
+            'due_at': currentMilestoneDue.toUtc().toIso8601String(),
+            'is_read': false,
+          },
+        ];
+
+        final session = _buildSession(backend);
+        await session.signIn(
+          email: 'lead@university.example',
+          password: 'valid_long_passphrase_2026',
+        );
+        final workspace = WorkspaceController(session);
+        await workspace.ensureLoaded();
+        addTearDown(() {
+          workspace.dispose();
+          session.dispose();
+        });
+
+        for (final size in const [Size(360, 800), Size(412, 915)]) {
+          tester.view.physicalSize = size;
+          tester.view.devicePixelRatio = 1.0;
+
+          await tester.pumpWidget(
+            MediaQuery(
+              data: MediaQueryData(size: size, disableAnimations: false),
+              child: MaterialApp(
+                theme: GtTheme.light(),
+                home: Scaffold(
+                  body: CalendarScreen(session: session, workspace: workspace),
+                ),
+              ),
+            ),
+          );
+          await tester.pumpAndSettle();
+          expect(tester.takeException(), isNull);
+
+          expect(find.byType(GtScreenTrackBackdrop), findsOneWidget);
+          expect(find.text('Milestone'), findsWidgets);
+          expect(find.text('Task'), findsWidgets);
+          expect(find.text('Reminder'), findsOneWidget);
+          expect(
+            find.text('Sensor enclosure overdue reminder'),
+            findsOneWidget,
+          );
+          expect(
+            find.text('Foreign team reminder should stay hidden'),
+            findsNothing,
+          );
+        }
+
+        // Filter to Reminders only and tap reminder -> opens linked TaskDetailSheet.
+        expect(
+          tester.getTopLeft(find.byKey(const Key('calendar_filter_all'))).dy,
+          closeTo(
+            tester
+                .getTopLeft(find.byKey(const Key('calendar_filter_reminder')))
+                .dy,
+            1.0,
+          ),
+        );
+        await tester.ensureVisible(
+          find.byKey(const Key('calendar_filter_reminder')),
+        );
+        await tester.tap(find.byKey(const Key('calendar_filter_reminder')));
+        await tester.pumpAndSettle();
+        expect(find.text('Task overdue'), findsOneWidget);
+        expect(find.byKey(const Key('calendar_item_task-known')), findsNothing);
+
+        await tester.ensureVisible(
+          find.byKey(const Key('calendar_reminder_rem-task-1')),
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const Key('calendar_reminder_rem-task-1')));
+        await tester.pumpAndSettle();
+        expect(find.byType(TaskDetailSheet), findsOneWidget);
+        Navigator.of(tester.element(find.byType(TaskDetailSheet))).pop();
+        await tester.pumpAndSettle();
+
+        tester.view.reset();
       },
     );
   });

@@ -18,6 +18,8 @@ import 'package:gradtrack_mobile/state/session_controller.dart';
 import 'package:gradtrack_mobile/state/workspace_controller.dart';
 import 'package:gradtrack_mobile/ui/screens/task_detail_sheet.dart';
 import 'package:gradtrack_mobile/ui/screens/tasks_screen.dart';
+import 'package:gradtrack_mobile/ui/widgets/gt_illustrations.dart';
+import 'package:gradtrack_mobile/ui/widgets/gt_progress_ring.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 
@@ -651,7 +653,21 @@ void main() {
         await tester.pumpAndSettle();
         expect(find.text('TO DO'), findsOneWidget);
         expect(find.text('IN PROGRESS'), findsOneWidget);
+        expect(find.text('DONE'), findsNothing);
 
+        // Empty lanes stay available through their filter without consuming
+        // space in the default board view.
+        await tester.ensureVisible(find.text('Done (0)'));
+        await tester.tap(find.text('Done (0)'));
+        await tester.pumpAndSettle();
+        expect(find.text('DONE'), findsOneWidget);
+        expect(find.text('No tasks in Done.'), findsOneWidget);
+
+        await tester.ensureVisible(find.text('Done (0)'));
+        await tester.tap(find.text('Done (0)'));
+        await tester.pumpAndSettle();
+
+        await tester.ensureVisible(find.text('To do (1)'));
         await tester.tap(find.text('To do (1)'));
         await tester.pumpAndSettle();
         expect(find.text('Draft schema migration'), findsOneWidget);
@@ -660,9 +676,14 @@ void main() {
         // All team tab supports milestone/priority filtering and reset.
         await tester.tap(find.text('All team'));
         await tester.pumpAndSettle();
-        expect(find.text('2 tasks · sorted by due date'), findsOneWidget);
+        expect(find.text('2 tasks'), findsOneWidget);
+        expect(find.text('Team progress'), findsOneWidget);
+        expect(find.text('No assigned tasks'), findsNothing);
         expect(find.text('1 overdue'), findsOneWidget);
 
+        await tester.ensureVisible(
+          find.byKey(const Key('tasks_filter_priority')),
+        );
         await tester.tap(find.byKey(const Key('tasks_filter_priority')));
         await tester.pumpAndSettle();
         await tester.tap(find.text('High').last);
@@ -670,6 +691,7 @@ void main() {
         expect(find.text('Wire INA219 current sensor'), findsOneWidget);
         expect(find.text('Draft schema migration'), findsNothing);
 
+        await tester.ensureVisible(find.byKey(const Key('tasks_filter_clear')));
         await tester.tap(find.byKey(const Key('tasks_filter_clear')));
         await tester.pumpAndSettle();
         expect(find.text('Draft schema migration'), findsOneWidget);
@@ -1079,6 +1101,130 @@ void main() {
           );
           await tester.pumpAndSettle();
         }
+      },
+    );
+
+    testWidgets(
+      'TasksScreen renders My tasks, Board, and All team without overflow at 360x800 and 412x915 with scannable ownership and undo flow',
+      (tester) async {
+        final backend = _TasksFakeBackend();
+        backend.tasks[0]['title'] = 'Calibrate INA219 current & shunt voltage telemetry across dual ESP32 nodes';
+        final session = _buildSession(backend);
+        await session.signIn(
+          email: 'lead@university.example',
+          password: 'valid_long_passphrase_2026',
+        );
+        final workspace = WorkspaceController(session);
+        await workspace.ensureLoaded();
+        addTearDown(() {
+          workspace.dispose();
+          session.dispose();
+        });
+
+        for (final size in const [Size(360, 800), Size(412, 915)]) {
+          tester.view.physicalSize = size;
+          tester.view.devicePixelRatio = 1.0;
+
+          await tester.pumpWidget(
+            MediaQuery(
+              data: MediaQueryData(size: size, disableAnimations: false),
+              child: MaterialApp(
+                theme: GtTheme.light(),
+                home: Scaffold(
+                  body: TasksScreen(session: session, workspace: workspace),
+                ),
+              ),
+            ),
+          );
+          await tester.pumpAndSettle();
+          expect(tester.takeException(), isNull);
+
+          expect(find.byType(GtScreenTrackBackdrop), findsOneWidget);
+          expect(find.byType(GtProgressRing), findsOneWidget);
+          expect(find.text('Prototype Sprint 1'), findsWidgets);
+          expect(find.text('OVERDUE'), findsWidgets);
+
+          await tester.tap(find.text('Board'));
+          await tester.pumpAndSettle();
+          expect(tester.takeException(), isNull);
+          expect(find.text('Team Lead'), findsWidgets);
+          expect(find.text('Teammate One'), findsWidgets);
+
+          await tester.tap(find.text('All team'));
+          await tester.pumpAndSettle();
+          expect(tester.takeException(), isNull);
+          expect(find.text('2 tasks'), findsOneWidget);
+          expect(find.text('Team progress'), findsOneWidget);
+          expect(find.text('No assigned tasks'), findsNothing);
+          expect(
+            tester.getTopLeft(find.byKey(const Key('tasks_filter_status'))).dy,
+            closeTo(
+              tester
+                  .getTopLeft(find.byKey(const Key('tasks_filter_milestone')))
+                  .dy,
+              1.0,
+            ),
+          );
+
+          await tester.tap(find.text('My tasks'));
+          await tester.pumpAndSettle();
+          expect(
+            find.text(
+              'Calibrate INA219 current & shunt voltage telemetry across dual ESP32 nodes',
+            ),
+            findsOneWidget,
+          );
+          expect(find.text('Team progress'), findsNothing);
+        }
+
+        // Verify completion + Undo still work cleanly after layout pass.
+        await tester.tap(
+          find.bySemanticsLabel(
+            'Mark done: Calibrate INA219 current & shunt voltage telemetry across dual ESP32 nodes',
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(find.text('Undo'), findsOneWidget);
+        await tester.tap(find.text('Undo'));
+        await tester.pumpAndSettle();
+        expect(find.text('Undo'), findsNothing);
+
+        tester.view.reset();
+      },
+    );
+
+    testWidgets(
+      'Empty My Tasks shows one concise empty state without a duplicate summary',
+      (tester) async {
+        final backend = _TasksFakeBackend();
+        for (final task in backend.tasks) {
+          task['assignee_id'] = 'u-member';
+        }
+        final session = _buildSession(backend);
+        await session.signIn(
+          email: 'lead@university.example',
+          password: 'valid_long_passphrase_2026',
+        );
+        final workspace = WorkspaceController(session);
+        await workspace.ensureLoaded();
+        addTearDown(() {
+          workspace.dispose();
+          session.dispose();
+        });
+
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: GtTheme.light(),
+            home: Scaffold(
+              body: TasksScreen(session: session, workspace: workspace),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.text('No assigned tasks'), findsOneWidget);
+        expect(find.text('Team progress'), findsNothing);
+        expect(tester.takeException(), isNull);
       },
     );
   });
