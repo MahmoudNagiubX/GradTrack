@@ -217,6 +217,9 @@ class _CalendarItemCard extends StatelessWidget {
                         background: isMilestone
                             ? GtColors.softBlush
                             : GtColors.statusBlueBg,
+                        icon: isMilestone
+                            ? Icons.flag_outlined
+                            : Icons.check_box_outlined,
                       ),
                       const SizedBox(width: 8),
                       Text(

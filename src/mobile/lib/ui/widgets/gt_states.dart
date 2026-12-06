@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 
+import '../../core/motion/gt_motion.dart';
 import '../../core/theme/gt_colors.dart';
 import '../../core/theme/gt_theme.dart';
+import '../../data/models/task_models.dart';
 import 'gt_logo.dart';
 
 class GtStatusChip extends StatelessWidget {
@@ -45,6 +47,252 @@ class GtStatusChip extends StatelessWidget {
               ),
             ),
           ),
+        ],
+      ),
+    );
+  }
+}
+
+class GtPriorityBars extends StatelessWidget {
+  const GtPriorityBars({
+    super.key,
+    required this.activeBars,
+    required this.label,
+    required this.color,
+    this.showLabel = true,
+  });
+
+  factory GtPriorityBars.fromTaskPriority(
+    TaskPriority priority, {
+    Key? key,
+    bool showLabel = true,
+  }) {
+    switch (priority) {
+      case TaskPriority.low:
+        return GtPriorityBars(
+          key: key,
+          activeBars: 1,
+          label: priority.label,
+          color: GtColors.mutedInk,
+          showLabel: showLabel,
+        );
+      case TaskPriority.medium:
+        return GtPriorityBars(
+          key: key,
+          activeBars: 2,
+          label: priority.label,
+          color: GtColors.statusCobalt,
+          showLabel: showLabel,
+        );
+      case TaskPriority.high:
+        return GtPriorityBars(
+          key: key,
+          activeBars: 3,
+          label: priority.label,
+          color: GtColors.burgundy,
+          showLabel: showLabel,
+        );
+    }
+  }
+
+  final int activeBars;
+  final String label;
+  final Color color;
+  final bool showLabel;
+
+  @override
+  Widget build(BuildContext context) {
+    const heights = <double>[6, 9, 12];
+    return Semantics(
+      label: '$label priority',
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: List.generate(3, (index) {
+              final active = index < activeBars;
+              return Container(
+                width: 3,
+                height: heights[index],
+                margin: EdgeInsets.only(right: index < 2 ? 2 : 0),
+                decoration: BoxDecoration(
+                  color: active ? color : GtColors.cardBorder,
+                  borderRadius: BorderRadius.circular(1.5),
+                ),
+              );
+            }),
+          ),
+          if (showLabel) ...[
+            const SizedBox(width: 5),
+            Text(
+              label,
+              style: GtTheme.body(
+                size: 12,
+                weight: FontWeight.w600,
+                color: color,
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class GtLateBadge extends StatelessWidget {
+  const GtLateBadge({super.key, this.label = 'LATE'});
+
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+      decoration: BoxDecoration(
+        color: GtColors.supportingRed,
+        borderRadius: BorderRadius.circular(6),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const Icon(
+            Icons.schedule_rounded,
+            size: 11,
+            color: GtColors.surfaceWhite,
+          ),
+          const SizedBox(width: 4),
+          Text(
+            label,
+            style: GtTheme.body(
+              size: 11,
+              weight: FontWeight.w800,
+              color: GtColors.surfaceWhite,
+              letterSpacing: 0.6,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class GtSkeletonBox extends StatefulWidget {
+  const GtSkeletonBox({
+    super.key,
+    this.width,
+    required this.height,
+    this.borderRadius = 10,
+  });
+
+  final double? width;
+  final double height;
+  final double borderRadius;
+
+  @override
+  State<GtSkeletonBox> createState() => _GtSkeletonBoxState();
+}
+
+class _GtSkeletonBoxState extends State<GtSkeletonBox>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 1400),
+    );
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (GtMotion.reduceMotion(context)) {
+      if (_controller.isAnimating) {
+        _controller.stop();
+      }
+      _controller.value = 0.0;
+    } else if (!_controller.isAnimating) {
+      _controller.repeat();
+    }
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final radius = BorderRadius.circular(widget.borderRadius);
+    if (GtMotion.reduceMotion(context)) {
+      return Container(
+        width: widget.width,
+        height: widget.height,
+        decoration: BoxDecoration(
+          color: GtColors.skeletonBase,
+          borderRadius: radius,
+        ),
+      );
+    }
+
+    return AnimatedBuilder(
+      animation: _controller,
+      builder: (context, _) {
+        final offset = -1.0 + 2.0 * _controller.value;
+        return Container(
+          width: widget.width,
+          height: widget.height,
+          decoration: BoxDecoration(
+            borderRadius: radius,
+            gradient: LinearGradient(
+              begin: Alignment(offset - 1.0, 0),
+              end: Alignment(offset + 1.0, 0),
+              colors: const [
+                GtColors.skeletonBase,
+                GtColors.skeletonHighlight,
+                GtColors.skeletonBase,
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+}
+
+class GtSkeletonCard extends StatelessWidget {
+  const GtSkeletonCard({super.key, this.lines = 3});
+
+  final int lines;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(
+        color: GtColors.surfaceWhite,
+        borderRadius: BorderRadius.circular(GtTheme.radiusCard),
+        border: Border.all(color: GtColors.cardBorder),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const GtSkeletonBox(width: 110, height: 12, borderRadius: 6),
+          const SizedBox(height: 12),
+          const GtSkeletonBox(height: 18, borderRadius: 8),
+          if (lines >= 2) ...[
+            const SizedBox(height: 10),
+            const GtSkeletonBox(width: 220, height: 14, borderRadius: 7),
+          ],
+          if (lines >= 3) ...[
+            const SizedBox(height: 14),
+            const GtSkeletonBox(width: 140, height: 12, borderRadius: 6),
+          ],
         ],
       ),
     );

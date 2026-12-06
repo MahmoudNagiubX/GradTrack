@@ -106,6 +106,7 @@ class ProjectMilestonesScreen extends StatelessWidget {
                     label: '${team.members.length} members',
                     foreground: GtColors.burgundy,
                     background: GtColors.softBlush,
+                    icon: Icons.groups_outlined,
                   ),
                 ],
               ),
@@ -122,17 +123,21 @@ class ProjectMilestonesScreen extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
-                          Text(
-                            'MILESTONE PROGRESS',
-                            style: GtTheme.body(
-                              size: 11,
-                              weight: FontWeight.w700,
-                              color: GtColors.mutedInk,
-                              letterSpacing: 1.1,
+                          Expanded(
+                            child: Text(
+                              'MILESTONE PROGRESS',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: GtTheme.body(
+                                size: 11,
+                                weight: FontWeight.w700,
+                                color: GtColors.mutedInk,
+                                letterSpacing: 1.1,
+                              ),
                             ),
                           ),
+                          const SizedBox(width: 8),
                           Text(
                             '${progress.milestones.approved} of ${progress.milestones.total} approved',
                             style: GtTheme.body(
@@ -229,12 +234,21 @@ class _MilestoneListTile extends StatelessWidget {
           children: [
             Row(
               children: [
-                GtStatusChip(
-                  label: reviewStatus.label,
-                  foreground: fg,
-                  background: bg,
+                Flexible(
+                  child: GtStatusChip(
+                    label: reviewStatus.label,
+                    foreground: fg,
+                    background: bg,
+                    icon: switch (reviewStatus) {
+                      ReviewStatus.notSubmitted =>
+                        Icons.radio_button_unchecked_rounded,
+                      ReviewStatus.pendingReview => Icons.hourglass_top_rounded,
+                      ReviewStatus.returned => Icons.feedback_outlined,
+                      ReviewStatus.approved => Icons.verified_outlined,
+                    },
+                  ),
                 ),
-                const Spacer(),
+                const SizedBox(width: 8),
                 Text(
                   milestone.deadlineStatus.label,
                   style: GtTheme.body(
@@ -268,11 +282,15 @@ class _MilestoneListTile extends StatelessWidget {
                   color: GtColors.mutedInk,
                 ),
                 const SizedBox(width: 6),
-                Text(
-                  'Due ${DateFormat('d MMM yyyy · HH:mm').format(milestone.dueAt.toLocal())}',
-                  style: GtTheme.body(size: 12, color: GtColors.mutedInk),
+                Expanded(
+                  child: Text(
+                    'Due ${DateFormat('d MMM yyyy · HH:mm').format(milestone.dueAt.toLocal())}',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: GtTheme.body(size: 12, color: GtColors.mutedInk),
+                  ),
                 ),
-                const Spacer(),
+                const SizedBox(width: 8),
                 if (latestVersion != null)
                   Text(
                     'v${latestVersion!.versionNumber}',

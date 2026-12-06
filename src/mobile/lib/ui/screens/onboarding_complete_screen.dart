@@ -236,6 +236,7 @@ class _CheckRow extends StatelessWidget {
               label: badge!,
               foreground: GtColors.burgundy,
               background: GtColors.softBlush,
+              icon: Icons.verified_user_outlined,
             ),
         ],
       ),

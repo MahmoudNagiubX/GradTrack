@@ -249,16 +249,6 @@ class _TaskDetailSheetState extends State<TaskDetailSheet> {
           Row(
             children: [
               GtStatusChip(
-                label: task.priority.label,
-                foreground: task.priority == TaskPriority.high
-                    ? GtColors.supportingRed
-                    : GtColors.mutedInk,
-                background: task.priority == TaskPriority.high
-                    ? GtColors.errorBg
-                    : GtColors.softDivider,
-              ),
-              const SizedBox(width: 8),
-              GtStatusChip(
                 label: task.status.label,
                 foreground: task.isDone
                     ? GtColors.statusNavyDeep
@@ -266,7 +256,14 @@ class _TaskDetailSheetState extends State<TaskDetailSheet> {
                 background: task.isDone
                     ? GtColors.statusBlueBg
                     : GtColors.softBlush,
+                icon: task.isDone
+                    ? Icons.check_circle_outline_rounded
+                    : task.status == TaskStatus.inProgress
+                    ? Icons.timelapse_rounded
+                    : Icons.radio_button_unchecked_rounded,
               ),
+              const SizedBox(width: 10),
+              GtPriorityBars.fromTaskPriority(task.priority),
               const Spacer(),
               if (isStudent)
                 TextButton.icon(

@@ -460,6 +460,7 @@ class _FocusScreenState extends State<FocusScreen> {
                                             label: 'Selected',
                                             foreground: GtColors.surfaceWhite,
                                             background: GtColors.burgundy,
+                                            icon: Icons.radio_button_checked,
                                           ),
                                         ],
                                       ],
@@ -491,6 +492,9 @@ class _FocusScreenState extends State<FocusScreen> {
                                     label: s.state.label,
                                     foreground: GtColors.burgundy,
                                     background: GtColors.softBlush,
+                                    icon: s.state == FocusSessionState.running
+                                        ? Icons.play_arrow_rounded
+                                        : Icons.pause_rounded,
                                   ),
                                 ],
                               ),
@@ -588,6 +592,11 @@ class _FocusScreenState extends State<FocusScreen> {
                                         s.state == FocusSessionState.finished
                                         ? GtColors.statusBlueBg
                                         : GtColors.softBlush,
+                                    icon: s.state == FocusSessionState.finished
+                                        ? Icons.check_circle_outline_rounded
+                                        : s.state == FocusSessionState.running
+                                        ? Icons.play_arrow_rounded
+                                        : Icons.pause_rounded,
                                   ),
                                 ],
                               ),

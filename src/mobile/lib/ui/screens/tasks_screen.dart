@@ -764,13 +764,21 @@ class _TaskCardRow extends StatelessWidget {
                         background: isDone
                             ? GtColors.statusBlueBg
                             : GtColors.softDivider,
+                        icon: isDone
+                            ? Icons.check_circle_outline_rounded
+                            : task.status == TaskStatus.inProgress
+                            ? Icons.timelapse_rounded
+                            : Icons.radio_button_unchecked_rounded,
                       ),
-                      Text(
-                        assigneeName != null
-                            ? '$assigneeName · ${task.priority.label}'
-                            : task.priority.label,
-                        style: GtTheme.body(size: 12, color: GtColors.mutedInk),
-                      ),
+                      GtPriorityBars.fromTaskPriority(task.priority),
+                      if (assigneeName != null)
+                        Text(
+                          assigneeName!,
+                          style: GtTheme.body(
+                            size: 12,
+                            color: GtColors.mutedInk,
+                          ),
+                        ),
                     ],
                   ),
                 ],

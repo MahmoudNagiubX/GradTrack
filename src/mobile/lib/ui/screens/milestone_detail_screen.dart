@@ -448,15 +448,14 @@ class _MilestoneDetailScreenState extends State<MilestoneDetailScreen> {
                           label: 'Timing',
                           child: Align(
                             alignment: Alignment.centerLeft,
-                            child: GtStatusChip(
-                              label: latest.isLate ? 'Late' : 'On time',
-                              foreground: latest.isLate
-                                  ? GtColors.supportingRed
-                                  : GtColors.statusNavyDeep,
-                              background: latest.isLate
-                                  ? GtColors.errorBg
-                                  : GtColors.statusBlueBg,
-                            ),
+                            child: latest.isLate
+                                ? const GtLateBadge()
+                                : const GtStatusChip(
+                                    label: 'On time',
+                                    foreground: GtColors.statusNavyDeep,
+                                    background: GtColors.statusBlueBg,
+                                    icon: Icons.check_circle_outline_rounded,
+                                  ),
                           ),
                         ),
                         if (review?.feedback != null &&
@@ -550,6 +549,14 @@ class _MilestoneDetailScreenState extends State<MilestoneDetailScreen> {
                             : reviewStatus == ReviewStatus.pendingReview
                             ? GtColors.statusBlueBg
                             : GtColors.softBlush,
+                        icon: switch (reviewStatus) {
+                          ReviewStatus.notSubmitted =>
+                            Icons.radio_button_unchecked_rounded,
+                          ReviewStatus.pendingReview =>
+                            Icons.hourglass_top_rounded,
+                          ReviewStatus.returned => Icons.feedback_outlined,
+                          ReviewStatus.approved => Icons.verified_outlined,
+                        },
                       ),
                       GtStatusChip(
                         label: milestone.deadlineStatus.label,
@@ -561,6 +568,9 @@ class _MilestoneDetailScreenState extends State<MilestoneDetailScreen> {
                             milestone.deadlineStatus == DeadlineStatus.overdue
                             ? GtColors.errorBg
                             : GtColors.softDivider,
+                        icon: milestone.deadlineStatus == DeadlineStatus.overdue
+                            ? Icons.error_outline_rounded
+                            : Icons.schedule_rounded,
                       ),
                     ],
                   ),
@@ -900,16 +910,17 @@ class _VersionTile extends StatelessWidget {
                 label: 'v${version.versionNumber}',
                 foreground: GtColors.burgundy,
                 background: GtColors.softBlush,
+                icon: Icons.layers_outlined,
               ),
-              GtStatusChip(
-                label: version.isLate ? 'Late' : 'On time',
-                foreground: version.isLate
-                    ? GtColors.supportingRed
-                    : GtColors.statusNavyDeep,
-                background: version.isLate
-                    ? GtColors.errorBg
-                    : GtColors.statusBlueBg,
-              ),
+              if (version.isLate)
+                const GtLateBadge()
+              else
+                const GtStatusChip(
+                  label: 'On time',
+                  foreground: GtColors.statusNavyDeep,
+                  background: GtColors.statusBlueBg,
+                  icon: Icons.check_circle_outline_rounded,
+                ),
               Text(
                 version.reviewStatus.label,
                 style: GtTheme.body(

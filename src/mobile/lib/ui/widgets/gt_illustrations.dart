@@ -855,3 +855,86 @@ class _ApprovedSealPainter extends CustomPainter {
         oldDelegate.label != label;
   }
 }
+
+/// Canonical burgundy feature surface matching `.card-feat` in CSS/artboards:
+/// radial `#C0181F -> #A60405 -> #7E0204` gradient with subtle swoosh curves.
+class GtFeatureCard extends StatelessWidget {
+  const GtFeatureCard({
+    super.key,
+    required this.child,
+    this.padding = const EdgeInsets.all(20),
+    this.borderRadius = GtTheme.radiusFeatureCard,
+  });
+
+  final Widget child;
+  final EdgeInsetsGeometry padding;
+  final double borderRadius;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(borderRadius),
+        gradient: const RadialGradient(
+          center: Alignment.topRight,
+          radius: 1.5,
+          colors: [
+            GtColors.burgundyGradientLight,
+            GtColors.burgundy,
+            GtColors.burgundyGradientDark,
+          ],
+          stops: [0.0, 0.4, 1.0],
+        ),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Stack(
+        children: [
+          Positioned.fill(child: CustomPaint(painter: _FeatureSwooshPainter())),
+          Padding(padding: padding, child: child),
+        ],
+      ),
+    );
+  }
+}
+
+class _FeatureSwooshPainter extends CustomPainter {
+  @override
+  void paint(Canvas canvas, Size size) {
+    final wave = Path()
+      ..moveTo(-10, size.height * 0.82)
+      ..cubicTo(
+        size.width * 0.22,
+        size.height * 0.62,
+        size.width * 0.38,
+        size.height * 0.98,
+        size.width * 0.62,
+        size.height * 0.74,
+      )
+      ..cubicTo(
+        size.width * 0.84,
+        size.height * 0.52,
+        size.width * 0.96,
+        size.height * 0.56,
+        size.width + 20,
+        size.height * 0.62,
+      );
+    canvas.drawPath(
+      wave,
+      Paint()
+        ..color = GtColors.offWhite.withValues(alpha: 0.14)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.5,
+    );
+    canvas.drawCircle(
+      Offset(size.width * 0.88, size.height * 0.14),
+      76,
+      Paint()
+        ..color = GtColors.offWhite.withValues(alpha: 0.08)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.5,
+    );
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+}

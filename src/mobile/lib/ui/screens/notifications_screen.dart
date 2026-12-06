@@ -133,6 +133,9 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                                     background: r.isOverdue
                                         ? GtColors.errorBg
                                         : GtColors.softBlush,
+                                    icon: r.isOverdue
+                                        ? Icons.error_outline_rounded
+                                        : Icons.schedule_rounded,
                                   ),
                                   const SizedBox(height: 6),
                                   Text(

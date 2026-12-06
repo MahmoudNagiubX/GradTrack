@@ -50,6 +50,7 @@ class _OnboardingScreenState extends State<OnboardingScreen>
   ];
 
   int _step = 0;
+  int _slideDirection = 1;
   late final AnimationController _stepController;
 
   @override
@@ -58,7 +59,17 @@ class _OnboardingScreenState extends State<OnboardingScreen>
     _stepController = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 1450),
-    )..forward();
+    );
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (GtMotion.reduceMotion(context)) {
+      _stepController.value = 1.0;
+    } else if (!_stepController.isAnimating && _stepController.value == 0.0) {
+      _stepController.forward();
+    }
   }
 
   @override
@@ -70,7 +81,10 @@ class _OnboardingScreenState extends State<OnboardingScreen>
   void _goTo(int next) {
     final clamped = next.clamp(0, _steps.length - 1);
     if (clamped == _step) return;
-    setState(() => _step = clamped);
+    setState(() {
+      _slideDirection = clamped > _step ? 1 : -1;
+      _step = clamped;
+    });
     if (GtMotion.reduceMotion(context)) {
       _stepController.value = 1.0;
     } else {
@@ -148,9 +162,37 @@ class _OnboardingScreenState extends State<OnboardingScreen>
                     child: AnimatedSwitcher(
                       duration: GtMotion.durationOrZero(
                         context,
-                        const Duration(milliseconds: 280),
+                        const Duration(milliseconds: 300),
                       ),
                       switchInCurve: GtMotion.standard,
+                      switchOutCurve: Curves.easeOut,
+                      transitionBuilder: (child, animation) {
+                        if (reduce) {
+                          return FadeTransition(
+                            opacity: animation,
+                            child: child,
+                          );
+                        }
+                        final isIncoming = child.key == ValueKey<int>(_step);
+                        return FadeTransition(
+                          opacity: animation,
+                          child: AnimatedBuilder(
+                            animation: animation,
+                            child: child,
+                            builder: (context, inner) {
+                              final offsetX = isIncoming
+                                  ? _slideDirection *
+                                        28.0 *
+                                        (1.0 - animation.value)
+                                  : 0.0;
+                              return Transform.translate(
+                                offset: Offset(offsetX, 0),
+                                child: inner,
+                              );
+                            },
+                          ),
+                        );
+                      },
                       child: Column(
                         key: ValueKey<int>(_step),
                         crossAxisAlignment: CrossAxisAlignment.start,
