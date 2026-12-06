@@ -451,7 +451,7 @@ def test_coordinator_cannot_assign_inactive_supervisor(
 def test_end_to_end_student_team_coordinator_supervisor_flow(
     api_client: TestClient, db_session: Session
 ) -> None:
-    student_password = "synthetic-student-passphrase"
+    student_password = "L3ad!er8"
     student_email = f"{uuid4().hex}@example.com"
     registration = api_client.post(
         "/auth/register",
@@ -473,7 +473,7 @@ def test_end_to_end_student_team_coordinator_supervisor_flow(
         "Authorization": f"Bearer {student_login.json()['access_token']}"
     }
 
-    member_password = "synthetic-member-passphrase"
+    member_password = "M3mb!er8"
     member_email = f"{uuid4().hex}@example.com"
     member_registration = api_client.post(
         "/auth/register",

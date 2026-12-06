@@ -23,6 +23,7 @@ from app.models import (
 )
 from app.supervisor_assignments import assign_supervisor
 from fastapi.testclient import TestClient
+from sqlalchemy import event
 from sqlalchemy.orm import Session as OrmSession
 
 pytestmark = pytest.mark.postgresql
@@ -638,6 +639,103 @@ def test_team_progress_milestones_and_late_submissions(
 
     # late_submissions counts latest version per milestone (m3 latest is late -> 1)
     assert data["late_submissions"] == 1
+
+
+def test_team_progress_query_count_is_bounded_by_milestone_count(
+    api_client: TestClient,
+    db_session: OrmSession,
+) -> None:
+    leader = _new_user(db_session)
+    former_assignee = _new_user(db_session, display_name="Former Assignee")
+    team = _new_team(db_session, leader)
+    far_future = datetime(2035, 1, 1, tzinfo=timezone.utc)
+    _new_task(
+        db_session,
+        team,
+        leader,
+        former_assignee,
+        title="Task assigned to former member",
+    )
+
+    def add_submitted_milestone(name: str) -> None:
+        milestone = _new_milestone(
+            db_session,
+            team,
+            due_at=far_future,
+            name=name,
+        )
+        submission = MilestoneSubmission(
+            milestone_id=milestone.id,
+            review_status="pending_review",
+        )
+        db_session.add(submission)
+        db_session.flush()
+        db_session.add_all(
+            [
+                SubmissionVersion(
+                    submission_id=submission.id,
+                    version_number=version_number,
+                    submitted_by=leader.id,
+                    submitted_at=far_future - timedelta(days=version_number),
+                    deadline_at_submission=far_future,
+                    is_late=is_late,
+                    source_type="link",
+                    url=f"https://example.test/{milestone.id}/{version_number}",
+                )
+                for version_number, is_late in ((1, True), (2, False))
+            ]
+        )
+
+    add_submitted_milestone("Query Count Baseline")
+    db_session.commit()
+    connection = db_session.connection()
+    statements: list[str] = []
+
+    def count_query(
+        _connection: object,
+        _cursor: object,
+        statement: str,
+        _parameters: object,
+        _context: object,
+        _executemany: bool,
+    ) -> None:
+        if statement.lstrip().upper().startswith(("SELECT", "WITH")):
+            statements.append(statement)
+
+    event.listen(connection, "before_cursor_execute", count_query)
+    try:
+        baseline = api_client.get(
+            f"/teams/{team.id}/progress", headers=_headers(leader)
+        )
+        assert baseline.status_code == 200, baseline.text
+        baseline_data = baseline.json()
+        assert baseline_data["late_submissions"] == 0
+        assert baseline_data["tasks_by_assignee"][0]["assignee_name"] == (
+            "Former Assignee"
+        )
+        baseline_query_count = len(statements)
+
+        statements.clear()
+        for index in range(2, 11):
+            add_submitted_milestone(f"Query Count {index}")
+        db_session.commit()
+        statements.clear()
+
+        expanded = api_client.get(
+            f"/teams/{team.id}/progress", headers=_headers(leader)
+        )
+        assert expanded.status_code == 200, expanded.text
+        expanded_data = expanded.json()
+        assert expanded_data["milestones"]["total"] == 10
+        assert expanded_data["late_submissions"] == 0
+        expanded_query_count = len(statements)
+    finally:
+        event.remove(connection, "before_cursor_execute", count_query)
+
+    assert baseline_query_count == expanded_query_count, (
+        f"query count increased from {baseline_query_count} "
+        f"to {expanded_query_count} as milestones grew"
+    )
 
 
 def test_team_progress_upcoming_deadlines_boundary_and_done_exclusion(

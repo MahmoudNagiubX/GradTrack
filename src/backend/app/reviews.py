@@ -10,7 +10,7 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.orm import Session, aliased
 
-from app.auth import CurrentUser
+from app.auth import AUTHENTICATED_ROUTE_RESPONSES, CurrentUser
 from app.database import get_db_session
 from app.models import (
     Milestone,
@@ -31,12 +31,17 @@ from app.teams import get_visible_team
 DbSession = Annotated[Session, Depends(get_db_session)]
 logger = logging.getLogger("gradtrack.reviews")
 
-pending_router = APIRouter(prefix="/supervisor/submissions", tags=["reviews"])
+pending_router = APIRouter(
+    prefix="/supervisor/submissions",
+    tags=["reviews"],
+    responses=AUTHENTICATED_ROUTE_RESPONSES,
+)
 review_router = APIRouter(
     prefix=(
         "/teams/{team_id}/milestones/{milestone_id}/submissions/{version_id}/review"
     ),
     tags=["reviews"],
+    responses=AUTHENTICATED_ROUTE_RESPONSES,
 )
 
 

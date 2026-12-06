@@ -5,8 +5,11 @@ from __future__ import annotations
 import logging
 import os
 from collections.abc import Generator
+from concurrent.futures import ThreadPoolExecutor
 from io import BytesIO
 from pathlib import Path
+from queue import Queue
+from threading import Event, get_ident
 from uuid import uuid4
 
 import pytesseract
@@ -48,6 +51,17 @@ def api_client(db_session: Session) -> Generator[TestClient, None, None]:
 
 def _fixture(name: str) -> bytes:
     return (FIXTURE_DIR / name).read_bytes()
+
+
+def _suggestions() -> ocr.OCRSuggestions:
+    return ocr.OCRSuggestions(
+        suggested_full_name="Synthetic Student",
+        suggested_student_number="00001234",
+        full_name_confidence=0.9,
+        student_number_confidence=0.9,
+        manual_entry_required=False,
+        message="Review both suggestions before saving.",
+    )
 
 
 def _png_bytes(width: int = 600, height: int = 400) -> bytes:
@@ -147,6 +161,40 @@ def test_parser_rejects_non_ascii_student_id_digits(digits: str) -> None:
     assert parsed["student_number"] is None
 
 
+@pytest.mark.parametrize(
+    "token", ("ABC123456", "123456XYZ", "A123B", "ABC-123456", "123456-XYZ")
+)
+def test_parser_does_not_extract_digits_embedded_in_alphanumeric_tokens(
+    token: str,
+) -> None:
+    parsed = ocr.parse_ocr_text(f"Student ID: {token}")
+
+    assert parsed["student_number"] is None
+    assert not parsed["is_student_number_ambiguous"]
+
+
+def test_parser_abstains_on_conflicting_labeled_names() -> None:
+    parsed = ocr.parse_ocr_text(
+        "Name: Alice Smith\nStudent ID: 00123456\nName: Alicia Smith"
+    )
+
+    assert parsed["full_name"] is None
+    assert parsed["student_number"] == "00123456"
+    assert parsed["is_name_ambiguous"]
+    assert not parsed["is_student_number_ambiguous"]
+    assert parsed["is_ambiguous"]
+
+
+def test_parser_accepts_repeated_identical_labeled_names() -> None:
+    parsed = ocr.parse_ocr_text(
+        "Name: Alice Smith\nStudent ID: 00123456\nName: Alice Smith"
+    )
+
+    assert parsed["full_name"] == "Alice Smith"
+    assert parsed["student_number"] == "00123456"
+    assert not parsed["is_ambiguous"]
+
+
 def test_parser_does_not_guess_unlabeled_fields() -> None:
     parsed = ocr.parse_ocr_text("Alice Smith\n00123456\nLevel: 3")
 
@@ -194,6 +242,73 @@ def test_text_region_targets_ecu_labels_and_excludes_other_fields() -> None:
 
     assert bounds is not None
     assert bounds[2] < 300
+
+
+def test_field_confidence_ignores_repeated_words_outside_the_labeled_line() -> None:
+    word_confidences = [
+        ("Alice", 92.0, 2),
+        ("Smith", 88.0, 2),
+        ("Alice", 5.0, 7),
+        ("Smith", 7.0, 7),
+    ]
+
+    confidence = ocr._field_confidence("Alice Smith", word_confidences, line_index=2)
+
+    assert confidence == pytest.approx(0.9)
+
+
+def test_field_confidence_stops_at_the_next_labeled_card_field() -> None:
+    word_confidences = [
+        ("Name:", 99.0, 2),
+        ("Alice", 92.0, 2),
+        ("Smith", 88.0, 2),
+        ("Level:", 20.0, 2),
+        ("Alice", 5.0, 2),
+        ("Smith", 7.0, 2),
+    ]
+
+    confidence = ocr._field_confidence("Alice Smith", word_confidences, line_index=2)
+
+    assert confidence == pytest.approx(0.9)
+
+
+def test_field_confidence_matches_hyphenated_and_apostrophe_name_words() -> None:
+    word_confidences = [("Mary-Jane", 95.0, 2), ("O'Connor", 90.0, 2)]
+
+    confidence = ocr._field_confidence(
+        "Mary-Jane O'Connor", word_confidences, line_index=2
+    )
+
+    assert confidence == pytest.approx(0.925)
+
+
+def test_student_id_confidence_ignores_repeated_number_outside_its_line() -> None:
+    word_confidences = [
+        ("00123456", 95.0, 3),
+        ("00123456", 4.0, 8),
+    ]
+
+    confidence = ocr._field_confidence(
+        "00123456", word_confidences, line_index=3, is_student_number=True
+    )
+
+    assert confidence == pytest.approx(0.95)
+
+
+def test_student_id_confidence_stops_at_the_next_labeled_card_field() -> None:
+    word_confidences = [
+        ("Student", 99.0, 3),
+        ("ID:", 99.0, 3),
+        ("00123456", 95.0, 3),
+        ("Level:", 20.0, 3),
+        ("00123456", 4.0, 3),
+    ]
+
+    confidence = ocr._field_confidence(
+        "00123456", word_confidences, line_index=3, is_student_number=True
+    )
+
+    assert confidence == pytest.approx(0.95)
 
 
 @pytest.mark.parametrize("rotation", (0, 90, 180, 270))
@@ -287,6 +402,77 @@ def test_low_confidence_fields_are_not_returned(
     assert result.manual_entry_required
 
 
+def _ocr_data_for_fields(
+    name: str, *, name_confidence: float, id_confidence: float
+) -> dict[str, list[object]]:
+    name_words = name.split()
+    words = ["Name:", *name_words, "Student", "ID:", "00001234"]
+    line_numbers = [1] * (1 + len(name_words)) + [2, 2, 2]
+    confidences = [
+        99.0,
+        *([name_confidence] * len(name_words)),
+        99.0,
+        99.0,
+        id_confidence,
+    ]
+    return {
+        "text": words,
+        "conf": confidences,
+        "block_num": [1] * len(words),
+        "par_num": [1] * len(words),
+        "line_num": line_numbers,
+    }
+
+
+def test_retry_uses_stronger_confidence_for_same_field_value(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    primary = _ocr_data_for_fields(
+        "Alice Smith", name_confidence=75.0, id_confidence=65.0
+    )
+    alternative = _ocr_data_for_fields(
+        "Alice Smith", name_confidence=97.0, id_confidence=94.0
+    )
+
+    def configured_ocr(
+        _image: Image.Image, *, psm: int = 6, **_kwargs: object
+    ) -> dict[str, list[object]]:
+        return alternative if psm == 11 else primary
+
+    monkeypatch.setattr(ocr, "_ocr_data", configured_ocr)
+
+    result = ocr.process_university_id_image(_png_bytes(), "image/png")
+
+    assert result.suggested_full_name == "Alice Smith"
+    assert result.suggested_student_number == "00001234"
+    assert result.full_name_confidence == pytest.approx(0.97)
+    assert result.student_number_confidence == pytest.approx(0.94)
+
+
+def test_retry_abstains_when_two_confident_passes_disagree_on_name(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    primary = _ocr_data_for_fields(
+        "Alice Smith", name_confidence=92.0, id_confidence=60.0
+    )
+    alternative = _ocr_data_for_fields(
+        "Alicia Smith", name_confidence=96.0, id_confidence=94.0
+    )
+
+    def configured_ocr(
+        _image: Image.Image, *, psm: int = 6, **_kwargs: object
+    ) -> dict[str, list[object]]:
+        return alternative if psm == 11 else primary
+
+    monkeypatch.setattr(ocr, "_ocr_data", configured_ocr)
+
+    result = ocr.process_university_id_image(_png_bytes(), "image/png")
+
+    assert result.suggested_full_name is None
+    assert result.suggested_student_number == "00001234"
+    assert result.manual_entry_required
+
+
 @pytest.mark.parametrize(
     ("filename", "expected_name", "expected_number"),
     [
@@ -303,7 +489,12 @@ def test_real_tesseract_synthetic_english_cards(
 
     result = ocr.process_university_id_image(_fixture(filename), "image/png")
 
-    assert result.suggested_full_name == expected_name
+    if filename == "missing_number_synthetic.png":
+        # Tesseract 5.4's bounded PSM 6 and PSM 11 reads disagree on one name
+        # character, so a blank suggestion is the safe manual-review result.
+        assert result.suggested_full_name in (None, expected_name)
+    else:
+        assert result.suggested_full_name == expected_name
     assert result.suggested_student_number == expected_number
     assert result.manual_entry_required is (
         result.suggested_full_name is None or result.suggested_student_number is None
@@ -348,6 +539,182 @@ def test_upload_validation_rejects_empty_malformed_oversized_images(
     )
 
     assert response.status_code == expected_status
+
+
+def test_scan_rejects_unexpected_multipart_fields(
+    api_client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(
+        "app.university_id_ocr_api.process_university_id_image",
+        lambda *_args, **_kwargs: ocr.OCRSuggestions(
+            suggested_full_name=None,
+            suggested_student_number=None,
+            full_name_confidence=None,
+            student_number_confidence=None,
+            manual_entry_required=True,
+            message="Continue with manual entry.",
+        ),
+    )
+    response = api_client.post(
+        "/auth/university-id/scan",
+        files=[
+            (
+                "image",
+                ("card.png", _fixture("english_clean_synthetic.png"), "image/png"),
+            ),
+            ("unexpected", (None, "must not be accepted")),
+        ],
+    )
+
+    assert response.status_code == 422
+
+
+def test_scan_bounds_multipart_body_before_processing(
+    api_client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(
+        "app.multipart_uploads.MultiPartParser.parse",
+        lambda *_args, **_kwargs: pytest.fail("oversized request was parsed"),
+    )
+    monkeypatch.setattr(
+        "app.university_id_ocr_api.process_university_id_image",
+        lambda *_args, **_kwargs: pytest.fail("oversized request reached OCR"),
+    )
+    boundary = "synthetic-boundary"
+    body = (
+        (
+            f"--{boundary}\r\n"
+            'Content-Disposition: form-data; name="image"; filename="card.png"\r\n'
+            "Content-Type: image/png\r\n\r\n"
+        ).encode()
+        + b"x" * (ocr.MAX_UPLOAD_BYTES + 70 * 1024)
+        + f"\r\n--{boundary}--\r\n".encode()
+    )
+
+    response = api_client.post(
+        "/auth/university-id/scan",
+        content=body,
+        headers={"Content-Type": f"multipart/form-data; boundary={boundary}"},
+    )
+
+    assert response.status_code == 413
+
+
+def test_scan_openapi_describes_image_multipart_contract(
+    api_client: TestClient,
+) -> None:
+    openapi = api_client.get("/openapi.json").json()
+    operation = openapi["paths"]["/auth/university-id/scan"]["post"]
+    request_body = operation["requestBody"]["content"]["multipart/form-data"]["schema"]
+    if "$ref" in request_body:
+        schema_name = request_body["$ref"].rsplit("/", maxsplit=1)[-1]
+        request_body = openapi["components"]["schemas"][schema_name]
+
+    assert request_body["required"] == ["image"]
+    assert request_body["properties"]["image"] == {
+        "type": "string",
+        "format": "binary",
+        "description": "JPEG, PNG, or WebP image (5 MiB maximum)",
+    }
+
+
+def test_scan_runs_ocr_off_the_event_loop_and_keeps_health_responsive(
+    api_client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    started = Event()
+    release = Event()
+    event_loop_thread = get_ident()
+
+    def blocking_ocr(_content: bytes, _media_type: str) -> ocr.OCRSuggestions:
+        assert get_ident() != event_loop_thread
+        started.set()
+        if not release.wait(timeout=10):
+            raise AssertionError("test did not release OCR worker")
+        return _suggestions()
+
+    monkeypatch.setattr(
+        "app.university_id_ocr_api.process_university_id_image", blocking_ocr
+    )
+    upload = {
+        "image": ("card.png", _fixture("english_clean_synthetic.png"), "image/png")
+    }
+    with ThreadPoolExecutor(max_workers=2) as executor:
+        scan = executor.submit(
+            api_client.post, "/auth/university-id/scan", files=upload
+        )
+        try:
+            assert started.wait(timeout=5)
+            health = executor.submit(api_client.get, "/health").result(timeout=2)
+        finally:
+            release.set()
+
+        assert health.status_code == 200
+        assert scan.result(timeout=5).status_code == 200
+
+
+def test_scan_limits_concurrent_ocr_and_returns_retryable_busy_response(
+    api_client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    started: Queue[int] = Queue()
+    release = Event()
+
+    def blocking_ocr(_content: bytes, _media_type: str) -> ocr.OCRSuggestions:
+        started.put(get_ident())
+        if not release.wait(timeout=10):
+            raise AssertionError("test did not release OCR workers")
+        return _suggestions()
+
+    monkeypatch.setattr(
+        "app.university_id_ocr_api.process_university_id_image", blocking_ocr
+    )
+    upload = {
+        "image": ("card.png", _fixture("english_clean_synthetic.png"), "image/png")
+    }
+    with ThreadPoolExecutor(max_workers=3) as executor:
+        first = executor.submit(
+            api_client.post, "/auth/university-id/scan", files=upload
+        )
+        second = executor.submit(
+            api_client.post, "/auth/university-id/scan", files=upload
+        )
+        try:
+            started.get(timeout=5)
+            started.get(timeout=5)
+            saturated = executor.submit(
+                api_client.post, "/auth/university-id/scan", files=upload
+            ).result(timeout=2)
+        finally:
+            release.set()
+
+        assert saturated.status_code == 503
+        assert "manual registration" in saturated.json()["detail"]
+        assert first.result(timeout=5).status_code == 200
+        assert second.result(timeout=5).status_code == 200
+
+
+def test_ocr_overall_deadline_includes_image_decoding(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    clock = iter((10.0, 10.0 + ocr.MAX_TOTAL_OCR_SECONDS + 1))
+    decoded = Image.new("RGB", (200, 100), color="white")
+    prepared = False
+
+    def unexpected_preprocessing(
+        _image: Image.Image, *, deadline: float
+    ) -> list[Image.Image]:
+        nonlocal prepared
+        assert deadline == 10.0 + ocr.MAX_TOTAL_OCR_SECONDS
+        prepared = True
+        return []
+
+    monkeypatch.setattr(ocr, "monotonic", lambda: next(clock))
+    monkeypatch.setattr(ocr, "_decode_valid_image", lambda *_args: decoded)
+    monkeypatch.setattr(ocr, "_prepare_card_candidates", unexpected_preprocessing)
+
+    with pytest.raises(ocr.OCRProcessingTimeoutError):
+        ocr.process_university_id_image(b"synthetic", "image/png")
+
+    assert not prepared
 
 
 def test_missing_tesseract_returns_manual_entry_fallback(
@@ -454,7 +821,7 @@ def test_reviewed_registration_values_are_saved_only_on_register(
             "email": email,
             "display_name": "Corrected Student Name",
             "student_number": "20240999",
-            "password": "Synthetic!Passphrase2026",
+            "password": "Ocr!t3st",
         },
     )
 

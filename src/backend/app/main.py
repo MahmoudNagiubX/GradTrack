@@ -5,7 +5,6 @@ from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, HTTPException, Request, status
-from fastapi.exception_handlers import request_validation_exception_handler
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from sqlalchemy.exc import SQLAlchemyError
@@ -21,6 +20,7 @@ from app.notifications import router as notifications_router
 from app.progress import router as progress_router
 from app.reviews import pending_router as pending_reviews_router
 from app.reviews import review_router as submission_reviews_router
+from app.schemas import APIErrorResponse
 from app.submissions import router as submissions_router
 from app.tasks import router as tasks_router
 from app.teams import router as teams_router
@@ -63,15 +63,9 @@ app.include_router(notifications_router)
 
 @app.exception_handler(RequestValidationError)
 async def handle_request_validation_error(
-    request: Request, error: RequestValidationError
+    _request: Request, error: RequestValidationError
 ) -> JSONResponse:
-    """Avoid echoing credentials or submitted links in validation responses."""
-    if (
-        not request.url.path.startswith("/auth/")
-        and "/submissions" not in request.url.path
-    ):
-        return await request_validation_exception_handler(request, error)
-
+    """Return validation locations without echoing submitted values."""
     sanitized_errors = [
         {
             "loc": item.get("loc", ()),
@@ -113,7 +107,15 @@ def health() -> dict[str, str]:
     return {"status": "ok"}
 
 
-@app.get("/health/database")
+@app.get(
+    "/health/database",
+    responses={
+        503: {
+            "model": APIErrorResponse,
+            "description": "Database connectivity is unavailable",
+        }
+    },
+)
 def database_health() -> dict[str, str]:
     """Check database connectivity separately from process health."""
     try:
