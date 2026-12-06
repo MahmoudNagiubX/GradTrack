@@ -46,6 +46,7 @@ class WorkspaceController extends ChangeNotifier {
   int _userGeneration = 0;
   int _teamGeneration = 0;
   int _teamRefreshGeneration = 0;
+  int _calendarGeneration = 0;
   int _remindersGeneration = 0;
   int _focusGeneration = 0;
   final Map<String, int> _milestoneRefreshGenerations = <String, int>{};
@@ -63,6 +64,12 @@ class WorkspaceController extends ChangeNotifier {
   List<TaskItem> _tasks = const [];
   List<ReminderItem> _reminders = const [];
   List<CalendarItem> _calendarItems = const [];
+  DateTime? _calendarWindowStart;
+  DateTime? _calendarWindowEnd;
+  DateTime? _loadedCalendarMonth;
+  List<CalendarItem> _monthCalendarItems = const [];
+  bool _isCalendarLoading = false;
+  String? _calendarError;
   List<FocusSession> _focusSessions = const [];
 
   final Set<String> _busyTaskIds = <String>{};
@@ -82,7 +89,36 @@ class WorkspaceController extends ChangeNotifier {
   List<TaskItem> get tasks => _tasks;
   List<ReminderItem> get reminders => _reminders;
   List<CalendarItem> get calendarItems => _calendarItems;
+  bool get isCalendarLoading => _isCalendarLoading;
+  String? get calendarError => _calendarError;
+  DateTime? get loadedCalendarMonth => _loadedCalendarMonth;
   List<FocusSession> get focusSessions => _focusSessions;
+
+  bool coversCalendarMonth(DateTime localMonth) {
+    final normalized = DateTime(localMonth.year, localMonth.month);
+    if (_loadedCalendarMonth == normalized) return true;
+    final start = _calendarWindowStart;
+    final end = _calendarWindowEnd;
+    if (start == null || end == null) return false;
+    final monthStart = DateTime(normalized.year, normalized.month).toUtc();
+    final monthEnd = DateTime(normalized.year, normalized.month + 1).toUtc();
+    return !monthStart.isBefore(start) && !monthEnd.isAfter(end);
+  }
+
+  List<CalendarItem> calendarItemsForMonth(DateTime localMonth) {
+    final normalized = DateTime(localMonth.year, localMonth.month);
+    if (_loadedCalendarMonth == normalized) {
+      return _monthCalendarItems;
+    }
+    return _calendarItems
+        .where((item) {
+          final local = item.dueAt.toLocal();
+          return local.year == normalized.year &&
+              local.month == normalized.month;
+        })
+        .toList(growable: false);
+  }
+
   TaskUndoEntry? get undoEntry => _undoEntry;
   int get toastSequence => _toastSequence;
 
@@ -290,6 +326,7 @@ class WorkspaceController extends ChangeNotifier {
   void _clearTeamScopedState({required bool notify}) {
     _teamGeneration++;
     _teamRefreshGeneration++;
+    _calendarGeneration++;
     _milestoneRefreshGenerations.clear();
     _loadedAuthEpoch = null;
     _loadedUserId = null;
@@ -302,6 +339,12 @@ class WorkspaceController extends ChangeNotifier {
     _latestReviewsByMilestone = const {};
     _tasks = const [];
     _calendarItems = const [];
+    _calendarWindowStart = null;
+    _calendarWindowEnd = null;
+    _loadedCalendarMonth = null;
+    _monthCalendarItems = const [];
+    _isCalendarLoading = false;
+    _calendarError = null;
     _busyTaskIds.clear();
     _dismissUndo();
     if (notify && !_isDisposed) {
@@ -379,6 +422,9 @@ class WorkspaceController extends ChangeNotifier {
       _milestones = loadedMilestones;
       _tasks = results[2] as List<TaskItem>;
       _calendarItems = results[3] as List<CalendarItem>;
+      _calendarWindowStart = startAt;
+      _calendarWindowEnd = endAt;
+      _calendarError = null;
       _reminders = results[4] as List<ReminderItem>;
       _focusSessions = results[5] as List<FocusSession>;
 
@@ -750,6 +796,88 @@ class WorkspaceController extends ChangeNotifier {
     return created;
   }
 
+  Future<TaskItem> updateTask({
+    required String taskId,
+    String? title,
+    String? description,
+    bool clearDescription = false,
+    String? assigneeId,
+    TaskPriority? priority,
+    DateTime? dueAt,
+    bool clearDueAt = false,
+    int? estimatedMinutes,
+    bool clearEstimatedMinutes = false,
+    String? milestoneId,
+    bool clearMilestoneId = false,
+  }) async {
+    final team = _session.selectedTeam;
+    final user = _session.currentUser;
+    if (team == null || user == null || !user.isStudent) {
+      throw const ApiException(message: 'No active team selected.');
+    }
+    if (!_session.isCurrentUserTeamLeader) {
+      throw const ApiException(
+        statusCode: 403,
+        message: 'Only the team leader can edit task details.',
+      );
+    }
+
+    final userId = user.id;
+    final teamId = team.id;
+    final authEpoch = _session.authEpoch;
+    final userGen = _userGeneration;
+    final teamGen = _teamGeneration;
+
+    final updated = await _session.taskRepository.updateTask(
+      teamId: teamId,
+      taskId: taskId,
+      title: title,
+      description: description,
+      clearDescription: clearDescription,
+      assigneeId: assigneeId,
+      priority: priority,
+      dueAt: dueAt,
+      clearDueAt: clearDueAt,
+      estimatedMinutes: estimatedMinutes,
+      clearEstimatedMinutes: clearEstimatedMinutes,
+      milestoneId: milestoneId,
+      clearMilestoneId: clearMilestoneId,
+    );
+    if (!_isSameTeamContext(
+      authEpoch: authEpoch,
+      userId: userId,
+      teamId: teamId,
+      userGen: userGen,
+      teamGen: teamGen,
+    )) {
+      return updated;
+    }
+    _tasks = _tasks.map((t) => t.id == updated.id ? updated : t).toList();
+    final progress = await _session.progressRepository.getTeamProgress(teamId);
+    if (!_isSameTeamContext(
+      authEpoch: authEpoch,
+      userId: userId,
+      teamId: teamId,
+      userGen: userGen,
+      teamGen: teamGen,
+    )) {
+      return updated;
+    }
+    _progress = progress;
+    final reminders = await _session.notificationRepository.listNotifications();
+    if (_isSameUserContext(
+      authEpoch: authEpoch,
+      userId: userId,
+      userGen: userGen,
+    )) {
+      _reminders = reminders;
+    }
+    if (!_isDisposed) {
+      notifyListeners();
+    }
+    return updated;
+  }
+
   Future<SubmissionVersion> submitLink({
     required String milestoneId,
     required String url,
@@ -838,6 +966,86 @@ class WorkspaceController extends ChangeNotifier {
       notifyListeners();
     }
     return version;
+  }
+
+  Future<Uint8List?> downloadSubmissionFile({
+    required String milestoneId,
+    required String versionId,
+  }) async {
+    final team = _session.selectedTeam;
+    final user = _session.currentUser;
+    if (team == null || user == null) {
+      throw const ApiException(message: 'No active team selected.');
+    }
+    return _session.milestoneRepository.downloadSubmissionFile(
+      teamId: team.id,
+      milestoneId: milestoneId,
+      versionId: versionId,
+    );
+  }
+
+  Future<void> loadCalendarMonth(DateTime localMonth) async {
+    final team = _session.selectedTeam;
+    final user = _session.currentUser;
+    if (team == null || user == null || !user.isStudent) return;
+
+    final normalized = DateTime(localMonth.year, localMonth.month);
+    final userId = user.id;
+    final teamId = team.id;
+    final authEpoch = _session.authEpoch;
+    final userGen = _userGeneration;
+    final teamGen = _teamGeneration;
+    final calendarGen = ++_calendarGeneration;
+
+    _isCalendarLoading = true;
+    _calendarError = null;
+    notifyListeners();
+
+    try {
+      final startUtc = DateTime(normalized.year, normalized.month).toUtc();
+      final endUtc = DateTime(normalized.year, normalized.month + 1).toUtc();
+      final items = await _session.progressRepository.getTeamCalendar(
+        teamId: teamId,
+        startAt: startUtc,
+        endAt: endUtc,
+      );
+      if (!_isSameTeamContext(
+            authEpoch: authEpoch,
+            userId: userId,
+            teamId: teamId,
+            userGen: userGen,
+            teamGen: teamGen,
+          ) ||
+          _calendarGeneration != calendarGen) {
+        return;
+      }
+      _loadedCalendarMonth = normalized;
+      _monthCalendarItems = items;
+    } on ApiException catch (e) {
+      if (!_isSameTeamContext(
+            authEpoch: authEpoch,
+            userId: userId,
+            teamId: teamId,
+            userGen: userGen,
+            teamGen: teamGen,
+          ) ||
+          _calendarGeneration != calendarGen) {
+        return;
+      }
+      _calendarError = e.message;
+    } finally {
+      if (_isSameTeamContext(
+            authEpoch: authEpoch,
+            userId: userId,
+            teamId: teamId,
+            userGen: userGen,
+            teamGen: teamGen,
+          ) &&
+          _calendarGeneration == calendarGen) {
+        _isCalendarLoading = false;
+        notifyListeners();
+      }
+    }
   }
 
   Future<void> markReminderRead(String reminderId) async {
@@ -1004,6 +1212,14 @@ class WorkspaceController extends ChangeNotifier {
     final team = _session.selectedTeam;
     if (team == null) return 'Team member';
     return team.memberById(userId)?.displayName ?? 'Team member';
+  }
+
+  String? milestoneName(String? milestoneId) {
+    if (milestoneId == null) return null;
+    for (final m in _milestones) {
+      if (m.id == milestoneId) return m.name;
+    }
+    return null;
   }
 
   @override

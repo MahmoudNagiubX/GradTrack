@@ -1,6 +1,11 @@
+import 'dart:convert';
+import 'dart:typed_data';
+
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 
 import '../../core/motion/gt_motion.dart';
+import '../../core/storage/picked_file_helper.dart';
 import '../../core/theme/gt_colors.dart';
 import '../../core/theme/gt_theme.dart';
 import '../../data/models/task_models.dart';
@@ -577,4 +582,117 @@ class GtErrorState extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Shared verified private-download preview & Save-copy dialog for task
+/// attachments and milestone submission files.
+Future<void> showGtDownloadedFileDialog({
+  required BuildContext context,
+  required String filename,
+  required String mediaType,
+  required Uint8List bytes,
+  String saveDialogTitle = 'Save file copy',
+}) async {
+  final isImage = mediaType.startsWith('image/');
+  final isText =
+      mediaType == 'text/plain' || filename.toLowerCase().endsWith('.txt');
+  String? decodedText;
+  if (isText) {
+    final raw = utf8.decode(bytes, allowMalformed: true);
+    decodedText = raw.length > 6000
+        ? '${raw.substring(0, 6000)}\n…(truncated)'
+        : raw;
+  }
+
+  await showDialog<void>(
+    context: context,
+    builder: (dialogContext) => AlertDialog(
+      backgroundColor: GtColors.surfaceWhite,
+      title: Text(
+        filename,
+        maxLines: 2,
+        overflow: TextOverflow.ellipsis,
+        style: GtTheme.display(size: 17),
+      ),
+      content: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              '${PickedFileHelper.formatByteSize(bytes.length)} · $mediaType',
+              style: GtTheme.body(size: 12, color: GtColors.mutedInk),
+            ),
+            const SizedBox(height: 12),
+            if (isImage)
+              ClipRRect(
+                borderRadius: BorderRadius.circular(12),
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxHeight: 280),
+                  child: Image.memory(
+                    bytes,
+                    fit: BoxFit.contain,
+                    errorBuilder: (context, error, stackTrace) => Text(
+                      'Image preview unavailable for this file.',
+                      style: GtTheme.body(size: 13, color: GtColors.mutedInk),
+                    ),
+                  ),
+                ),
+              )
+            else if (decodedText != null)
+              Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: GtColors.offWhite,
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: GtColors.cardBorder),
+                ),
+                child: SelectableText(
+                  decodedText,
+                  style: GtTheme.body(size: 12),
+                ),
+              )
+            else
+              Container(
+                padding: const EdgeInsets.all(14),
+                decoration: BoxDecoration(
+                  color: GtColors.offWhite,
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: GtColors.cardBorder),
+                ),
+                child: Text(
+                  'Verified private download (${PickedFileHelper.formatByteSize(bytes.length)}). Use Save copy to export this file.',
+                  style: GtTheme.body(size: 13, color: GtColors.mutedInk),
+                ),
+              ),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () async {
+            try {
+              await FilePicker.saveFile(
+                dialogTitle: saveDialogTitle,
+                fileName: filename,
+                bytes: bytes,
+              );
+            } catch (_) {
+              if (!dialogContext.mounted) return;
+              ScaffoldMessenger.of(dialogContext).showSnackBar(
+                const SnackBar(
+                  content: Text('File save dialog is unavailable here.'),
+                ),
+              );
+            }
+          },
+          child: const Text('Save copy'),
+        ),
+        FilledButton(
+          onPressed: () => Navigator.pop(dialogContext),
+          child: const Text('Close'),
+        ),
+      ],
+    ),
+  );
 }

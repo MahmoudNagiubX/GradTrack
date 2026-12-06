@@ -56,7 +56,18 @@ class _FocusScreenState extends State<FocusScreen> {
     super.dispose();
   }
 
+  Future<void> _refresh() async {
+    setState(() => _error = null);
+    try {
+      await widget.workspace.refreshFocusSessions();
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      setState(() => _error = e.message);
+    }
+  }
+
   Future<void> _runAction(Future<void> Function() action) async {
+    if (_actionBusy) return;
     setState(() {
       _actionBusy = true;
       _error = null;
@@ -155,9 +166,13 @@ class _FocusScreenState extends State<FocusScreen> {
                                 );
                                 if (context.mounted) Navigator.pop(context);
                               } on ApiException catch (e) {
-                                setSheetState(() => sheetError = e.message);
+                                if (context.mounted) {
+                                  setSheetState(() => sheetError = e.message);
+                                }
                               } finally {
-                                setSheetState(() => starting = false);
+                                if (context.mounted) {
+                                  setSheetState(() => starting = false);
+                                }
                               }
                             },
                       child: starting
@@ -213,7 +228,7 @@ class _FocusScreenState extends State<FocusScreen> {
           appBar: AppBar(title: const Text('Focus session')),
           body: RefreshIndicator(
             color: GtColors.burgundy,
-            onRefresh: widget.workspace.refreshFocusSessions,
+            onRefresh: _refresh,
             child: ListView(
               padding: const EdgeInsets.fromLTRB(18, 8, 18, 28),
               children: [
@@ -303,6 +318,7 @@ class _FocusScreenState extends State<FocusScreen> {
                           width: double.infinity,
                           height: 52,
                           child: FilledButton(
+                            key: const Key('focus_start_button'),
                             onPressed: _actionBusy
                                 ? null
                                 : () => _runAction(
