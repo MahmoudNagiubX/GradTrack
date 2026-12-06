@@ -521,8 +521,8 @@ $env:GRADTRACK_DATABASE_URL = "postgresql+psycopg://gradtrack:gradtrack@localhos
 .\.venv\Scripts\python.exe -m pytest -m "not postgresql"
 .\.venv\Scripts\python.exe -m pytest
 .\.venv\Scripts\python.exe -m pip check
-.\.venv\Scripts\ruff.exe check app tests migrations
-.\.venv\Scripts\ruff.exe format --check app tests migrations
+.\.venv\Scripts\ruff.exe check app tests migrations ..\..\features
+.\.venv\Scripts\ruff.exe format --check app tests migrations ..\..\features
 ```
 
 On macOS or Linux, use:
@@ -532,10 +532,39 @@ export GRADTRACK_DATABASE_URL="postgresql+psycopg://gradtrack:gradtrack@localhos
 .venv/bin/python -m pytest -m "not postgresql"
 .venv/bin/python -m pytest
 .venv/bin/python -m pip check
-.venv/bin/ruff check app tests migrations
-.venv/bin/ruff format --check app tests migrations
+.venv/bin/ruff check app tests migrations ../../features
+.venv/bin/ruff format --check app tests migrations ../../features
 ```
 
 The auth and milestone-rule unit tests run without PostgreSQL. The full suite, including registration, login, token, disabled-user, team and milestone authorization, timezone persistence, database-constraint, and migration integration tests, requires the dedicated `gradtrack_test` PostgreSQL database. CI uses a separate ephemeral PostgreSQL 16 service and a synthetic auth secret.
 
-GitHub Actions runs the backend tests and lint/format checks on pushes and pull requests targeting `develop` or `main`, using an ephemeral PostgreSQL 16 service and retaining repository structure validation.
+The repository-level executable HTTP acceptance scenarios are in `features/backend_acceptance.feature`. They use Behave and synthetic accounts against a running FastAPI instance backed by PostgreSQL. Install their tools into the backend environment from the repository root with `python -m pip install -r requirements-acceptance.txt`, start the migrated API with a synthetic auth key and private upload directory, then run from the repository root:
+
+```powershell
+python -m behave features --format progress
+```
+
+The scenarios exercise registration/login and profile edits, team creation and membership, task completion, on-time and late milestone submissions, revision and review permissions, private file downloads, focus-session lifecycle, and notification read receipts. They are automated integration tests, not user research.
+
+Frontend checks run from their respective directories:
+
+```powershell
+cd src/mobile
+flutter pub get
+dart format --output=none --set-exit-if-changed lib test
+flutter analyze
+flutter test --coverage
+python tool/check_coverage.py
+flutter build apk --debug
+```
+
+```powershell
+cd src/web
+npm ci
+npm audit --audit-level=moderate
+npm run lint
+npm test -- --run --coverage
+npm run build
+```
+
+GitHub Actions runs separate backend, Flutter, React and repository checks for pushes to and pull requests targeting `develop` or `main`. Backend CI uses an ephemeral PostgreSQL 16 service and runs the executable HTTP acceptance scenarios. Flutter and React jobs retain coverage artifacts; their coverage gates are maintained in `src/mobile/tool/check_coverage.py` and `src/web/vite.config.ts`.

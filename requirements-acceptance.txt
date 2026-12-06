@@ -1,0 +1,3 @@
+# Executable acceptance scenarios for the backend's public HTTP API.
+behave==1.3.3
+pytest-cov==7.1.0
