@@ -1190,6 +1190,7 @@ void main() {
             ),
             findsOneWidget,
           );
+          expect(find.byKey(const Key('tasks_sparse_art')), findsOneWidget);
           expect(find.text('Team progress'), findsNothing);
         }
 
