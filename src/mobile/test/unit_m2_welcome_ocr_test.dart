@@ -561,6 +561,18 @@ void main() {
         expect(find.byType(AuthScreen), findsOneWidget);
         expect(find.text('Create your student workspace.'), findsOneWidget);
         expect(find.byKey(const Key('auth_scan_id_button')), findsOneWidget);
+        expect(
+          find.text('Use your university email and an 8-character password.'),
+          findsOneWidget,
+        );
+        expect(find.textContaining('16–128'), findsNothing);
+        expect(find.text('Optional university ID scan'), findsOneWidget);
+        expect(
+          find.text(
+            'Suggests your English name and student ID. Review both before saving; the image is not stored.',
+          ),
+          findsOneWidget,
+        );
 
         // 2. Back to Welcome -> I already have an account -> Sign in mode.
         await tester.tap(find.byKey(const Key('auth_open_welcome_button')));

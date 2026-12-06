@@ -834,6 +834,12 @@ void main() {
         expect(find.byType(GtEmptyState), findsOneWidget);
         expect(find.byType(GtEmptyIllustration), findsOneWidget);
         expect(find.text('No milestones yet'), findsOneWidget);
+        final emptyCard = tester.getRect(
+          find.byKey(const Key('gt_empty_state_card')),
+        );
+        expect(emptyCard.width, greaterThan(300));
+        expect(emptyCard.center.dy, greaterThan(400));
+        expect(emptyCard.center.dy, lessThan(750));
 
         await tester.pumpWidget(
           MediaQuery(
@@ -903,12 +909,15 @@ void main() {
           await tester.pump(const Duration(milliseconds: 950));
           expect(tester.takeException(), isNull);
 
+          expect(find.byType(GtCanvasBackdrop), findsOneWidget);
+          expect(find.text('PROJECT'), findsOneWidget);
+
           expect(find.byType(GtScreenTrackBackdrop), findsOneWidget);
           expect(find.byType(GtFeatureCard), findsOneWidget);
           expect(find.byType(GtProgressRing), findsOneWidget);
           expect(find.byType(GtStageTrack), findsOneWidget);
           expect(find.text('Supervisor assigned'), findsOneWidget);
-          expect(find.text('1 members'), findsOneWidget);
+          expect(find.text('1 member'), findsOneWidget);
 
           // Chronological ordering: Project Proposal -> UI Wireframes -> Hardware Integration.
           final proposalTop = tester

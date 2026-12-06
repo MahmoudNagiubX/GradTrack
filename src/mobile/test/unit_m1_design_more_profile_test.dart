@@ -660,6 +660,7 @@ void main() {
           find.byKey(const Key('more_tile_notifications')),
           findsOneWidget,
         );
+        expect(find.text('Alerts'), findsOneWidget);
         expect(find.byKey(const Key('more_tile_profile')), findsOneWidget);
 
         // 1. Team tile opens Team sheet with roster and leader-only Add button.
@@ -1129,6 +1130,7 @@ void main() {
         );
         await tester.pumpAndSettle();
         expect(tester.takeException(), isNull);
+        expect(find.byType(GtCanvasBackdrop), findsOneWidget);
 
         await tester.scrollUntilVisible(
           find.byKey(const Key('profile_copy_user_id_button')),
@@ -1222,12 +1224,14 @@ void main() {
           ),
         );
         await tester.pumpAndSettle();
+        expect(find.byType(GtCanvasBackdrop), findsOneWidget);
 
         await tester.tap(find.byIcon(Icons.grid_view_outlined));
         await tester.pumpAndSettle();
         expect(tester.takeException(), isNull);
+        expect(find.byType(GtCanvasBackdrop), findsWidgets);
         expect(find.byType(GtScreenTrackBackdrop), findsOneWidget);
-        expect(find.text('Notifications'), findsOneWidget);
+        expect(find.text('Alerts'), findsOneWidget);
 
         // Team sheet -> Add member validation & server add.
         await tester.tap(find.byKey(const Key('more_tile_team')));

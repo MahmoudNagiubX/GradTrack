@@ -1140,9 +1140,25 @@ void main() {
           expect(tester.takeException(), isNull);
 
           expect(find.byType(GtScreenTrackBackdrop), findsOneWidget);
+          expect(find.byType(GtCanvasBackdrop), findsOneWidget);
           expect(find.byType(GtProgressRing), findsOneWidget);
           expect(find.text('Prototype Sprint 1'), findsWidgets);
           expect(find.text('OVERDUE'), findsWidgets);
+          final titleBottom = tester
+              .getBottomLeft(
+                find.text(
+                  'Calibrate INA219 current & shunt voltage telemetry across dual ESP32 nodes',
+                ),
+              )
+              .dy;
+          expect(
+            tester.getTopLeft(find.text('OVERDUE')).dy,
+            greaterThanOrEqualTo(titleBottom),
+          );
+          expect(
+            tester.getTopLeft(find.byIcon(Icons.event_outlined).first).dy,
+            greaterThanOrEqualTo(titleBottom),
+          );
 
           await tester.tap(find.text('Board'));
           await tester.pumpAndSettle();
@@ -1309,6 +1325,50 @@ void main() {
         await tester.tap(find.text('Cancel'));
         await tester.pumpAndSettle();
         expect(find.text('Create team task'), findsNothing);
+      },
+    );
+
+    testWidgets(
+      'Sparse single-task list renders GtCanvasBackdrop without overflow at 412x915',
+      (tester) async {
+        tester.view.physicalSize = const Size(412, 915);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.reset);
+
+        final backend = _TasksFakeBackend();
+        backend.tasks.removeWhere((t) => t['id'] == 'task-2');
+        final session = _buildSession(backend);
+        await session.signIn(
+          email: 'lead@university.example',
+          password: 'valid_long_passphrase_2026',
+        );
+        final workspace = WorkspaceController(session);
+        await workspace.ensureLoaded();
+        addTearDown(() {
+          workspace.dispose();
+          session.dispose();
+        });
+
+        await tester.pumpWidget(
+          MediaQuery(
+            data: const MediaQueryData(
+              size: Size(412, 915),
+              disableAnimations: true,
+            ),
+            child: MaterialApp(
+              theme: GtTheme.light(),
+              home: Scaffold(
+                body: TasksScreen(session: session, workspace: workspace),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(tester.takeException(), isNull);
+        expect(find.byType(GtCanvasBackdrop), findsOneWidget);
+        expect(find.byType(GtScreenTrackBackdrop), findsOneWidget);
+        expect(find.text('Wire INA219 current sensor'), findsOneWidget);
       },
     );
   });

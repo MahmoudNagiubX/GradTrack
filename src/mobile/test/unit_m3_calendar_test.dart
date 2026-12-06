@@ -592,6 +592,7 @@ void main() {
           expect(tester.takeException(), isNull);
 
           expect(find.byType(GtScreenTrackBackdrop), findsOneWidget);
+          expect(find.byType(GtCanvasBackdrop), findsOneWidget);
           expect(find.text('Milestone'), findsWidgets);
           expect(find.text('Task'), findsWidgets);
           expect(find.text('Reminder'), findsOneWidget);
@@ -603,6 +604,12 @@ void main() {
             find.text('Foreign team reminder should stay hidden'),
             findsNothing,
           );
+
+          await tester.tap(find.byKey(const Key('calendar_mode_agenda')));
+          await tester.pumpAndSettle();
+          expect(tester.takeException(), isNull);
+          await tester.tap(find.byKey(const Key('calendar_mode_month')));
+          await tester.pumpAndSettle();
         }
 
         // Filter to Reminders only and tap reminder -> opens linked TaskDetailSheet.
