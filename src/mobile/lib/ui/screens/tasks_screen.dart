@@ -353,6 +353,24 @@ class TasksScreenState extends State<TasksScreen> {
                       },
                     ),
                   ),
+                  if (_mode == TasksTabMode.myTasks && myTasks.length == 1)
+                    Padding(
+                      key: const Key('tasks_sparse_art'),
+                      padding: const EdgeInsets.only(top: 20, bottom: 12),
+                      child: Center(
+                        child: IgnorePointer(
+                          child: ExcludeSemantics(
+                            child: GtRiseIn(
+                              delay: const Duration(milliseconds: 90),
+                              child: const GtEmptyIllustration(
+                                kind: GtEmptyArtKind.tasks,
+                                size: 142,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
                 ],
               ),
             ),
