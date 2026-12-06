@@ -376,219 +376,238 @@ class _CalendarScreenState extends State<CalendarScreen> {
                         .toList(growable: false))
             : agendaEntries;
 
-        return RefreshIndicator(
-          color: GtColors.burgundy,
-          onRefresh: _handleRefresh,
-          child: ListView(
-            padding: const EdgeInsets.fromLTRB(18, 12, 18, 28),
-            children: [
-              Stack(
-                clipBehavior: Clip.none,
+        return Stack(
+          children: [
+            const Positioned.fill(
+              child: GtCanvasBackdrop(variant: GtCanvasVariant.calendar),
+            ),
+            RefreshIndicator(
+              color: GtColors.burgundy,
+              onRefresh: _handleRefresh,
+              child: ListView(
+                padding: const EdgeInsets.fromLTRB(18, 14, 18, 28),
                 children: [
-                  const Positioned(
-                    top: -12,
-                    left: -18,
-                    right: -18,
-                    child: GtScreenTrackBackdrop(
-                      variant: GtBackdropVariant.calendar,
-                      height: 78,
-                    ),
-                  ),
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                  Stack(
+                    clipBehavior: Clip.none,
                     children: [
-                      GtRiseIn(
-                        child: Padding(
-                          padding: const EdgeInsets.only(top: 2, bottom: 10),
-                          child: Text(
-                            'Calendar',
-                            style: GtTheme.display(size: 24),
-                          ),
+                      const Positioned(
+                        top: -14,
+                        left: -18,
+                        right: -18,
+                        child: GtScreenTrackBackdrop(
+                          variant: GtBackdropVariant.calendar,
+                          height: 82,
                         ),
+                      ),
+                      Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          GtRiseIn(
+                            child: Padding(
+                              padding: const EdgeInsets.only(
+                                top: 2,
+                                bottom: 10,
+                              ),
+                              child: Text(
+                                'Calendar',
+                                style: GtTheme.display(size: 24),
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
                     ],
                   ),
-                ],
-              ),
-              _CalendarModeBar(
-                mode: _mode,
-                onSelect: (m) => setState(() => _mode = m),
-              ),
-              const SizedBox(height: 8),
-              SingleChildScrollView(
-                key: const Key('calendar_filter_scroll'),
-                scrollDirection: Axis.horizontal,
-                child: Row(
-                  children: [
-                    _CalendarFilterPill(
-                      key: const Key('calendar_filter_all'),
-                      label: 'All',
-                      selected: _filter == 'all',
-                      onTap: () => setState(() => _filter = 'all'),
+                  _CalendarModeBar(
+                    mode: _mode,
+                    onSelect: (m) => setState(() => _mode = m),
+                  ),
+                  const SizedBox(height: 10),
+                  SingleChildScrollView(
+                    key: const Key('calendar_filter_scroll'),
+                    scrollDirection: Axis.horizontal,
+                    child: Row(
+                      children: [
+                        Padding(
+                          padding: const EdgeInsets.only(right: 6),
+                          child: _CalendarFilterPill(
+                            key: const Key('calendar_filter_all'),
+                            label: 'All',
+                            selected: _filter == 'all',
+                            onTap: () => setState(() => _filter = 'all'),
+                          ),
+                        ),
+                        Padding(
+                          padding: const EdgeInsets.only(right: 6),
+                          child: _CalendarFilterPill(
+                            key: const Key('calendar_filter_milestone'),
+                            label: 'Milestones',
+                            icon: Icons.flag_outlined,
+                            selected: _filter == 'milestone',
+                            onTap: () => setState(() => _filter = 'milestone'),
+                          ),
+                        ),
+                        Padding(
+                          padding: const EdgeInsets.only(right: 6),
+                          child: _CalendarFilterPill(
+                            key: const Key('calendar_filter_task'),
+                            label: 'Tasks',
+                            icon: Icons.check_box_outlined,
+                            selected: _filter == 'task',
+                            onTap: () => setState(() => _filter = 'task'),
+                          ),
+                        ),
+                        _CalendarFilterPill(
+                          key: const Key('calendar_filter_reminder'),
+                          label: 'Reminders',
+                          icon: Icons.notifications_active_outlined,
+                          selected: _filter == 'reminder',
+                          onTap: () => setState(() => _filter = 'reminder'),
+                        ),
+                      ],
                     ),
-                    _CalendarFilterPill(
-                      key: const Key('calendar_filter_milestone'),
-                      label: 'Milestones',
-                      icon: Icons.flag_outlined,
-                      selected: _filter == 'milestone',
-                      onTap: () => setState(() => _filter = 'milestone'),
+                  ),
+                  if (_mode == _CalendarMode.month) ...[
+                    const SizedBox(height: 10),
+                    GtRiseIn(
+                      delay: const Duration(milliseconds: 45),
+                      child: _MonthGridCard(
+                        focusedMonth: _focusedMonth,
+                        isLoading: widget.workspace.isCalendarLoading,
+                        selectedDay: _selectedDay,
+                        entries: monthEntries,
+                        onPrevious: () => _selectMonth(
+                          DateTime(_focusedMonth.year, _focusedMonth.month - 1),
+                        ),
+                        onNext: () => _selectMonth(
+                          DateTime(_focusedMonth.year, _focusedMonth.month + 1),
+                        ),
+                        onToday: _jumpToToday,
+                        onSelectDay: (day) {
+                          setState(() {
+                            if (_selectedDay != null &&
+                                _selectedDay!.year == day.year &&
+                                _selectedDay!.month == day.month &&
+                                _selectedDay!.day == day.day) {
+                              _selectedDay = null;
+                            } else {
+                              _selectedDay = day;
+                            }
+                          });
+                        },
+                      ),
                     ),
-                    _CalendarFilterPill(
-                      key: const Key('calendar_filter_task'),
-                      label: 'Tasks',
-                      icon: Icons.check_box_outlined,
-                      selected: _filter == 'task',
-                      onTap: () => setState(() => _filter = 'task'),
-                    ),
-                    _CalendarFilterPill(
-                      key: const Key('calendar_filter_reminder'),
-                      label: 'Reminders',
-                      icon: Icons.notifications_active_outlined,
-                      selected: _filter == 'reminder',
-                      onTap: () => setState(() => _filter = 'reminder'),
+                    if (widget.workspace.calendarError != null) ...[
+                      const SizedBox(height: 8),
+                      GtErrorBanner(
+                        message: widget.workspace.calendarError!,
+                        retryLabel: 'Retry month',
+                        onRetry: () =>
+                            widget.workspace.loadCalendarMonth(_focusedMonth),
+                      ),
+                    ],
+                    if (_selectedDay != null) ...[
+                      const SizedBox(height: 10),
+                      _SelectedDayHeader(
+                        day: _selectedDay!,
+                        count: visibleEntries.length,
+                        onClear: () => setState(() => _selectedDay = null),
+                      ),
+                    ] else if (visibleEntries.isNotEmpty) ...[
+                      const SizedBox(height: 10),
+                      Text(
+                        '${visibleEntries.length} ${visibleEntries.length == 1 ? 'item' : 'items'}',
+                        style: GtTheme.body(
+                          size: 12,
+                          weight: FontWeight.w700,
+                          color: GtColors.mutedInk,
+                          letterSpacing: 1.1,
+                        ),
+                      ),
+                    ],
+                  ] else ...[
+                    const SizedBox(height: 10),
+                    Text(
+                      '${visibleEntries.length} ${visibleEntries.length == 1 ? 'item' : 'items'}',
+                      style: GtTheme.body(
+                        size: 12,
+                        weight: FontWeight.w700,
+                        color: GtColors.mutedInk,
+                        letterSpacing: 1.1,
+                      ),
                     ),
                   ],
-                ),
-              ),
-              if (_mode == _CalendarMode.month) ...[
-                const SizedBox(height: 10),
-                GtRiseIn(
-                  delay: const Duration(milliseconds: 45),
-                  child: _MonthGridCard(
-                    focusedMonth: _focusedMonth,
-                    isLoading: widget.workspace.isCalendarLoading,
-                    selectedDay: _selectedDay,
-                    entries: monthEntries,
-                    onPrevious: () => _selectMonth(
-                      DateTime(_focusedMonth.year, _focusedMonth.month - 1),
-                    ),
-                    onNext: () => _selectMonth(
-                      DateTime(_focusedMonth.year, _focusedMonth.month + 1),
-                    ),
-                    onToday: _jumpToToday,
-                    onSelectDay: (day) {
-                      setState(() {
-                        if (_selectedDay != null &&
-                            _selectedDay!.year == day.year &&
-                            _selectedDay!.month == day.month &&
-                            _selectedDay!.day == day.day) {
-                          _selectedDay = null;
-                        } else {
-                          _selectedDay = day;
-                        }
-                      });
-                    },
-                  ),
-                ),
-                if (widget.workspace.calendarError != null) ...[
                   const SizedBox(height: 8),
-                  GtErrorBanner(
-                    message: widget.workspace.calendarError!,
-                    retryLabel: 'Retry month',
-                    onRetry: () =>
-                        widget.workspace.loadCalendarMonth(_focusedMonth),
-                  ),
-                ],
-                if (_selectedDay != null) ...[
-                  const SizedBox(height: 10),
-                  _SelectedDayHeader(
-                    day: _selectedDay!,
-                    count: visibleEntries.length,
-                    onClear: () => setState(() => _selectedDay = null),
-                  ),
-                ] else if (visibleEntries.isNotEmpty) ...[
-                  const SizedBox(height: 10),
-                  Text(
-                    '${visibleEntries.length} ${visibleEntries.length == 1 ? 'item' : 'items'}',
-                    style: GtTheme.body(
-                      size: 11.5,
-                      weight: FontWeight.w700,
-                      color: GtColors.mutedInk,
-                      letterSpacing: 1.15,
+                  AnimatedSwitcher(
+                    duration: GtMotion.durationOrZero(
+                      context,
+                      GtMotion.standardDuration,
                     ),
+                    switchInCurve: GtMotion.standard,
+                    switchOutCurve: GtMotion.standard,
+                    child: visibleEntries.isEmpty
+                        ? GtEmptyState(
+                            key: ValueKey(
+                              'cal_empty_${_mode.name}_${_selectedDay?.toIso8601String() ?? _filter}',
+                            ),
+                            illustration: const GtEmptyIllustration(
+                              kind: GtEmptyArtKind.calendar,
+                              size: 78,
+                            ),
+                            title: _selectedDay != null
+                                ? 'Nothing due on this date'
+                                : 'No scheduled items',
+                            message: _selectedDay != null
+                                ? 'Tap another day or show the whole month.'
+                                : 'Nothing scheduled here.',
+                            actionLabel: _selectedDay != null
+                                ? 'Show whole month'
+                                : null,
+                            onAction: _selectedDay != null
+                                ? () => setState(() => _selectedDay = null)
+                                : null,
+                          )
+                        : Column(
+                            key: ValueKey(
+                              'cal_list_${_mode.name}_${_selectedDay?.toIso8601String() ?? _filter}',
+                            ),
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: List.generate(visibleEntries.length, (i) {
+                              final entry = visibleEntries[i];
+                              final card = Padding(
+                                padding: const EdgeInsets.only(bottom: 8),
+                                child: switch (entry) {
+                                  _CalendarItemEntry(:final item) =>
+                                    _CalendarItemCard(
+                                      item: item,
+                                      assigneeName: item is CalendarTaskItem
+                                          ? widget.workspace.memberName(
+                                              item.assigneeId,
+                                            )
+                                          : null,
+                                      onTap: () => _openCalendarItem(item),
+                                    ),
+                                  _CalendarReminderEntry(:final reminder) =>
+                                    _CalendarReminderCard(
+                                      reminder: reminder,
+                                      onTap: () => _openReminder(reminder),
+                                    ),
+                                },
+                              );
+                              return i < 4
+                                  ? GtRiseIn(
+                                      delay: Duration(milliseconds: 35 * i),
+                                      offsetY: 8,
+                                      child: card,
+                                    )
+                                  : card;
+                            }),
+                          ),
                   ),
                 ],
-              ] else ...[
-                const SizedBox(height: 10),
-                Text(
-                  '${visibleEntries.length} ${visibleEntries.length == 1 ? 'item' : 'items'}',
-                  style: GtTheme.body(
-                    size: 11.5,
-                    weight: FontWeight.w700,
-                    color: GtColors.mutedInk,
-                    letterSpacing: 1.15,
-                  ),
-                ),
-              ],
-              const SizedBox(height: 8),
-              AnimatedSwitcher(
-                duration: GtMotion.durationOrZero(
-                  context,
-                  GtMotion.standardDuration,
-                ),
-                switchInCurve: GtMotion.standard,
-                switchOutCurve: GtMotion.standard,
-                child: visibleEntries.isEmpty
-                    ? GtEmptyState(
-                        key: ValueKey(
-                          'cal_empty_${_mode.name}_${_selectedDay?.toIso8601String() ?? _filter}',
-                        ),
-                        illustration: const GtEmptyIllustration(
-                          kind: GtEmptyArtKind.calendar,
-                          size: 78,
-                        ),
-                        title: _selectedDay != null
-                            ? 'Nothing due on this date'
-                            : 'No scheduled items',
-                        message: _selectedDay != null
-                            ? 'Tap another day or show the whole month.'
-                            : 'Milestones, task dates, and reminders appear here.',
-                        actionLabel: _selectedDay != null
-                            ? 'Show whole month'
-                            : null,
-                        onAction: _selectedDay != null
-                            ? () => setState(() => _selectedDay = null)
-                            : null,
-                      )
-                    : Column(
-                        key: ValueKey(
-                          'cal_list_${_mode.name}_${_selectedDay?.toIso8601String() ?? _filter}',
-                        ),
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: List.generate(visibleEntries.length, (i) {
-                          final entry = visibleEntries[i];
-                          final card = Padding(
-                            padding: const EdgeInsets.only(bottom: 8),
-                            child: switch (entry) {
-                              _CalendarItemEntry(:final item) =>
-                                _CalendarItemCard(
-                                  item: item,
-                                  assigneeName: item is CalendarTaskItem
-                                      ? widget.workspace.memberName(
-                                          item.assigneeId,
-                                        )
-                                      : null,
-                                  onTap: () => _openCalendarItem(item),
-                                ),
-                              _CalendarReminderEntry(:final reminder) =>
-                                _CalendarReminderCard(
-                                  reminder: reminder,
-                                  onTap: () => _openReminder(reminder),
-                                ),
-                            },
-                          );
-                          return i < 4
-                              ? GtRiseIn(
-                                  delay: Duration(milliseconds: 35 * i),
-                                  offsetY: 8,
-                                  child: card,
-                                )
-                              : card;
-                        }),
-                      ),
               ),
-            ],
-          ),
+            ),
+          ],
         );
       },
     );
@@ -719,7 +738,7 @@ class _CalendarFilterPill extends StatelessWidget {
         borderRadius: BorderRadius.circular(GtTheme.radiusPill),
         child: AnimatedContainer(
           duration: GtMotion.durationOrZero(context, GtMotion.microDuration),
-          padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+          padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6.5),
           decoration: BoxDecoration(
             color: selected ? GtColors.softBlush : GtColors.surfaceWhite,
             borderRadius: BorderRadius.circular(GtTheme.radiusPill),
@@ -734,15 +753,15 @@ class _CalendarFilterPill extends StatelessWidget {
               if (icon != null) ...[
                 Icon(
                   icon,
-                  size: 13,
+                  size: 14,
                   color: selected ? GtColors.burgundy : GtColors.mutedInk,
                 ),
-                const SizedBox(width: 3.5),
+                const SizedBox(width: 4),
               ],
               Text(
                 label,
                 style: GtTheme.body(
-                  size: 12,
+                  size: 12.5,
                   weight: selected ? FontWeight.w700 : FontWeight.w600,
                   color: selected ? GtColors.burgundy : GtColors.mutedInk,
                 ),
@@ -940,7 +959,7 @@ class _MonthGridCard extends StatelessWidget {
                       child: Text(
                         label,
                         style: GtTheme.body(
-                          size: 11,
+                          size: 12,
                           weight: FontWeight.w700,
                           color: GtColors.mutedInk,
                         ),
@@ -957,7 +976,7 @@ class _MonthGridCard extends StatelessWidget {
             itemCount: cellCount,
             gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
               crossAxisCount: 7,
-              mainAxisExtent: 40,
+              mainAxisExtent: 42,
             ),
             itemBuilder: (context, index) {
               final dayNum = index - leadingBlank + 1;
@@ -1005,7 +1024,7 @@ class _MonthGridCard extends StatelessWidget {
                       Text(
                         '$dayNum',
                         style: GtTheme.body(
-                          size: 12.5,
+                          size: 13,
                           weight: isSelected || isToday
                               ? FontWeight.w700
                               : FontWeight.w500,
@@ -1109,7 +1128,7 @@ class _LegendItem extends StatelessWidget {
         Text(
           label,
           style: GtTheme.body(
-            size: 11.5,
+            size: 12,
             weight: FontWeight.w500,
             color: GtColors.mutedInk,
           ),
@@ -1165,10 +1184,17 @@ class _CalendarItemCard extends StatelessWidget {
         onTap: onTap,
         borderRadius: BorderRadius.circular(18),
         child: Container(
-          padding: const EdgeInsets.fromLTRB(10, 9, 12, 9),
+          padding: const EdgeInsets.fromLTRB(10, 10, 12, 10),
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(18),
             border: Border.all(color: GtColors.cardBorder),
+            boxShadow: [
+              BoxShadow(
+                color: GtColors.ink.withValues(alpha: 0.05),
+                blurRadius: 12,
+                offset: const Offset(0, 4),
+              ),
+            ],
           ),
           child: IntrinsicHeight(
             child: Row(
@@ -1185,8 +1211,8 @@ class _CalendarItemCard extends StatelessWidget {
                 const SizedBox(width: 10),
                 Center(
                   child: Container(
-                    width: 44,
-                    padding: const EdgeInsets.symmetric(vertical: 4),
+                    width: 48,
+                    padding: const EdgeInsets.symmetric(vertical: 5),
                     decoration: BoxDecoration(
                       color: dateBoxBg,
                       borderRadius: BorderRadius.circular(11),
@@ -1205,7 +1231,7 @@ class _CalendarItemCard extends StatelessWidget {
                         Text(
                           DateFormat('MMM').format(local).toUpperCase(),
                           style: GtTheme.body(
-                            size: 9.5,
+                            size: 11,
                             weight: FontWeight.w700,
                             color: dateBoxFg,
                           ),
@@ -1224,33 +1250,27 @@ class _CalendarItemCard extends StatelessWidget {
                         crossAxisAlignment: CrossAxisAlignment.center,
                         children: [
                           Expanded(
-                            child: Wrap(
-                              spacing: 6,
-                              runSpacing: 4,
-                              crossAxisAlignment: WrapCrossAlignment.center,
-                              children: [
-                                GtStatusChip(
-                                  label: isMilestone ? 'Milestone' : 'Task',
-                                  foreground: isMilestone
-                                      ? GtColors.burgundy
-                                      : GtColors.statusNavy,
-                                  background: isMilestone
-                                      ? GtColors.softBlush
-                                      : GtColors.statusBlueBg,
-                                  icon: isMilestone
-                                      ? Icons.flag_outlined
-                                      : Icons.check_box_outlined,
-                                ),
-                                if (isUrgent)
-                                  const GtLateBadge(label: 'OVERDUE'),
-                              ],
+                            child: Align(
+                              alignment: Alignment.centerLeft,
+                              child: GtStatusChip(
+                                label: isMilestone ? 'Milestone' : 'Task',
+                                foreground: isMilestone
+                                    ? GtColors.burgundy
+                                    : GtColors.statusNavy,
+                                background: isMilestone
+                                    ? GtColors.softBlush
+                                    : GtColors.statusBlueBg,
+                                icon: isMilestone
+                                    ? Icons.flag_outlined
+                                    : Icons.check_box_outlined,
+                              ),
                             ),
                           ),
                           const SizedBox(width: 8),
                           Text(
                             DateFormat('HH:mm').format(local),
                             style: GtTheme.body(
-                              size: 12,
+                              size: 12.5,
                               weight: FontWeight.w600,
                               color: GtColors.mutedInk,
                               tabular: true,
@@ -1258,31 +1278,36 @@ class _CalendarItemCard extends StatelessWidget {
                           ),
                         ],
                       ),
-                      const SizedBox(height: 4),
+                      const SizedBox(height: 5),
                       Text(
                         item.title,
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
-                        style: GtTheme.body(
-                          size: 14.5,
-                          weight: FontWeight.w600,
-                        ),
+                        style: GtTheme.body(size: 15, weight: FontWeight.w600),
                       ),
-                      const SizedBox(height: 3),
+                      const SizedBox(height: 5),
                       if (milestone != null)
-                        Text(
-                          milestone.deadlineStatus == DeadlineStatus.dueSoon
-                              ? '${milestone.reviewStatus.label} · Due soon'
-                              : milestone.reviewStatus.label,
-                          style: GtTheme.body(
-                            size: 12,
-                            color: isUrgent
-                                ? GtColors.supportingRed
-                                : GtColors.mutedInk,
-                            weight: isUrgent
-                                ? FontWeight.w600
-                                : FontWeight.w400,
-                          ),
+                        Wrap(
+                          spacing: 8,
+                          runSpacing: 4,
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          children: [
+                            Text(
+                              milestone.deadlineStatus == DeadlineStatus.dueSoon
+                                  ? '${milestone.reviewStatus.label} · Due soon'
+                                  : milestone.reviewStatus.label,
+                              style: GtTheme.body(
+                                size: 12.5,
+                                color: isUrgent
+                                    ? GtColors.supportingRed
+                                    : GtColors.mutedInk,
+                                weight: isUrgent
+                                    ? FontWeight.w600
+                                    : FontWeight.w500,
+                              ),
+                            ),
+                            if (isUrgent) const GtLateBadge(label: 'OVERDUE'),
+                          ],
                         )
                       else if (task != null)
                         Wrap(
@@ -1297,7 +1322,7 @@ class _CalendarItemCard extends StatelessWidget {
                             Text(
                               task.status.label,
                               style: GtTheme.body(
-                                size: 12,
+                                size: 12.5,
                                 weight: FontWeight.w600,
                                 color: GtColors.mutedInk,
                               ),
@@ -1306,19 +1331,20 @@ class _CalendarItemCard extends StatelessWidget {
                                 assigneeName!.isNotEmpty) ...[
                               GtInitialsAvatar(
                                 displayName: assigneeName!,
-                                size: 16,
+                                size: 20,
                                 background: GtColors.softBlush,
                                 foreground: GtColors.burgundy,
-                                fontSize: 7.5,
+                                fontSize: 9.5,
                               ),
                               Text(
                                 assigneeName!,
                                 style: GtTheme.body(
-                                  size: 12,
+                                  size: 12.5,
                                   color: GtColors.mutedInk,
                                 ),
                               ),
                             ],
+                            if (isUrgent) const GtLateBadge(label: 'OVERDUE'),
                           ],
                         ),
                     ],
@@ -1364,7 +1390,7 @@ class _CalendarReminderCard extends StatelessWidget {
         onTap: onTap,
         borderRadius: BorderRadius.circular(18),
         child: Container(
-          padding: const EdgeInsets.fromLTRB(10, 9, 12, 9),
+          padding: const EdgeInsets.fromLTRB(10, 10, 12, 10),
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(18),
             border: Border.all(
@@ -1372,6 +1398,13 @@ class _CalendarReminderCard extends StatelessWidget {
                   ? GtColors.cardBorder
                   : accentColor.withValues(alpha: 0.35),
             ),
+            boxShadow: [
+              BoxShadow(
+                color: GtColors.ink.withValues(alpha: 0.05),
+                blurRadius: 12,
+                offset: const Offset(0, 4),
+              ),
+            ],
           ),
           child: IntrinsicHeight(
             child: Row(
@@ -1388,8 +1421,8 @@ class _CalendarReminderCard extends StatelessWidget {
                 const SizedBox(width: 10),
                 Center(
                   child: Container(
-                    width: 44,
-                    padding: const EdgeInsets.symmetric(vertical: 4),
+                    width: 48,
+                    padding: const EdgeInsets.symmetric(vertical: 5),
                     decoration: BoxDecoration(
                       color: badgeBg,
                       borderRadius: BorderRadius.circular(11),
@@ -1408,7 +1441,7 @@ class _CalendarReminderCard extends StatelessWidget {
                         Text(
                           DateFormat('MMM').format(local).toUpperCase(),
                           style: GtTheme.body(
-                            size: 9.5,
+                            size: 11,
                             weight: FontWeight.w700,
                             color: badgeFg,
                           ),
@@ -1454,7 +1487,7 @@ class _CalendarReminderCard extends StatelessWidget {
                           Text(
                             DateFormat('HH:mm').format(local),
                             style: GtTheme.body(
-                              size: 12,
+                              size: 12.5,
                               weight: FontWeight.w600,
                               color: GtColors.mutedInk,
                               tabular: true,
@@ -1462,15 +1495,12 @@ class _CalendarReminderCard extends StatelessWidget {
                           ),
                         ],
                       ),
-                      const SizedBox(height: 4),
+                      const SizedBox(height: 5),
                       Text(
                         reminder.title,
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
-                        style: GtTheme.body(
-                          size: 14.5,
-                          weight: FontWeight.w600,
-                        ),
+                        style: GtTheme.body(size: 15, weight: FontWeight.w600),
                       ),
                     ],
                   ),

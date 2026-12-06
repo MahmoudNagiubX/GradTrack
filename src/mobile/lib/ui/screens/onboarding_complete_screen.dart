@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../../core/motion/gt_motion.dart';
 import '../../core/theme/gt_colors.dart';
 import '../../core/theme/gt_theme.dart';
+import '../widgets/gt_animations.dart';
 import '../widgets/gt_states.dart';
 
 /// A25 Onboarding complete celebration screen (`m_ready.dc.html`).
@@ -119,37 +120,55 @@ class _OnboardingCompleteScreenState extends State<OnboardingCompleteScreen>
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(
-                          'ALL SET',
-                          style: GtTheme.body(
-                            size: 12,
-                            weight: FontWeight.w700,
-                            color: GtColors.burgundy,
-                            letterSpacing: 1.6,
+                        GtRiseIn(
+                          delay: const Duration(milliseconds: 220),
+                          child: Text(
+                            'ALL SET',
+                            style: GtTheme.body(
+                              size: 12,
+                              weight: FontWeight.w700,
+                              color: GtColors.burgundy,
+                              letterSpacing: 1.6,
+                            ),
                           ),
                         ),
                         const SizedBox(height: 8),
-                        Text(
-                          'You\'re ready, $firstName!',
-                          style: GtTheme.display(size: 32, height: 1.1),
+                        GtRiseIn(
+                          delay: const Duration(milliseconds: 280),
+                          child: Text(
+                            'You\'re ready, $firstName!',
+                            style: GtTheme.display(size: 32, height: 1.1),
+                          ),
                         ),
                         const SizedBox(height: 8),
-                        Text(
-                          'Your account is active and you\'re part of ${widget.teamName}.',
-                          style: GtTheme.body(
-                            size: 15,
-                            color: GtColors.mutedInk,
-                            height: 1.48,
+                        GtRiseIn(
+                          delay: const Duration(milliseconds: 340),
+                          child: Text(
+                            'Your profile is ready and you\'re part of ${widget.teamName}.',
+                            style: GtTheme.body(
+                              size: 15,
+                              color: GtColors.mutedInk,
+                              height: 1.48,
+                            ),
                           ),
                         ),
                         const SizedBox(height: 18),
-                        const _CheckRow(label: 'Account created'),
+                        const GtRiseIn(
+                          delay: Duration(milliseconds: 400),
+                          child: _CheckRow(label: 'Account created'),
+                        ),
                         const SizedBox(height: 10),
-                        const _CheckRow(label: 'Workspace verified'),
+                        const GtRiseIn(
+                          delay: Duration(milliseconds: 470),
+                          child: _CheckRow(label: 'Profile ready'),
+                        ),
                         const SizedBox(height: 10),
-                        _CheckRow(
-                          label: 'Joined ${widget.teamName}',
-                          badge: widget.isTeamLeader ? 'Team Lead' : 'Member',
+                        GtRiseIn(
+                          delay: const Duration(milliseconds: 540),
+                          child: _CheckRow(
+                            label: 'Joined ${widget.teamName}',
+                            badge: widget.isTeamLeader ? 'Team Lead' : 'Member',
+                          ),
                         ),
                       ],
                     ),
@@ -269,6 +288,31 @@ class _ReadyBurgundyHeaderPainter extends CustomPainter {
       )
       ..close();
     canvas.drawPath(p, Paint()..color = GtColors.burgundy);
+    final arc = Path()
+      ..moveTo(-20, size.height * 0.84)
+      ..cubicTo(
+        size.width * 0.16,
+        size.height * 0.66,
+        size.width * 0.30,
+        size.height * 0.96,
+        size.width * 0.52,
+        size.height * 0.78,
+      )
+      ..cubicTo(
+        size.width * 0.76,
+        size.height * 0.56,
+        size.width * 0.92,
+        size.height * 0.58,
+        size.width + 24,
+        size.height * 0.68,
+      );
+    canvas.drawPath(
+      arc,
+      Paint()
+        ..color = GtColors.offWhite.withValues(alpha: 0.2)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.5,
+    );
   }
 
   @override

@@ -181,7 +181,7 @@ class _EditProfileSheetState extends State<_EditProfileSheet> {
                               Text(
                                 'ACCOUNT PROFILE',
                                 style: GtTheme.body(
-                                  size: 10.5,
+                                  size: 11.5,
                                   weight: FontWeight.w700,
                                   color: GtColors.burgundy,
                                   letterSpacing: 1.2,
@@ -373,7 +373,7 @@ class _SheetSectionLabel extends StatelessWidget {
     return Text(
       label,
       style: GtTheme.body(
-        size: 11,
+        size: 12,
         weight: FontWeight.w700,
         color: GtColors.mutedInk,
         letterSpacing: 1.1,
@@ -522,415 +522,443 @@ class _ProfileDetailScreenState extends State<ProfileDetailScreen> {
 
         return Scaffold(
           backgroundColor: GtColors.offWhite,
-          body: SafeArea(
-            child: Column(
-              children: [
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 14, 16, 10),
-                  child: Row(
-                    children: [
-                      _SquareIconButton(
-                        icon: Icons.chevron_left_rounded,
-                        tooltip: 'Back',
-                        onTap: () => Navigator.of(context).pop(),
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Text(
-                          'Profile',
-                          style: GtTheme.display(
-                            size: 20,
-                            weight: FontWeight.w700,
+          body: Stack(
+            children: [
+              const Positioned.fill(
+                child: GtCanvasBackdrop(variant: GtCanvasVariant.profile),
+              ),
+              SafeArea(
+                child: Column(
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(18, 14, 18, 10),
+                      child: Row(
+                        children: [
+                          _SquareIconButton(
+                            icon: Icons.chevron_left_rounded,
+                            tooltip: 'Back',
+                            onTap: () => Navigator.of(context).pop(),
                           ),
-                        ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Text(
+                              'Profile',
+                              style: GtTheme.display(
+                                size: 20,
+                                weight: FontWeight.w700,
+                              ),
+                            ),
+                          ),
+                          _SquareIconButton(
+                            key: const Key('profile_edit_button'),
+                            icon: Icons.edit_outlined,
+                            tooltip: 'Edit profile',
+                            onTap: () => showEditProfileSheet(
+                              context,
+                              session: widget.session,
+                              user: user,
+                            ),
+                          ),
+                        ],
                       ),
-                      _SquareIconButton(
-                        key: const Key('profile_edit_button'),
-                        icon: Icons.edit_outlined,
-                        tooltip: 'Edit profile',
-                        onTap: () => showEditProfileSheet(
-                          context,
-                          session: widget.session,
-                          user: user,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                Expanded(
-                  child: ListView(
-                    padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
-                    children: [
-                      GtRiseIn(
-                        child: GtFeatureCard(
-                          padding: const EdgeInsets.fromLTRB(18, 18, 18, 16),
-                          child: Column(
-                            children: [
-                              Container(
-                                padding: const EdgeInsets.all(2.5),
-                                decoration: BoxDecoration(
-                                  shape: BoxShape.circle,
-                                  border: Border.all(
-                                    color: GtColors.surfaceWhite,
-                                    width: 2.5,
-                                  ),
-                                ),
-                                child:
-                                    avatarBytes != null &&
-                                        avatarBytes.isNotEmpty
-                                    ? ClipOval(
-                                        child: Image.memory(
-                                          avatarBytes,
-                                          width: 72,
-                                          height: 72,
-                                          fit: BoxFit.cover,
-                                          errorBuilder: (_, _, _) =>
-                                              GtInitialsAvatar(
-                                                displayName: user.displayName,
-                                                size: 72,
-                                                background:
-                                                    GtColors.deepBurgundy,
-                                              ),
-                                        ),
-                                      )
-                                    : GtInitialsAvatar(
-                                        displayName: user.displayName,
-                                        size: 72,
-                                        background: GtColors.deepBurgundy,
-                                      ),
+                    ),
+                    Expanded(
+                      child: ListView(
+                        padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
+                        children: [
+                          GtRiseIn(
+                            child: GtFeatureCard(
+                              padding: const EdgeInsets.fromLTRB(
+                                18,
+                                18,
+                                18,
+                                16,
                               ),
-                              const SizedBox(height: 10),
-                              Text(
-                                user.displayName,
-                                textAlign: TextAlign.center,
-                                style: GtTheme.display(
-                                  size: 21,
-                                  color: GtColors.surfaceWhite,
-                                ),
-                              ),
-                              const SizedBox(height: 6),
-                              Wrap(
-                                alignment: WrapAlignment.center,
-                                spacing: 6,
-                                runSpacing: 6,
+                              child: Column(
                                 children: [
-                                  GtStatusChip(
-                                    label: user.systemRole.toUpperCase(),
-                                    foreground: GtColors.surfaceWhite,
-                                    background: GtColors.surfaceWhite
-                                        .withValues(alpha: 0.18),
-                                    icon: Icons.school_outlined,
-                                  ),
-                                  if (widget.session.isCurrentUserTeamLeader &&
-                                      team != null)
-                                    GtStatusChip(
-                                      label: 'Team Lead · ${team.name}',
-                                      foreground: GtColors.burgundy,
-                                      background: GtColors.surfaceWhite,
-                                      icon: Icons.verified_user_outlined,
-                                    ),
-                                ],
-                              ),
-                              const SizedBox(height: 12),
-                              Wrap(
-                                alignment: WrapAlignment.center,
-                                spacing: 8,
-                                runSpacing: 8,
-                                children: [
-                                  OutlinedButton.icon(
-                                    key: const Key(
-                                      'profile_upload_avatar_button',
-                                    ),
-                                    onPressed: _isAvatarBusy
-                                        ? null
-                                        : _uploadAvatar,
-                                    style: OutlinedButton.styleFrom(
-                                      foregroundColor: GtColors.surfaceWhite,
-                                      disabledForegroundColor: GtColors.roseText
-                                          .withValues(alpha: 0.72),
-                                      minimumSize: const Size(44, 40),
-                                      padding: const EdgeInsets.symmetric(
-                                        horizontal: 14,
+                                  Container(
+                                    padding: const EdgeInsets.all(2.5),
+                                    decoration: BoxDecoration(
+                                      shape: BoxShape.circle,
+                                      border: Border.all(
+                                        color: GtColors.surfaceWhite,
+                                        width: 2.5,
                                       ),
-                                      side: BorderSide(
-                                        color: GtColors.surfaceWhite.withValues(
-                                          alpha: _isAvatarBusy ? 0.25 : 0.45,
-                                        ),
-                                      ),
-                                      backgroundColor: GtColors.surfaceWhite
-                                          .withValues(alpha: 0.12),
                                     ),
-                                    icon:
-                                        _avatarBusy == _AvatarBusyState.updating
-                                        ? const GtRingSpinner(
-                                            size: 16,
-                                            color: GtColors.surfaceWhite,
-                                            strokeWidth: 2,
+                                    child:
+                                        avatarBytes != null &&
+                                            avatarBytes.isNotEmpty
+                                        ? ClipOval(
+                                            child: Image.memory(
+                                              avatarBytes,
+                                              width: 72,
+                                              height: 72,
+                                              fit: BoxFit.cover,
+                                              errorBuilder: (_, _, _) =>
+                                                  GtInitialsAvatar(
+                                                    displayName:
+                                                        user.displayName,
+                                                    size: 72,
+                                                    background:
+                                                        GtColors.deepBurgundy,
+                                                  ),
+                                            ),
                                           )
-                                        : const Icon(
-                                            Icons.photo_camera_outlined,
+                                        : GtInitialsAvatar(
+                                            displayName: user.displayName,
+                                            size: 72,
+                                            background: GtColors.deepBurgundy,
+                                          ),
+                                  ),
+                                  const SizedBox(height: 10),
+                                  Text(
+                                    user.displayName,
+                                    textAlign: TextAlign.center,
+                                    style: GtTheme.display(
+                                      size: 21,
+                                      color: GtColors.surfaceWhite,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 6),
+                                  Wrap(
+                                    alignment: WrapAlignment.center,
+                                    spacing: 6,
+                                    runSpacing: 6,
+                                    children: [
+                                      GtStatusChip(
+                                        label: user.systemRole.toUpperCase(),
+                                        foreground: GtColors.surfaceWhite,
+                                        background: GtColors.surfaceWhite
+                                            .withValues(alpha: 0.18),
+                                        icon: Icons.school_outlined,
+                                      ),
+                                      if (widget
+                                              .session
+                                              .isCurrentUserTeamLeader &&
+                                          team != null)
+                                        GtStatusChip(
+                                          label: 'Team Lead · ${team.name}',
+                                          foreground: GtColors.burgundy,
+                                          background: GtColors.surfaceWhite,
+                                          icon: Icons.verified_user_outlined,
+                                        ),
+                                    ],
+                                  ),
+                                  const SizedBox(height: 12),
+                                  Wrap(
+                                    alignment: WrapAlignment.center,
+                                    spacing: 8,
+                                    runSpacing: 8,
+                                    children: [
+                                      OutlinedButton.icon(
+                                        key: const Key(
+                                          'profile_upload_avatar_button',
+                                        ),
+                                        onPressed: _isAvatarBusy
+                                            ? null
+                                            : _uploadAvatar,
+                                        style: OutlinedButton.styleFrom(
+                                          foregroundColor:
+                                              GtColors.surfaceWhite,
+                                          disabledForegroundColor: GtColors
+                                              .roseText
+                                              .withValues(alpha: 0.72),
+                                          minimumSize: const Size(44, 40),
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 14,
+                                          ),
+                                          side: BorderSide(
+                                            color: GtColors.surfaceWhite
+                                                .withValues(
+                                                  alpha: _isAvatarBusy
+                                                      ? 0.25
+                                                      : 0.45,
+                                                ),
+                                          ),
+                                          backgroundColor: GtColors.surfaceWhite
+                                              .withValues(alpha: 0.12),
+                                        ),
+                                        icon:
+                                            _avatarBusy ==
+                                                _AvatarBusyState.updating
+                                            ? const GtRingSpinner(
+                                                size: 16,
+                                                color: GtColors.surfaceWhite,
+                                                strokeWidth: 2,
+                                              )
+                                            : const Icon(
+                                                Icons.photo_camera_outlined,
+                                                size: 16,
+                                              ),
+                                        label: Text(
+                                          _avatarBusy ==
+                                                  _AvatarBusyState.updating
+                                              ? 'Updating photo…'
+                                              : 'Change photo',
+                                        ),
+                                      ),
+                                      if (user.hasAvatar)
+                                        TextButton.icon(
+                                          key: const Key(
+                                            'profile_remove_avatar_button',
+                                          ),
+                                          onPressed: _isAvatarBusy
+                                              ? null
+                                              : _removeAvatar,
+                                          style: TextButton.styleFrom(
+                                            foregroundColor: GtColors.roseText,
+                                            disabledForegroundColor: GtColors
+                                                .roseText
+                                                .withValues(alpha: 0.55),
+                                            minimumSize: const Size(44, 40),
+                                          ),
+                                          icon: const Icon(
+                                            Icons.delete_outline_rounded,
                                             size: 16,
                                           ),
-                                    label: Text(
-                                      _avatarBusy == _AvatarBusyState.updating
-                                          ? 'Updating photo…'
-                                          : 'Change photo',
-                                    ),
+                                          label: Text(
+                                            _avatarBusy ==
+                                                    _AvatarBusyState.removing
+                                                ? 'Removing…'
+                                                : 'Remove photo',
+                                          ),
+                                        ),
+                                    ],
                                   ),
-                                  if (user.hasAvatar)
-                                    TextButton.icon(
-                                      key: const Key(
-                                        'profile_remove_avatar_button',
-                                      ),
-                                      onPressed: _isAvatarBusy
-                                          ? null
-                                          : _removeAvatar,
-                                      style: TextButton.styleFrom(
-                                        foregroundColor: GtColors.roseText,
-                                        disabledForegroundColor: GtColors
-                                            .roseText
-                                            .withValues(alpha: 0.55),
-                                        minimumSize: const Size(44, 40),
-                                      ),
-                                      icon: const Icon(
-                                        Icons.delete_outline_rounded,
-                                        size: 16,
-                                      ),
-                                      label: Text(
-                                        _avatarBusy == _AvatarBusyState.removing
-                                            ? 'Removing…'
-                                            : 'Remove photo',
+                                  if (_isAvatarBusy) ...[
+                                    const SizedBox(height: 10),
+                                    Semantics(
+                                      key: const Key('profile_avatar_progress'),
+                                      liveRegion: true,
+                                      label:
+                                          _avatarBusy ==
+                                              _AvatarBusyState.removing
+                                          ? 'Removing profile photo'
+                                          : 'Updating profile photo',
+                                      child: Container(
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 12,
+                                          vertical: 6,
+                                        ),
+                                        decoration: BoxDecoration(
+                                          color: GtColors.surfaceWhite
+                                              .withValues(alpha: 0.14),
+                                          borderRadius: BorderRadius.circular(
+                                            99,
+                                          ),
+                                        ),
+                                        child: Row(
+                                          mainAxisSize: MainAxisSize.min,
+                                          children: [
+                                            const GtRingSpinner(
+                                              size: 14,
+                                              color: GtColors.surfaceWhite,
+                                              strokeWidth: 2,
+                                            ),
+                                            const SizedBox(width: 8),
+                                            Text(
+                                              _avatarBusy ==
+                                                      _AvatarBusyState.removing
+                                                  ? 'Removing profile photo…'
+                                                  : 'Updating profile photo…',
+                                              style: GtTheme.body(
+                                                size: 12,
+                                                weight: FontWeight.w600,
+                                                color: GtColors.surfaceWhite,
+                                              ),
+                                            ),
+                                          ],
+                                        ),
                                       ),
                                     ),
+                                  ],
                                 ],
                               ),
-                              if (_isAvatarBusy) ...[
-                                const SizedBox(height: 10),
-                                Semantics(
-                                  key: const Key('profile_avatar_progress'),
-                                  liveRegion: true,
-                                  label:
-                                      _avatarBusy == _AvatarBusyState.removing
-                                      ? 'Removing profile photo'
-                                      : 'Updating profile photo',
-                                  child: Container(
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 12,
-                                      vertical: 6,
+                            ),
+                          ),
+                          const SizedBox(height: 12),
+                          const _SheetSectionLabel('ACADEMIC & IDENTITY'),
+                          const SizedBox(height: 6),
+                          GtRiseIn(
+                            delay: const Duration(milliseconds: 50),
+                            child: _ProfileSectionCard(
+                              children: [
+                                _ProfileFieldRow(
+                                  icon: Icons.badge_outlined,
+                                  label: 'University ID',
+                                  value: displayStudentNumber,
+                                  isPlaceholder: !hasStudentNumber,
+                                  tabular: true,
+                                  trailing: hasStudentNumber
+                                      ? IconButton(
+                                          key: const Key(
+                                            'profile_reveal_student_id_button',
+                                          ),
+                                          tooltip: _revealStudentNumber
+                                              ? 'Hide student ID'
+                                              : 'Reveal student ID',
+                                          onPressed: () {
+                                            setState(() {
+                                              _revealStudentNumber =
+                                                  !_revealStudentNumber;
+                                            });
+                                          },
+                                          icon: Icon(
+                                            _revealStudentNumber
+                                                ? Icons.visibility_off_outlined
+                                                : Icons.visibility_outlined,
+                                            size: 18,
+                                            color: GtColors.burgundy,
+                                          ),
+                                        )
+                                      : null,
+                                ),
+                                const Divider(height: 12),
+                                _ProfileFieldRow(
+                                  icon: Icons.account_balance_outlined,
+                                  label: 'Faculty',
+                                  value: _orNotSet(user.faculty),
+                                  isPlaceholder: _isUnset(user.faculty),
+                                ),
+                                const Divider(height: 12),
+                                _ProfileFieldRow(
+                                  icon: Icons.school_outlined,
+                                  label: 'Department',
+                                  value: _orNotSet(user.department),
+                                  isPlaceholder: _isUnset(user.department),
+                                ),
+                                const Divider(height: 12),
+                                _ProfileFieldRow(
+                                  icon: Icons.stairs_outlined,
+                                  label: 'Academic level',
+                                  value: _orNotSet(user.academicLevel),
+                                  isPlaceholder: _isUnset(user.academicLevel),
+                                ),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(height: 12),
+                          const _SheetSectionLabel('CONTACT & ACCOUNT'),
+                          const SizedBox(height: 6),
+                          GtRiseIn(
+                            delay: const Duration(milliseconds: 100),
+                            child: _ProfileSectionCard(
+                              children: [
+                                _ProfileFieldRow(
+                                  icon: Icons.mail_outline_rounded,
+                                  label: 'Email',
+                                  value: user.email,
+                                ),
+                                const Divider(height: 12),
+                                _ProfileFieldRow(
+                                  icon: Icons.notes_rounded,
+                                  label: 'Bio',
+                                  value: _orNotSet(user.bio),
+                                  isPlaceholder: _isUnset(user.bio),
+                                ),
+                                const Divider(height: 12),
+                                _ProfileFieldRow(
+                                  icon: Icons.fingerprint_rounded,
+                                  label: 'User ID',
+                                  value: user.id,
+                                  tabular: true,
+                                  trailing: IconButton(
+                                    key: const Key(
+                                      'profile_copy_user_id_button',
                                     ),
+                                    tooltip: 'Copy User ID',
+                                    onPressed: () async {
+                                      await Clipboard.setData(
+                                        ClipboardData(text: user.id),
+                                      );
+                                      if (!context.mounted) return;
+                                      ScaffoldMessenger.of(context)
+                                        ..hideCurrentSnackBar()
+                                        ..showSnackBar(
+                                          const SnackBar(
+                                            content: Text('User ID copied'),
+                                          ),
+                                        );
+                                    },
+                                    icon: const Icon(
+                                      Icons.copy_rounded,
+                                      size: 17,
+                                      color: GtColors.burgundy,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(height: 12),
+                          const _SheetSectionLabel('TEAM CONTEXT'),
+                          const SizedBox(height: 6),
+                          GtRiseIn(
+                            delay: const Duration(milliseconds: 150),
+                            child: Container(
+                              padding: const EdgeInsets.all(14),
+                              decoration: BoxDecoration(
+                                color: GtColors.warmSurface,
+                                borderRadius: BorderRadius.circular(
+                                  GtTheme.radiusCard,
+                                ),
+                                border: Border.all(color: GtColors.cardBorder),
+                              ),
+                              child: Row(
+                                children: [
+                                  Container(
+                                    width: 42,
+                                    height: 42,
                                     decoration: BoxDecoration(
-                                      color: GtColors.surfaceWhite.withValues(
-                                        alpha: 0.14,
+                                      color: GtColors.surfaceWhite,
+                                      borderRadius: BorderRadius.circular(12),
+                                      border: Border.all(
+                                        color: GtColors.cardBorder,
                                       ),
-                                      borderRadius: BorderRadius.circular(99),
                                     ),
-                                    child: Row(
-                                      mainAxisSize: MainAxisSize.min,
+                                    child: const Icon(
+                                      Icons.groups_outlined,
+                                      size: 20,
+                                      color: GtColors.burgundy,
+                                    ),
+                                  ),
+                                  const SizedBox(width: 12),
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
                                       children: [
-                                        const GtRingSpinner(
-                                          size: 14,
-                                          color: GtColors.surfaceWhite,
-                                          strokeWidth: 2,
-                                        ),
-                                        const SizedBox(width: 8),
                                         Text(
-                                          _avatarBusy ==
-                                                  _AvatarBusyState.removing
-                                              ? 'Removing profile photo…'
-                                              : 'Updating profile photo…',
+                                          team?.name ?? 'No team assigned',
+                                          style: GtTheme.display(
+                                            size: 17,
+                                            weight: FontWeight.w700,
+                                          ),
+                                        ),
+                                        const SizedBox(height: 2),
+                                        Text(
+                                          team == null
+                                              ? 'Create or join a team to see shared milestones and tasks.'
+                                              : '${team.members.length} member${team.members.length == 1 ? '' : 's'} · ${team.supervisorId != null ? 'Supervisor assigned' : 'No supervisor assigned'}',
                                           style: GtTheme.body(
-                                            size: 12,
-                                            weight: FontWeight.w600,
-                                            color: GtColors.surfaceWhite,
+                                            size: 13,
+                                            color: GtColors.mutedInk,
                                           ),
                                         ),
                                       ],
                                     ),
                                   ),
-                                ),
-                              ],
-                            ],
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: 12),
-                      const _SheetSectionLabel('ACADEMIC & IDENTITY'),
-                      const SizedBox(height: 6),
-                      GtRiseIn(
-                        delay: const Duration(milliseconds: 50),
-                        child: _ProfileSectionCard(
-                          children: [
-                            _ProfileFieldRow(
-                              icon: Icons.badge_outlined,
-                              label: 'University ID',
-                              value: displayStudentNumber,
-                              isPlaceholder: !hasStudentNumber,
-                              tabular: true,
-                              trailing: hasStudentNumber
-                                  ? IconButton(
-                                      key: const Key(
-                                        'profile_reveal_student_id_button',
-                                      ),
-                                      tooltip: _revealStudentNumber
-                                          ? 'Hide student ID'
-                                          : 'Reveal student ID',
-                                      onPressed: () {
-                                        setState(() {
-                                          _revealStudentNumber =
-                                              !_revealStudentNumber;
-                                        });
-                                      },
-                                      icon: Icon(
-                                        _revealStudentNumber
-                                            ? Icons.visibility_off_outlined
-                                            : Icons.visibility_outlined,
-                                        size: 18,
-                                        color: GtColors.burgundy,
-                                      ),
-                                    )
-                                  : null,
-                            ),
-                            const Divider(height: 12),
-                            _ProfileFieldRow(
-                              icon: Icons.account_balance_outlined,
-                              label: 'Faculty',
-                              value: _orNotSet(user.faculty),
-                              isPlaceholder: _isUnset(user.faculty),
-                            ),
-                            const Divider(height: 12),
-                            _ProfileFieldRow(
-                              icon: Icons.school_outlined,
-                              label: 'Department',
-                              value: _orNotSet(user.department),
-                              isPlaceholder: _isUnset(user.department),
-                            ),
-                            const Divider(height: 12),
-                            _ProfileFieldRow(
-                              icon: Icons.stairs_outlined,
-                              label: 'Academic level',
-                              value: _orNotSet(user.academicLevel),
-                              isPlaceholder: _isUnset(user.academicLevel),
-                            ),
-                          ],
-                        ),
-                      ),
-                      const SizedBox(height: 12),
-                      const _SheetSectionLabel('CONTACT & ACCOUNT'),
-                      const SizedBox(height: 6),
-                      GtRiseIn(
-                        delay: const Duration(milliseconds: 100),
-                        child: _ProfileSectionCard(
-                          children: [
-                            _ProfileFieldRow(
-                              icon: Icons.mail_outline_rounded,
-                              label: 'Email',
-                              value: user.email,
-                            ),
-                            const Divider(height: 12),
-                            _ProfileFieldRow(
-                              icon: Icons.notes_rounded,
-                              label: 'Bio',
-                              value: _orNotSet(user.bio),
-                              isPlaceholder: _isUnset(user.bio),
-                            ),
-                            const Divider(height: 12),
-                            _ProfileFieldRow(
-                              icon: Icons.fingerprint_rounded,
-                              label: 'User ID',
-                              value: user.id,
-                              tabular: true,
-                              trailing: IconButton(
-                                key: const Key('profile_copy_user_id_button'),
-                                tooltip: 'Copy User ID',
-                                onPressed: () async {
-                                  await Clipboard.setData(
-                                    ClipboardData(text: user.id),
-                                  );
-                                  if (!context.mounted) return;
-                                  ScaffoldMessenger.of(context)
-                                    ..hideCurrentSnackBar()
-                                    ..showSnackBar(
-                                      const SnackBar(
-                                        content: Text('User ID copied'),
-                                      ),
-                                    );
-                                },
-                                icon: const Icon(
-                                  Icons.copy_rounded,
-                                  size: 17,
-                                  color: GtColors.burgundy,
-                                ),
+                                ],
                               ),
                             ),
-                          ],
-                        ),
-                      ),
-                      const SizedBox(height: 12),
-                      const _SheetSectionLabel('TEAM CONTEXT'),
-                      const SizedBox(height: 6),
-                      GtRiseIn(
-                        delay: const Duration(milliseconds: 150),
-                        child: Container(
-                          padding: const EdgeInsets.all(14),
-                          decoration: BoxDecoration(
-                            color: GtColors.warmSurface,
-                            borderRadius: BorderRadius.circular(
-                              GtTheme.radiusCard,
-                            ),
-                            border: Border.all(color: GtColors.cardBorder),
                           ),
-                          child: Row(
-                            children: [
-                              Container(
-                                width: 42,
-                                height: 42,
-                                decoration: BoxDecoration(
-                                  color: GtColors.surfaceWhite,
-                                  borderRadius: BorderRadius.circular(12),
-                                  border: Border.all(
-                                    color: GtColors.cardBorder,
-                                  ),
-                                ),
-                                child: const Icon(
-                                  Icons.groups_outlined,
-                                  size: 20,
-                                  color: GtColors.burgundy,
-                                ),
-                              ),
-                              const SizedBox(width: 12),
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(
-                                      team?.name ?? 'No team assigned',
-                                      style: GtTheme.display(
-                                        size: 17,
-                                        weight: FontWeight.w700,
-                                      ),
-                                    ),
-                                    const SizedBox(height: 2),
-                                    Text(
-                                      team == null
-                                          ? 'Create or join a team to see shared milestones and tasks.'
-                                          : '${team.members.length} member${team.members.length == 1 ? '' : 's'} · ${team.supervisorId != null ? 'Supervisor assigned' : 'No supervisor assigned'}',
-                                      style: GtTheme.body(
-                                        size: 13,
-                                        color: GtColors.mutedInk,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
+                        ],
                       ),
-                    ],
-                  ),
+                    ),
+                  ],
                 ),
-              ],
-            ),
+              ),
+            ],
           ),
         );
       },
@@ -1045,7 +1073,7 @@ class _ProfileFieldRow extends StatelessWidget {
             children: [
               Text(
                 label,
-                style: GtTheme.body(size: 11.5, color: GtColors.mutedInk),
+                style: GtTheme.body(size: 12.5, color: GtColors.mutedInk),
               ),
               const SizedBox(height: 1),
               Text(

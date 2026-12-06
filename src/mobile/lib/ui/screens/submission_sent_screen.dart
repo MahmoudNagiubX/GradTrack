@@ -7,6 +7,7 @@ import '../../core/motion/gt_motion.dart';
 import '../../core/theme/gt_colors.dart';
 import '../../core/theme/gt_theme.dart';
 import '../../data/models/submission_models.dart';
+import '../widgets/gt_animations.dart';
 import '../widgets/gt_states.dart';
 
 /// S10 Submission sent confirmation & receipt (`m_submitted.dc.html`).
@@ -71,6 +72,7 @@ class _SubmissionSentScreenState extends State<SubmissionSentScreen>
                     painter: _SubmissionSentPainter(
                       progress: reduce ? 1.0 : _controller.value,
                       reduceMotion: reduce,
+                      hasSupervisorAssigned: widget.hasSupervisorAssigned,
                     ),
                   );
                 },
@@ -81,133 +83,146 @@ class _SubmissionSentScreenState extends State<SubmissionSentScreen>
                 padding: const EdgeInsets.fromLTRB(18, 4, 18, 16),
                 child: Column(
                   children: [
-                    Text(
-                      'Submission sent',
-                      textAlign: TextAlign.center,
-                      style: GtTheme.display(size: 30, letterSpacing: -0.025),
+                    GtRiseIn(
+                      delay: const Duration(milliseconds: 220),
+                      child: Text(
+                        'Submission sent',
+                        textAlign: TextAlign.center,
+                        style: GtTheme.display(size: 30, letterSpacing: -0.025),
+                      ),
                     ),
                     const SizedBox(height: 6),
-                    Text(
-                      widget.hasSupervisorAssigned
-                          ? 'Your assigned supervisor can now review this version.'
-                          : 'Saved to your milestone thread. Awaiting supervisor assignment.',
-                      textAlign: TextAlign.center,
-                      style: GtTheme.body(size: 14, color: GtColors.mutedInk),
+                    GtRiseIn(
+                      delay: const Duration(milliseconds: 280),
+                      child: Text(
+                        widget.hasSupervisorAssigned
+                            ? 'Your supervisor has been notified.'
+                            : 'Saved. Awaiting supervisor assignment.',
+                        textAlign: TextAlign.center,
+                        style: GtTheme.body(size: 14, color: GtColors.mutedInk),
+                      ),
                     ),
                     const SizedBox(height: 20),
-                    Container(
-                      padding: const EdgeInsets.fromLTRB(18, 16, 18, 8),
-                      decoration: BoxDecoration(
-                        color: GtColors.surfaceWhite,
-                        borderRadius: BorderRadius.circular(22),
-                        border: Border.all(color: GtColors.cardBorder),
-                      ),
-                      child: Column(
-                        children: [
-                          Container(
-                            padding: const EdgeInsets.only(bottom: 12),
-                            decoration: const BoxDecoration(
-                              border: Border(
-                                bottom: BorderSide(color: GtColors.cardBorder),
-                              ),
-                            ),
-                            child: Row(
-                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                              children: [
-                                Text(
-                                  'RECEIPT',
-                                  style: GtTheme.body(
-                                    size: 12,
-                                    weight: FontWeight.w700,
-                                    color: GtColors.mutedInk,
-                                    letterSpacing: 1.2,
+                    GtRiseIn(
+                      delay: const Duration(milliseconds: 340),
+                      child: Container(
+                        padding: const EdgeInsets.fromLTRB(18, 16, 18, 8),
+                        decoration: BoxDecoration(
+                          color: GtColors.surfaceWhite,
+                          borderRadius: BorderRadius.circular(22),
+                          border: Border.all(color: GtColors.cardBorder),
+                        ),
+                        child: Column(
+                          children: [
+                            Container(
+                              padding: const EdgeInsets.only(bottom: 12),
+                              decoration: const BoxDecoration(
+                                border: Border(
+                                  bottom: BorderSide(
+                                    color: GtColors.cardBorder,
                                   ),
                                 ),
-                                Text(
-                                  v.receiptCode,
-                                  style: GtTheme.body(
-                                    size: 13,
-                                    weight: FontWeight.w700,
-                                    tabular: true,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                          _ReceiptRow(
-                            label: 'Milestone',
-                            child: Text(
-                              widget.milestoneName,
-                              style: GtTheme.body(
-                                size: 14,
-                                weight: FontWeight.w600,
                               ),
-                            ),
-                          ),
-                          const Divider(),
-                          _ReceiptRow(
-                            label: 'Version',
-                            child: Align(
-                              alignment: Alignment.centerLeft,
-                              child: GtStatusChip(
-                                label: 'v${v.versionNumber}',
-                                foreground: GtColors.burgundy,
-                                background: GtColors.softBlush,
-                                icon: Icons.layers_outlined,
-                              ),
-                            ),
-                          ),
-                          const Divider(),
-                          _ReceiptRow(
-                            label: v.sourceType == 'file' ? 'File' : 'Link',
-                            child: Text(
-                              v.displaySource,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: GtTheme.body(
-                                size: 14,
-                                weight: FontWeight.w600,
-                              ),
-                            ),
-                          ),
-                          const Divider(),
-                          _ReceiptRow(
-                            label: 'Sent',
-                            child: Text(
-                              DateFormat('EEE d MMM · HH:mm')
-                                  .format(v.submittedAt.toLocal()),
-                              style: GtTheme.body(size: 14),
-                            ),
-                          ),
-                          const Divider(),
-                          _ReceiptRow(
-                            label: 'Timing',
-                            child: Align(
-                              alignment: Alignment.centerLeft,
-                              child: v.isLate
-                                  ? const GtLateBadge()
-                                  : const GtStatusChip(
-                                      label: 'On time',
-                                      foreground: GtColors.statusNavyDeep,
-                                      background: GtColors.statusBlueBg,
-                                      icon: Icons.check_circle_outline_rounded,
+                              child: Row(
+                                mainAxisAlignment:
+                                    MainAxisAlignment.spaceBetween,
+                                children: [
+                                  Text(
+                                    'RECEIPT',
+                                    style: GtTheme.body(
+                                      size: 12,
+                                      weight: FontWeight.w700,
+                                      color: GtColors.mutedInk,
+                                      letterSpacing: 1.2,
                                     ),
-                            ),
-                          ),
-                          const Divider(),
-                          const _ReceiptRow(
-                            label: 'Status',
-                            child: Align(
-                              alignment: Alignment.centerLeft,
-                              child: GtStatusChip(
-                                label: 'Submitted · awaiting review',
-                                foreground: GtColors.statusCobalt,
-                                background: GtColors.statusBlueBg,
-                                icon: Icons.hourglass_top_rounded,
+                                  ),
+                                  Text(
+                                    v.receiptCode,
+                                    style: GtTheme.body(
+                                      size: 13,
+                                      weight: FontWeight.w700,
+                                      tabular: true,
+                                    ),
+                                  ),
+                                ],
                               ),
                             ),
-                          ),
-                        ],
+                            _ReceiptRow(
+                              label: 'Milestone',
+                              child: Text(
+                                widget.milestoneName,
+                                style: GtTheme.body(
+                                  size: 14,
+                                  weight: FontWeight.w600,
+                                ),
+                              ),
+                            ),
+                            const Divider(),
+                            _ReceiptRow(
+                              label: 'Version',
+                              child: Align(
+                                alignment: Alignment.centerLeft,
+                                child: GtStatusChip(
+                                  label: 'v${v.versionNumber}',
+                                  foreground: GtColors.burgundy,
+                                  background: GtColors.softBlush,
+                                  icon: Icons.layers_outlined,
+                                ),
+                              ),
+                            ),
+                            const Divider(),
+                            _ReceiptRow(
+                              label: v.sourceType == 'file' ? 'File' : 'Link',
+                              child: Text(
+                                v.displaySource,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: GtTheme.body(
+                                  size: 14,
+                                  weight: FontWeight.w600,
+                                ),
+                              ),
+                            ),
+                            const Divider(),
+                            _ReceiptRow(
+                              label: 'Sent',
+                              child: Text(
+                                DateFormat('EEE d MMM · HH:mm')
+                                    .format(v.submittedAt.toLocal()),
+                                style: GtTheme.body(size: 14),
+                              ),
+                            ),
+                            const Divider(),
+                            _ReceiptRow(
+                              label: 'Timing',
+                              child: Align(
+                                alignment: Alignment.centerLeft,
+                                child: v.isLate
+                                    ? const GtLateBadge()
+                                    : const GtStatusChip(
+                                        label: 'On time',
+                                        foreground: GtColors.statusNavyDeep,
+                                        background: GtColors.statusBlueBg,
+                                        icon:
+                                            Icons.check_circle_outline_rounded,
+                                      ),
+                              ),
+                            ),
+                            const Divider(),
+                            const _ReceiptRow(
+                              label: 'Status',
+                              child: Align(
+                                alignment: Alignment.centerLeft,
+                                child: GtStatusChip(
+                                  label: 'Submitted · awaiting review',
+                                  foreground: GtColors.statusCobalt,
+                                  background: GtColors.statusBlueBg,
+                                  icon: Icons.hourglass_top_rounded,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
                     ),
                   ],
@@ -279,10 +294,12 @@ class _SubmissionSentPainter extends CustomPainter {
   const _SubmissionSentPainter({
     required this.progress,
     required this.reduceMotion,
+    required this.hasSupervisorAssigned,
   });
 
   final double progress;
   final bool reduceMotion;
+  final bool hasSupervisorAssigned;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -306,6 +323,38 @@ class _SubmissionSentPainter extends CustomPainter {
     final checkT = reduceMotion
         ? 1.0
         : GtMotion.draw.transform(((progress - 0.42) / 0.2).clamp(0.0, 1.0));
+
+    // Expanding soft halo ring (m_submitted.dc.html)
+    if (!reduceMotion) {
+      final haloT = ((progress - 0.48) / 0.42).clamp(0.0, 1.0);
+      if (haloT > 0 && haloT < 1) {
+        canvas.drawCircle(
+          const Offset(206, 170),
+          70 * (0.85 + 0.55 * haloT),
+          Paint()
+            ..color = GtColors.softBlush.withValues(alpha: (1 - haloT) * 0.55),
+        );
+      }
+    }
+
+    // Curved delivery path to supervisor badge
+    final flightPath = Path()
+      ..moveTo(206, 170)
+      ..cubicTo(260, 120, 300, 90, 330, 64);
+    final pathT = reduceMotion
+        ? 1.0
+        : GtMotion.draw.transform(((progress - 0.52) / 0.3).clamp(0.0, 1.0));
+    if (pathT > 0 && hasSupervisorAssigned) {
+      final m = flightPath.computeMetrics().first;
+      canvas.drawPath(
+        m.extractPath(0, m.length * pathT),
+        Paint()
+          ..color = GtColors.burgundy.withValues(alpha: 0.35)
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 2.0
+          ..strokeCap = StrokeCap.round,
+      );
+    }
 
     canvas.drawCircle(
       const Offset(206, 170),
@@ -352,6 +401,35 @@ class _SubmissionSentPainter extends CustomPainter {
       );
     }
 
+    // Subtle geometric accents matching m_submitted.dc.html
+    final accentT = reduceMotion
+        ? 1.0
+        : GtMotion.settle
+              .transform(((progress - 0.62) / 0.22).clamp(0.0, 1.0))
+              .clamp(0.0, 1.14);
+    if (accentT > 0) {
+      canvas.drawCircle(
+        const Offset(96, 90),
+        5 * accentT,
+        Paint()..color = GtColors.statusCornflower,
+      );
+      canvas.drawCircle(
+        const Offset(70, 200),
+        3.5 * accentT,
+        Paint()..color = GtColors.burgundy,
+      );
+      final diamond = Path()
+        ..moveTo(126, 244)
+        ..lineTo(132, 250)
+        ..lineTo(126, 256)
+        ..lineTo(120, 250)
+        ..close();
+      canvas.drawPath(
+        diamond,
+        Paint()..color = GtColors.burgundy.withValues(alpha: 0.55),
+      );
+    }
+
     // Flying document trail & badge
     if (!reduceMotion) {
       final flyT = ((progress - 0.55) / 0.35).clamp(0.0, 1.0);
@@ -384,31 +462,63 @@ class _SubmissionSentPainter extends CustomPainter {
       }
     }
 
-    // Supervisor badge at top-right
-    final supPop = reduceMotion
-        ? 1.0
-        : GtMotion.settle
-              .transform(((progress - 0.72) / 0.22).clamp(0.0, 1.0))
-              .clamp(0.0, 1.14);
-    if (supPop > 0) {
-      canvas.drawCircle(
-        const Offset(336, 72),
-        24 * supPop,
-        Paint()..color = GtColors.statusNavy,
-      );
-      if (supPop > 0.6) {
+    // Supervisor badge at top-right + "Notified" pill (m_submitted.dc.html)
+    if (hasSupervisorAssigned) {
+      final supPop = reduceMotion
+          ? 1.0
+          : GtMotion.settle
+                .transform(((progress - 0.72) / 0.22).clamp(0.0, 1.0))
+                .clamp(0.0, 1.14);
+      if (supPop > 0) {
+        canvas.drawCircle(
+          const Offset(336, 58),
+          24 * supPop,
+          Paint()..color = GtColors.statusNavy,
+        );
+        if (supPop > 0.6) {
+          final tp = TextPainter(
+            text: TextSpan(
+              text: 'SV',
+              style: GtTheme.body(
+                size: 13,
+                weight: FontWeight.w700,
+                color: GtColors.surfaceWhite,
+              ),
+            ),
+            textDirection: TextDirection.ltr,
+          )..layout();
+          tp.paint(canvas, Offset(336 - tp.width / 2, 58 - tp.height / 2));
+        }
+      }
+      final pillPop = reduceMotion
+          ? 1.0
+          : GtMotion.settle
+                .transform(((progress - 0.80) / 0.2).clamp(0.0, 1.0))
+                .clamp(0.0, 1.14);
+      if (pillPop > 0) {
+        canvas.save();
+        canvas.translate(336, 100);
+        canvas.scale(pillPop, pillPop);
+        canvas.drawRRect(
+          RRect.fromRectAndRadius(
+            const Rect.fromLTWH(-36, -12, 72, 24),
+            const Radius.circular(12),
+          ),
+          Paint()..color = GtColors.statusBlueBg,
+        );
         final tp = TextPainter(
           text: TextSpan(
-            text: 'SV',
+            text: 'Notified',
             style: GtTheme.body(
-              size: 13,
+              size: 11,
               weight: FontWeight.w700,
-              color: GtColors.surfaceWhite,
+              color: GtColors.statusCobalt,
             ),
           ),
           textDirection: TextDirection.ltr,
         )..layout();
-        tp.paint(canvas, Offset(336 - tp.width / 2, 72 - tp.height / 2));
+        tp.paint(canvas, Offset(-tp.width / 2, -tp.height / 2));
+        canvas.restore();
       }
     }
 
@@ -417,6 +527,7 @@ class _SubmissionSentPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant _SubmissionSentPainter oldDelegate) {
-    return oldDelegate.progress != progress;
+    return oldDelegate.progress != progress ||
+        oldDelegate.hasSupervisorAssigned != hasSupervisorAssigned;
   }
 }

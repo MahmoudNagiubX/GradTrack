@@ -4,6 +4,7 @@ import '../../core/motion/gt_motion.dart';
 import '../../core/theme/gt_colors.dart';
 import '../../core/theme/gt_theme.dart';
 import '../../state/session_controller.dart';
+import '../widgets/gt_animations.dart';
 import '../widgets/gt_illustrations.dart';
 import '../widgets/gt_logo.dart';
 import '../widgets/gt_states.dart';
@@ -201,10 +202,29 @@ class _SplashScreenState extends State<SplashScreen>
                         },
                       ),
                       const Spacer(flex: 3),
-                      Text(
-                        'One team. Clear milestones. Every revision.',
-                        textAlign: TextAlign.center,
-                        style: GtTheme.body(size: 12, color: GtColors.roseText),
+                      AnimatedBuilder(
+                        animation: _controller,
+                        builder: (context, _) {
+                          final t = reduce ? 1.0 : _controller.value;
+                          final subT = ((t - 0.72) / 0.24).clamp(0.0, 1.0);
+                          final subProgress = reduce
+                              ? 1.0
+                              : GtMotion.standard.transform(subT);
+                          return Opacity(
+                            opacity: subProgress.clamp(0.0, 1.0),
+                            child: Transform.translate(
+                              offset: Offset(0, 12 * (1 - subProgress)),
+                              child: Text(
+                                'One team. Clear milestones. Every revision.',
+                                textAlign: TextAlign.center,
+                                style: GtTheme.body(
+                                  size: 12,
+                                  color: GtColors.roseText,
+                                ),
+                              ),
+                            ),
+                          );
+                        },
                       ),
                       const SizedBox(height: 20),
                       if (error != null) ...[
@@ -222,38 +242,41 @@ class _SplashScreenState extends State<SplashScreen>
                           child: const Text('Go to Sign In'),
                         ),
                       ] else if (showContinue)
-                        SizedBox(
-                          width: double.infinity,
-                          height: 52,
-                          child: FilledButton(
-                            onPressed: widget.session.proceedFromSplash,
-                            style: FilledButton.styleFrom(
-                              backgroundColor: GtColors.offWhite,
-                              foregroundColor: GtColors.burgundy,
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(16),
+                        GtRiseIn(
+                          offsetY: 12,
+                          child: SizedBox(
+                            width: double.infinity,
+                            height: 52,
+                            child: FilledButton(
+                              onPressed: widget.session.proceedFromSplash,
+                              style: FilledButton.styleFrom(
+                                backgroundColor: GtColors.offWhite,
+                                foregroundColor: GtColors.burgundy,
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(16),
+                                ),
                               ),
-                            ),
-                            child: Row(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              children: [
-                                Text(
-                                  widget.session.isAuthenticated
-                                      ? 'Open workspace'
-                                      : 'Continue',
-                                  style: GtTheme.body(
-                                    size: 16,
-                                    weight: FontWeight.w700,
+                              child: Row(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: [
+                                  Text(
+                                    widget.session.isAuthenticated
+                                        ? 'Open workspace'
+                                        : 'Continue',
+                                    style: GtTheme.body(
+                                      size: 16,
+                                      weight: FontWeight.w700,
+                                      color: GtColors.burgundy,
+                                    ),
+                                  ),
+                                  const SizedBox(width: 8),
+                                  const Icon(
+                                    Icons.arrow_forward_rounded,
+                                    size: 18,
                                     color: GtColors.burgundy,
                                   ),
-                                ),
-                                const SizedBox(width: 8),
-                                const Icon(
-                                  Icons.arrow_forward_rounded,
-                                  size: 18,
-                                  color: GtColors.burgundy,
-                                ),
-                              ],
+                                ],
+                              ),
                             ),
                           ),
                         )

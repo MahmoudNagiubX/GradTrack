@@ -1766,13 +1766,13 @@ class _ScreenTrackBackdropPainter extends CustomPainter {
     final w = size.width;
     final h = size.height;
 
-    // Keep the winding milestone path strictly in the open lower-right shelf
-    // (x >= 0.65w, y >= 0.66h), well clear of the title, context line, and
-    // top-right 44px search button.
+    // Keep the winding milestone path strictly in the upper-right header shelf
+    // (x >= 0.68w, y in [0.46h..0.78h]), well clear of the title, context line,
+    // search button, and the burgundy hero card below.
     final road = Path()
-      ..moveTo(w * 0.64, h * 0.92)
-      ..cubicTo(w * 0.72, h * 0.90, w * 0.75, h * 0.76, w * 0.83, h * 0.76)
-      ..cubicTo(w * 0.90, h * 0.76, w * 0.94, h * 0.86, w + 8, h * 0.79);
+      ..moveTo(w * 0.67, h * 0.78)
+      ..cubicTo(w * 0.74, h * 0.76, w * 0.77, h * 0.56, w * 0.85, h * 0.56)
+      ..cubicTo(w * 0.91, h * 0.56, w * 0.95, h * 0.68, w + 8, h * 0.60);
 
     final metric = road.computeMetrics().first;
     final drawnRoad = metric.extractPath(0, metric.length * drawT);
@@ -1780,17 +1780,17 @@ class _ScreenTrackBackdropPainter extends CustomPainter {
     canvas.drawPath(
       drawnRoad,
       Paint()
-        ..color = GtColors.surfaceWhite.withValues(alpha: 0.78)
+        ..color = GtColors.surfaceWhite.withValues(alpha: 0.72)
         ..style = PaintingStyle.stroke
-        ..strokeWidth = 7.5
+        ..strokeWidth = 6.5
         ..strokeCap = StrokeCap.round,
     );
     canvas.drawPath(
       drawnRoad,
       Paint()
-        ..color = GtColors.cardBorder.withValues(alpha: 0.65)
+        ..color = GtColors.cardBorder.withValues(alpha: 0.58)
         ..style = PaintingStyle.stroke
-        ..strokeWidth = 7.5
+        ..strokeWidth = 6.5
         ..strokeCap = StrokeCap.round,
     );
 
@@ -1798,9 +1798,9 @@ class _ScreenTrackBackdropPainter extends CustomPainter {
     canvas.drawPath(
       metric.extractPath(0, metric.length * activeRatio),
       Paint()
-        ..color = GtColors.burgundy.withValues(alpha: 0.42)
+        ..color = GtColors.burgundy.withValues(alpha: 0.34)
         ..style = PaintingStyle.stroke
-        ..strokeWidth = 2.2
+        ..strokeWidth = 2.0
         ..strokeCap = StrokeCap.round,
     );
 
@@ -1932,32 +1932,19 @@ class _ScreenTrackBackdropPainter extends CustomPainter {
     final w = size.width;
     final h = size.height;
 
-    // Keep the vector check-track strictly in the open center gap between
-    // "Tasks" on the left and the Search / "+ New task" controls on the right.
-    final startX = math.max(106.0, w * 0.285);
-    final endX = math.min(w - 196.0, w * 0.465);
-    if (endX - startX < 36) return;
-
-    final midX = (startX + endX) * 0.5;
-    final baseY = h * 0.48;
+    // Subtle ascending check-track along the far right margin behind the header
+    // so it never crowds the title or Search / "+ New task" buttons.
     final arc = Path()
-      ..moveTo(startX, baseY + 5)
-      ..cubicTo(
-        startX + (midX - startX) * 0.65,
-        baseY - 12,
-        midX + (endX - midX) * 0.35,
-        baseY + 10,
-        endX,
-        baseY - 4,
-      );
+      ..moveTo(w * 0.72, h * 0.88)
+      ..cubicTo(w * 0.80, h * 0.84, w * 0.84, h * 0.58, w * 0.94, h * 0.52);
 
     final arcMetric = arc.computeMetrics().first;
     canvas.drawPath(
       arcMetric.extractPath(0, arcMetric.length * drawT),
       Paint()
-        ..color = GtColors.burgundy.withValues(alpha: 0.28)
+        ..color = GtColors.burgundy.withValues(alpha: 0.20)
         ..style = PaintingStyle.stroke
-        ..strokeWidth = 2.0
+        ..strokeWidth = 1.8
         ..strokeCap = StrokeCap.round,
     );
 
@@ -1967,71 +1954,68 @@ class _ScreenTrackBackdropPainter extends CustomPainter {
         final fade = math.sin(travelT * math.pi).clamp(0.0, 1.0);
         canvas.drawCircle(
           bead.position,
-          3.0,
-          Paint()..color = GtColors.burgundy.withValues(alpha: 0.45 * fade),
+          2.8,
+          Paint()..color = GtColors.burgundy.withValues(alpha: 0.35 * fade),
         );
       }
     }
 
-    // Node 1: open task dot
     final n1 = arcMetric.getTangentForOffset(0)?.position;
     final p1 = _pop(0.18);
     if (n1 != null && p1 > 0) {
       canvas.drawCircle(
         n1,
-        3.6 * p1,
-        Paint()..color = GtColors.surfaceWhite.withValues(alpha: 0.95),
+        3.2 * p1,
+        Paint()..color = GtColors.surfaceWhite.withValues(alpha: 0.92),
       );
       canvas.drawCircle(
         n1,
-        3.6 * p1,
+        3.2 * p1,
         Paint()
-          ..color = GtColors.outlineInk.withValues(alpha: 0.65)
+          ..color = GtColors.outlineInk.withValues(alpha: 0.48)
           ..style = PaintingStyle.stroke
-          ..strokeWidth = 1.6,
+          ..strokeWidth = 1.4,
       );
     }
 
-    // Node 2: in-progress cobalt dot
-    final n2 = arcMetric.getTangentForOffset(arcMetric.length * 0.5)?.position;
+    final n2 = arcMetric.getTangentForOffset(arcMetric.length * 0.52)?.position;
     final p2 = _pop(0.32);
     if (n2 != null && p2 > 0) {
       canvas.drawCircle(
         n2,
-        4.0 * p2,
-        Paint()..color = GtColors.statusCobalt.withValues(alpha: 0.72),
+        3.4 * p2,
+        Paint()..color = GtColors.statusCobalt.withValues(alpha: 0.52),
       );
     }
 
-    // Node 3: completed check seal + restrained beacon ripple
     final endNode = arcMetric.getTangentForOffset(arcMetric.length)?.position;
     final sealPop = _pop(0.46);
     if (endNode != null && sealPop > 0) {
       if (!reduceMotion && beaconT > 0 && beaconT < 1) {
         canvas.drawCircle(
           endNode,
-          8.5 + 9.0 * beaconT,
+          7.5 + 8.0 * beaconT,
           Paint()
-            ..color = GtColors.burgundy.withValues(alpha: (1 - beaconT) * 0.24)
+            ..color = GtColors.burgundy.withValues(alpha: (1 - beaconT) * 0.20)
             ..style = PaintingStyle.stroke
-            ..strokeWidth = 1.4,
+            ..strokeWidth = 1.3,
         );
       }
       canvas.drawCircle(
         endNode,
-        9.0 * sealPop,
-        Paint()..color = GtColors.burgundy.withValues(alpha: 0.75),
+        7.8 * sealPop,
+        Paint()..color = GtColors.burgundy.withValues(alpha: 0.58),
       );
       final p = Path()
-        ..moveTo(endNode.dx - 3.6, endNode.dy + 0.3)
-        ..lineTo(endNode.dx - 1.0, endNode.dy + 2.8)
-        ..lineTo(endNode.dx + 4.0, endNode.dy - 2.8);
+        ..moveTo(endNode.dx - 3.2, endNode.dy + 0.2)
+        ..lineTo(endNode.dx - 0.8, endNode.dy + 2.4)
+        ..lineTo(endNode.dx + 3.4, endNode.dy - 2.4);
       canvas.drawPath(
         p,
         Paint()
           ..color = GtColors.surfaceWhite
           ..style = PaintingStyle.stroke
-          ..strokeWidth = 1.8
+          ..strokeWidth = 1.7
           ..strokeCap = StrokeCap.round
           ..strokeJoin = StrokeJoin.round,
       );
@@ -2272,5 +2256,239 @@ class _ScreenTrackBackdropPainter extends CustomPainter {
     return oldDelegate.variant != variant ||
         oldDelegate.progress != progress ||
         oldDelegate.reduceMotion != reduceMotion;
+  }
+}
+
+/// Visual variants for the restrained full-canvas GradTrack vector backdrop.
+enum GtCanvasVariant {
+  home,
+  project,
+  tasks,
+  calendar,
+  more,
+  auth,
+  detail,
+  focus,
+  meetings,
+  inventory,
+  reminders,
+  team,
+  profile,
+}
+
+/// Subtle, product-specific full-viewport vector background art built from the
+/// GradTrack G-ring and winding project-track motif on `#F5ECEB`.
+/// Strictly decorative and non-interactive so foreground cards and text remain crisp.
+class GtCanvasBackdrop extends StatelessWidget {
+  const GtCanvasBackdrop({super.key, required this.variant});
+
+  final GtCanvasVariant variant;
+
+  @override
+  Widget build(BuildContext context) {
+    return IgnorePointer(
+      child: ExcludeSemantics(
+        child: RepaintBoundary(
+          child: CustomPaint(
+            painter: _GtCanvasBackdropPainter(variant: variant),
+            child: const SizedBox.expand(),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _GtCanvasBackdropPainter extends CustomPainter {
+  const _GtCanvasBackdropPainter({required this.variant});
+
+  final GtCanvasVariant variant;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (size.width <= 0 || size.height <= 0) return;
+
+    final w = size.width;
+    final h = size.height;
+
+    // 1. Soft top-right ambient blush glow & concentric G-ring arcs.
+    final topCenter = Offset(w * 0.92, h * 0.10);
+    final topRadius = math.min(w * 0.36, 154.0);
+    canvas.drawCircle(
+      topCenter,
+      topRadius,
+      Paint()..color = GtColors.softBlush.withValues(alpha: 0.45),
+    );
+    canvas.drawArc(
+      Rect.fromCircle(center: topCenter, radius: topRadius * 0.86),
+      math.pi * 0.48,
+      math.pi * 1.12,
+      false,
+      Paint()
+        ..color = GtColors.burgundy.withValues(alpha: 0.065)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.4
+        ..strokeCap = StrokeCap.round,
+    );
+
+    // 2. Bottom-left ambient soft blush circle + large watermark G-ring arc.
+    final bottomCenter = Offset(w * 0.14, h * 0.88);
+    final bottomRadius = math.min(w * 0.42, 180.0);
+    canvas.drawCircle(
+      bottomCenter,
+      bottomRadius * 0.78,
+      Paint()..color = GtColors.softBlush.withValues(alpha: 0.36),
+    );
+    canvas.drawArc(
+      Rect.fromCircle(
+        center: Offset(w * 0.84, h * 0.86),
+        radius: bottomRadius * 0.82,
+      ),
+      -math.pi * 0.25,
+      -math.pi * 1.45,
+      false,
+      Paint()
+        ..color = GtColors.burgundy.withValues(alpha: 0.055)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 2.0
+        ..strokeCap = StrokeCap.round,
+    );
+    canvas.drawLine(
+      Offset(w * 0.84 + bottomRadius * 0.82, h * 0.86),
+      Offset(w * 0.84 + bottomRadius * 0.46, h * 0.86),
+      Paint()
+        ..color = GtColors.burgundy.withValues(alpha: 0.055)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 2.0
+        ..strokeCap = StrokeCap.round,
+    );
+
+    // 3. Lower-viewport winding project track anchoring sparse screens cleanly.
+    final trackY = switch (variant) {
+      GtCanvasVariant.tasks => h * 0.67,
+      GtCanvasVariant.project => h * 0.72,
+      GtCanvasVariant.calendar => h * 0.80,
+      GtCanvasVariant.focus => h * 0.78,
+      _ => h * 0.84,
+    };
+
+    final track = Path()
+      ..moveTo(-16, trackY + 26)
+      ..cubicTo(
+        w * 0.20,
+        trackY - 36,
+        w * 0.44,
+        trackY + 46,
+        w * 0.68,
+        trackY - 12,
+      )
+      ..cubicTo(
+        w * 0.84,
+        trackY - 48,
+        w * 0.94,
+        trackY - 24,
+        w + 18,
+        trackY - 34,
+      );
+
+    canvas.drawPath(
+      track,
+      Paint()
+        ..color = GtColors.burgundy.withValues(alpha: 0.085)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.8
+        ..strokeCap = StrokeCap.round,
+    );
+
+    final shadowTrack = Path()
+      ..moveTo(-16, trackY + 40)
+      ..cubicTo(
+        w * 0.22,
+        trackY - 22,
+        w * 0.46,
+        trackY + 58,
+        w * 0.70,
+        trackY + 2,
+      )
+      ..cubicTo(
+        w * 0.85,
+        trackY - 34,
+        w * 0.95,
+        trackY - 10,
+        w + 18,
+        trackY - 20,
+      );
+    canvas.drawPath(
+      shadowTrack,
+      Paint()
+        ..color = GtColors.mutedBorder.withValues(alpha: 0.22)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.1
+        ..strokeCap = StrokeCap.round,
+    );
+
+    final metric = track.computeMetrics().first;
+    const nodeFractions = <double>[0.18, 0.46, 0.74];
+    for (var i = 0; i < nodeFractions.length; i++) {
+      final pos = metric
+          .getTangentForOffset(metric.length * nodeFractions[i])
+          ?.position;
+      if (pos == null) continue;
+      final isFocusNode = i == 1;
+      final nodeColor = i == 2 ? GtColors.statusNavy : GtColors.burgundy;
+      canvas.drawCircle(
+        pos,
+        isFocusNode ? 5.5 : 4.2,
+        Paint()..color = GtColors.surfaceWhite.withValues(alpha: 0.85),
+      );
+      canvas.drawCircle(
+        pos,
+        isFocusNode ? 5.5 : 4.2,
+        Paint()
+          ..color = nodeColor.withValues(alpha: isFocusNode ? 0.22 : 0.16)
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 1.6,
+      );
+      if (isFocusNode) {
+        canvas.drawCircle(
+          pos,
+          2.2,
+          Paint()..color = GtColors.burgundy.withValues(alpha: 0.24),
+        );
+      }
+    }
+
+    // 4. Variant-specific subtle architectural cues.
+    if (variant == GtCanvasVariant.focus) {
+      final ringCenter = Offset(w * 0.5, h * 0.80);
+      for (final r in [52.0, 76.0]) {
+        canvas.drawCircle(
+          ringCenter,
+          r,
+          Paint()
+            ..color = GtColors.burgundy.withValues(alpha: 0.045)
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 1.2,
+        );
+      }
+    } else if (variant == GtCanvasVariant.calendar) {
+      // Subtle horizon tick marks along the lower track
+      for (var i = 0; i < 6; i++) {
+        final x = w * (0.14 + i * 0.14);
+        canvas.drawLine(
+          Offset(x, h * 0.90),
+          Offset(x, h * 0.90 + (i.isEven ? 8 : 5)),
+          Paint()
+            ..color = GtColors.mutedBorder.withValues(alpha: 0.30)
+            ..strokeWidth = 1.3
+            ..strokeCap = StrokeCap.round,
+        );
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _GtCanvasBackdropPainter oldDelegate) {
+    return oldDelegate.variant != variant;
   }
 }

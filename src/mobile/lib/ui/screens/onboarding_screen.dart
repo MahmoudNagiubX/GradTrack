@@ -35,17 +35,17 @@ class _OnboardingScreenState extends State<OnboardingScreen>
     _OnboardingCopy(
       eyebrow: '1 of 3 · Plan',
       title: 'See the whole project, milestone by milestone.',
-      body: 'From team setup to final deliverables, follow every milestone, deadline, and review status in one clear track.',
+      body: 'Follow every milestone, deadline, and review status on one clear track.',
     ),
     _OnboardingCopy(
       eyebrow: '2 of 3 · Collaborate',
       title: 'Split the work. Finish it together.',
-      body: 'Your Team Lead assigns tasks, everyone updates their own progress, and team completion moves forward together.',
+      body: 'Team Leads assign tasks, everyone updates progress, and the whole team moves forward.',
     ),
     _OnboardingCopy(
       eyebrow: '3 of 3 · Submit',
       title: 'Submit, get feedback, get approved.',
-      body: 'Upload files or HTTPS links for each milestone, read your supervisor’s feedback, and submit revisions when changes are requested.',
+      body: 'Upload files or HTTPS links, read supervisor feedback, and send revisions in one place.',
     ),
   ];
 

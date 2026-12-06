@@ -156,7 +156,7 @@ class GtLateBadge extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3.5),
       decoration: BoxDecoration(
         color: GtColors.supportingRed,
         borderRadius: BorderRadius.circular(6),
@@ -166,14 +166,14 @@ class GtLateBadge extends StatelessWidget {
         children: [
           const Icon(
             Icons.schedule_rounded,
-            size: 11,
+            size: 12,
             color: GtColors.surfaceWhite,
           ),
           const SizedBox(width: 4),
           Text(
             label,
             style: GtTheme.body(
-              size: 11,
+              size: 11.5,
               weight: FontWeight.w800,
               color: GtColors.surfaceWhite,
               letterSpacing: 0.6,
@@ -435,34 +435,42 @@ class GtEmptyState extends StatelessWidget {
         padding: const EdgeInsets.all(24),
         child: GtRiseIn(
           offsetY: 12,
-          child: Container(
-            padding: const EdgeInsets.all(24),
-            decoration: BoxDecoration(
-              color: GtColors.surfaceWhite,
-              borderRadius: BorderRadius.circular(22),
-              border: Border.all(color: GtColors.cardBorder),
-            ),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                artwork,
-                const SizedBox(height: 14),
-                Text(
-                  title,
-                  textAlign: TextAlign.center,
-                  style: GtTheme.display(size: 18),
-                ),
-                const SizedBox(height: 6),
-                Text(
-                  message,
-                  textAlign: TextAlign.center,
-                  style: GtTheme.body(size: 14, color: GtColors.mutedInk),
-                ),
-                if (actionLabel != null && onAction != null) ...[
-                  const SizedBox(height: 18),
-                  FilledButton(onPressed: onAction, child: Text(actionLabel!)),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 520),
+            child: Container(
+              key: const Key('gt_empty_state_card'),
+              width: double.infinity,
+              padding: const EdgeInsets.all(24),
+              decoration: BoxDecoration(
+                color: GtColors.surfaceWhite,
+                borderRadius: BorderRadius.circular(22),
+                border: Border.all(color: GtColors.cardBorder),
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  artwork,
+                  const SizedBox(height: 14),
+                  Text(
+                    title,
+                    textAlign: TextAlign.center,
+                    style: GtTheme.display(size: 18),
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    message,
+                    textAlign: TextAlign.center,
+                    style: GtTheme.body(size: 14, color: GtColors.mutedInk),
+                  ),
+                  if (actionLabel != null && onAction != null) ...[
+                    const SizedBox(height: 18),
+                    FilledButton(
+                      onPressed: onAction,
+                      child: Text(actionLabel!),
+                    ),
+                  ],
                 ],
-              ],
+              ),
             ),
           ),
         ),

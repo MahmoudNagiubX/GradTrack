@@ -168,7 +168,7 @@ class _GtBottomNav extends StatelessWidget {
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: GtTheme.body(
-                              size: 11,
+                              size: 12,
                               weight: selected
                                   ? FontWeight.w700
                                   : FontWeight.w600,

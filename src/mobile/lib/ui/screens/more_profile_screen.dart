@@ -201,7 +201,7 @@ class _MoreProfileScreenState extends State<MoreProfileScreen> {
                                   Text(
                                     'YOUR USER ID',
                                     style: GtTheme.body(
-                                      size: 10,
+                                      size: 11.5,
                                       weight: FontWeight.w700,
                                       color: GtColors.mutedInk,
                                       letterSpacing: 1.0,
@@ -250,7 +250,7 @@ class _MoreProfileScreenState extends State<MoreProfileScreen> {
                       Text(
                         'MEMBERS (${team.members.length})',
                         style: GtTheme.body(
-                          size: 11,
+                          size: 12,
                           weight: FontWeight.w700,
                           color: GtColors.mutedInk,
                           letterSpacing: 1.1,
@@ -693,7 +693,7 @@ class _MoreProfileScreenState extends State<MoreProfileScreen> {
           _QuickTileData(
             key: const Key('more_tile_notifications'),
             icon: Icons.notifications_none_rounded,
-            label: 'Notifications',
+            label: 'Alerts',
             badge: unreadCount > 0 ? '$unreadCount' : null,
             highlightBadge: unreadCount > 0,
             onTap: () {
@@ -715,218 +715,260 @@ class _MoreProfileScreenState extends State<MoreProfileScreen> {
           ),
         ];
 
-        return ListView(
-          padding: const EdgeInsets.fromLTRB(16, 14, 16, 28),
+        return Stack(
           children: [
-            Stack(
-              clipBehavior: Clip.none,
+            const Positioned.fill(
+              child: GtCanvasBackdrop(variant: GtCanvasVariant.more),
+            ),
+            ListView(
+              padding: const EdgeInsets.fromLTRB(18, 14, 18, 28),
               children: [
-                const Positioned(
-                  top: -14,
-                  left: -16,
-                  right: -16,
-                  child: GtScreenTrackBackdrop(
-                    variant: GtBackdropVariant.more,
-                    height: 76,
-                  ),
+                Stack(
+                  clipBehavior: Clip.none,
+                  children: [
+                    const Positioned(
+                      top: -14,
+                      left: -18,
+                      right: -18,
+                      child: GtScreenTrackBackdrop(
+                        variant: GtBackdropVariant.more,
+                        height: 82,
+                      ),
+                    ),
+                    GtRiseIn(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'More',
+                            style: GtTheme.display(
+                              size: 24,
+                              weight: FontWeight.w700,
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            team != null ? team.name : 'Workspace & settings',
+                            style: GtTheme.body(
+                              size: 13.5,
+                              color: GtColors.mutedInk,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
                 ),
+                const SizedBox(height: 14),
                 GtRiseIn(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'More',
-                        style: GtTheme.display(
-                          size: 24,
-                          weight: FontWeight.w700,
+                  delay: const Duration(milliseconds: 40),
+                  child: Semantics(
+                    button: true,
+                    label: 'Open profile for ${user.displayName}',
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(GtTheme.radiusCard),
+                        boxShadow: [
+                          BoxShadow(
+                            color: GtColors.ink.withValues(alpha: 0.05),
+                            blurRadius: 12,
+                            offset: const Offset(0, 4),
+                          ),
+                        ],
+                      ),
+                      child: Material(
+                        color: GtColors.surfaceWhite,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(
+                            GtTheme.radiusCard,
+                          ),
+                          side: const BorderSide(color: GtColors.cardBorder),
+                        ),
+                        child: InkWell(
+                          key: const Key('more_profile_summary_card'),
+                          onTap: _openProfile,
+                          borderRadius: BorderRadius.circular(
+                            GtTheme.radiusCard,
+                          ),
+                          child: Padding(
+                            padding: const EdgeInsets.all(14),
+                            child: Row(
+                              children: [
+                                if (avatarBytes != null &&
+                                    avatarBytes.isNotEmpty)
+                                  ClipOval(
+                                    child: Image.memory(
+                                      avatarBytes,
+                                      width: 52,
+                                      height: 52,
+                                      fit: BoxFit.cover,
+                                      errorBuilder: (_, _, _) =>
+                                          GtInitialsAvatar(
+                                            displayName: user.displayName,
+                                            size: 52,
+                                          ),
+                                    ),
+                                  )
+                                else
+                                  GtInitialsAvatar(
+                                    displayName: user.displayName,
+                                    size: 52,
+                                  ),
+                                const SizedBox(width: 12),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Row(
+                                        children: [
+                                          Expanded(
+                                            child: Text(
+                                              user.displayName,
+                                              maxLines: 1,
+                                              overflow: TextOverflow.ellipsis,
+                                              style: GtTheme.body(
+                                                size: 15.5,
+                                                weight: FontWeight.w700,
+                                              ),
+                                            ),
+                                          ),
+                                          const SizedBox(width: 8),
+                                          GtStatusChip(
+                                            label: user.systemRole
+                                                .toUpperCase(),
+                                            foreground: GtColors.burgundy,
+                                            background: GtColors.softBlush,
+                                            icon: Icons.school_outlined,
+                                          ),
+                                        ],
+                                      ),
+                                      const SizedBox(height: 4),
+                                      Text(
+                                        subtitle,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: GtTheme.body(
+                                          size: 13,
+                                          color: GtColors.mutedInk,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                const SizedBox(width: 6),
+                                const Icon(
+                                  Icons.chevron_right_rounded,
+                                  color: GtColors.mutedInk,
+                                  size: 20,
+                                ),
+                              ],
+                            ),
+                          ),
                         ),
                       ),
-                      const SizedBox(height: 2),
-                      Text(
-                        team != null ? team.name : 'Workspace & settings',
-                        style: GtTheme.body(size: 13, color: GtColors.mutedInk),
+                    ),
+                  ),
+                ),
+                if (user.isStudent) ...[
+                  const SizedBox(height: 18),
+                  Text(
+                    'WORKSPACE TOOLS',
+                    style: GtTheme.body(
+                      size: 12,
+                      weight: FontWeight.w700,
+                      color: GtColors.mutedInk,
+                      letterSpacing: 1.1,
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  GtRiseIn(
+                    delay: const Duration(milliseconds: 80),
+                    child: _QuickActionGrid(tiles: tiles),
+                  ),
+                ],
+                const SizedBox(height: 18),
+                Text(
+                  'APP & ACCOUNT',
+                  style: GtTheme.body(
+                    size: 12,
+                    weight: FontWeight.w700,
+                    color: GtColors.mutedInk,
+                    letterSpacing: 1.1,
+                  ),
+                ),
+                const SizedBox(height: 10),
+                GtRiseIn(
+                  delay: const Duration(milliseconds: 120),
+                  child: _MenuCard(
+                    children: [
+                      ListTile(
+                        key: const Key('more_api_server_tile'),
+                        leading: Container(
+                          width: 36,
+                          height: 36,
+                          decoration: BoxDecoration(
+                            color: GtColors.statusBlueBg,
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                          child: const Icon(
+                            Icons.dns_outlined,
+                            size: 18,
+                            color: GtColors.statusNavy,
+                          ),
+                        ),
+                        title: Text(
+                          'API server',
+                          style: GtTheme.body(
+                            size: 14.5,
+                            weight: FontWeight.w600,
+                          ),
+                        ),
+                        subtitle: Text(
+                          widget.session.apiBaseUrl,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: GtTheme.body(
+                            size: 12.5,
+                            color: GtColors.mutedInk,
+                          ),
+                        ),
+                        trailing: const Icon(
+                          Icons.chevron_right_rounded,
+                          color: GtColors.mutedInk,
+                        ),
+                        onTap: _editServerUrl,
+                      ),
+                      const Divider(),
+                      ListTile(
+                        key: const Key('more_sign_out_tile'),
+                        leading: Container(
+                          width: 36,
+                          height: 36,
+                          decoration: BoxDecoration(
+                            color: GtColors.errorBg,
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                          child: const Icon(
+                            Icons.logout_rounded,
+                            size: 18,
+                            color: GtColors.supportingRed,
+                          ),
+                        ),
+                        title: Text(
+                          'Sign out',
+                          style: GtTheme.body(
+                            size: 14.5,
+                            weight: FontWeight.w600,
+                            color: GtColors.supportingRed,
+                          ),
+                        ),
+                        onTap: _confirmSignOut,
                       ),
                     ],
                   ),
                 ),
               ],
-            ),
-            const SizedBox(height: 14),
-            GtRiseIn(
-              delay: const Duration(milliseconds: 40),
-              child: Semantics(
-                button: true,
-                label: 'Open profile for ${user.displayName}',
-                child: Material(
-                  color: GtColors.surfaceWhite,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(GtTheme.radiusCard),
-                    side: const BorderSide(color: GtColors.cardBorder),
-                  ),
-                  child: InkWell(
-                    key: const Key('more_profile_summary_card'),
-                    onTap: _openProfile,
-                    borderRadius: BorderRadius.circular(GtTheme.radiusCard),
-                    child: Padding(
-                      padding: const EdgeInsets.all(14),
-                      child: Row(
-                        children: [
-                          if (avatarBytes != null && avatarBytes.isNotEmpty)
-                            ClipOval(
-                              child: Image.memory(
-                                avatarBytes,
-                                width: 52,
-                                height: 52,
-                                fit: BoxFit.cover,
-                                errorBuilder: (_, _, _) => GtInitialsAvatar(
-                                  displayName: user.displayName,
-                                  size: 52,
-                                ),
-                              ),
-                            )
-                          else
-                            GtInitialsAvatar(
-                              displayName: user.displayName,
-                              size: 52,
-                            ),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  user.displayName,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: GtTheme.body(
-                                    size: 15,
-                                    weight: FontWeight.w700,
-                                  ),
-                                ),
-                                const SizedBox(height: 2),
-                                Text(
-                                  subtitle,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: GtTheme.body(
-                                    size: 12.5,
-                                    color: GtColors.mutedInk,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                          const SizedBox(width: 8),
-                          GtStatusChip(
-                            label: user.systemRole.toUpperCase(),
-                            foreground: GtColors.burgundy,
-                            background: GtColors.softBlush,
-                            icon: Icons.school_outlined,
-                          ),
-                          const SizedBox(width: 4),
-                          const Icon(
-                            Icons.chevron_right_rounded,
-                            color: GtColors.mutedInk,
-                            size: 20,
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            ),
-            if (user.isStudent) ...[
-              const SizedBox(height: 18),
-              Text(
-                'WORKSPACE TOOLS',
-                style: GtTheme.body(
-                  size: 11,
-                  weight: FontWeight.w700,
-                  color: GtColors.mutedInk,
-                  letterSpacing: 1.1,
-                ),
-              ),
-              const SizedBox(height: 10),
-              GtRiseIn(
-                delay: const Duration(milliseconds: 80),
-                child: _QuickActionGrid(tiles: tiles),
-              ),
-            ],
-            const SizedBox(height: 18),
-            Text(
-              'APP & ACCOUNT',
-              style: GtTheme.body(
-                size: 11,
-                weight: FontWeight.w700,
-                color: GtColors.mutedInk,
-                letterSpacing: 1.1,
-              ),
-            ),
-            const SizedBox(height: 10),
-            GtRiseIn(
-              delay: const Duration(milliseconds: 120),
-              child: _MenuCard(
-                children: [
-                  ListTile(
-                    key: const Key('more_api_server_tile'),
-                    leading: Container(
-                      width: 36,
-                      height: 36,
-                      decoration: BoxDecoration(
-                        color: GtColors.statusBlueBg,
-                        borderRadius: BorderRadius.circular(10),
-                      ),
-                      child: const Icon(
-                        Icons.dns_outlined,
-                        size: 18,
-                        color: GtColors.statusNavy,
-                      ),
-                    ),
-                    title: Text(
-                      'API server',
-                      style: GtTheme.body(size: 14.5, weight: FontWeight.w600),
-                    ),
-                    subtitle: Text(
-                      widget.session.apiBaseUrl,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: GtTheme.body(size: 12, color: GtColors.mutedInk),
-                    ),
-                    trailing: const Icon(
-                      Icons.chevron_right_rounded,
-                      color: GtColors.mutedInk,
-                    ),
-                    onTap: _editServerUrl,
-                  ),
-                  const Divider(),
-                  ListTile(
-                    key: const Key('more_sign_out_tile'),
-                    leading: Container(
-                      width: 36,
-                      height: 36,
-                      decoration: BoxDecoration(
-                        color: GtColors.errorBg,
-                        borderRadius: BorderRadius.circular(10),
-                      ),
-                      child: const Icon(
-                        Icons.logout_rounded,
-                        size: 18,
-                        color: GtColors.supportingRed,
-                      ),
-                    ),
-                    title: Text(
-                      'Sign out',
-                      style: GtTheme.body(
-                        size: 14.5,
-                        weight: FontWeight.w600,
-                        color: GtColors.supportingRed,
-                      ),
-                    ),
-                    onTap: _confirmSignOut,
-                  ),
-                ],
-              ),
             ),
           ],
         );
@@ -1053,7 +1095,7 @@ class _QuickActionGrid extends StatelessWidget {
                                           child: Text(
                                             tile.badge!,
                                             style: GtTheme.body(
-                                              size: 11,
+                                              size: 11.5,
                                               weight: FontWeight.w700,
                                               color: tile.highlightBadge
                                                   ? GtColors.surfaceWhite
@@ -1070,7 +1112,7 @@ class _QuickActionGrid extends StatelessWidget {
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
                                     style: GtTheme.body(
-                                      size: 12.5,
+                                      size: 13,
                                       weight: FontWeight.w700,
                                     ),
                                   ),

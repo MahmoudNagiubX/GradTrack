@@ -337,335 +337,349 @@ class _AuthScreenState extends State<AuthScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: GtColors.offWhite,
-      body: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(22, 16, 22, 28),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      body: Stack(
+        children: [
+          const Positioned.fill(
+            child: GtCanvasBackdrop(variant: GtCanvasVariant.auth),
+          ),
+          SafeArea(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.fromLTRB(22, 16, 22, 28),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  const GtWordmark(markSize: 32, fontSize: 20),
                   Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      IconButton(
-                        key: const Key('auth_open_welcome_button'),
-                        tooltip: 'Welcome screen',
-                        onPressed: _isSubmitting
-                            ? null
-                            : widget.session.openWelcome,
-                        icon: const Icon(
-                          Icons.auto_stories_outlined,
-                          color: GtColors.mutedInk,
-                        ),
-                      ),
-                      IconButton(
-                        tooltip: 'View onboarding',
-                        onPressed: widget.session.openOnboarding,
-                        icon: const Icon(
-                          Icons.help_outline_rounded,
-                          color: GtColors.mutedInk,
-                        ),
-                      ),
-                      IconButton(
-                        tooltip: 'API server settings',
-                        onPressed: _openServerSettings,
-                        icon: const Icon(
-                          Icons.dns_outlined,
-                          color: GtColors.mutedInk,
-                        ),
-                      ),
-                    ],
-                  ),
-                ],
-              ),
-              const SizedBox(height: 18),
-              GtFeatureCard(
-                padding: const EdgeInsets.all(20),
-                borderRadius: 24,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      _isRegister ? 'STUDENT ACCOUNT' : 'GRADTRACK COMPANION',
-                      style: GtTheme.body(
-                        size: 11,
-                        weight: FontWeight.w700,
-                        color: GtColors.roseText,
-                        letterSpacing: 1.3,
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    Text(
-                      _isRegister
-                          ? 'Create your student workspace.'
-                          : 'Welcome back to your project.',
-                      style: GtTheme.display(
-                        size: 26,
-                        color: GtColors.surfaceWhite,
-                        height: 1.15,
-                      ),
-                    ),
-                    const SizedBox(height: 6),
-                    Text(
-                      _isRegister
-                          ? 'Manual registration with university email and passphrase (16–128 characters).'
-                          : 'Sign in with your university email and password.',
-                      style: GtTheme.body(
-                        size: 13,
-                        color: GtColors.roseText,
-                        height: 1.45,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 22),
-              if (_formError != null) ...[
-                GtShakeError(
-                  shakeTrigger: _shakeTrigger,
-                  child: GtErrorBanner(message: _formError!),
-                ),
-                const SizedBox(height: 16),
-              ],
-              GtShakeError(
-                shakeTrigger: _shakeTrigger,
-                child: Form(
-                  key: _formKey,
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      if (_isRegister) ...[
-                        Container(
-                          key: const Key('auth_scan_id_card'),
-                          padding: const EdgeInsets.all(14),
-                          decoration: BoxDecoration(
-                            color: GtColors.softBlush,
-                            borderRadius: BorderRadius.circular(18),
-                            border: Border.all(color: GtColors.cardBorder),
-                          ),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Row(
-                                children: [
-                                  const Icon(
-                                    Icons.badge_outlined,
-                                    size: 20,
-                                    color: GtColors.burgundy,
-                                  ),
-                                  const SizedBox(width: 8),
-                                  Expanded(
-                                    child: Text(
-                                      'Assisted entry from university ID (optional)',
-                                      style: GtTheme.body(
-                                        size: 14,
-                                        weight: FontWeight.w700,
-                                      ),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                              const SizedBox(height: 4),
-                              Text(
-                                'Suggests English name and student ID from JPEG, PNG, or WebP (max 5 MiB). You review before saving; photos are never stored.',
-                                style: GtTheme.body(
-                                  size: 12,
-                                  color: GtColors.mutedInk,
-                                ),
-                              ),
-                              const SizedBox(height: 10),
-                              OutlinedButton.icon(
-                                key: const Key('auth_scan_id_button'),
-                                onPressed: _isSubmitting
-                                    ? null
-                                    : _openIdScanHelper,
-                                style: OutlinedButton.styleFrom(
-                                  backgroundColor: GtColors.surfaceWhite,
-                                  minimumSize: const Size(48, 44),
-                                ),
-                                icon: const Icon(
-                                  Icons.document_scanner_outlined,
-                                  size: 18,
-                                ),
-                                label: const Text('Scan university ID'),
-                              ),
-                            ],
-                          ),
-                        ),
-                        if (_ocrAppliedBanner) ...[
-                          const SizedBox(height: 12),
-                          Container(
-                            key: const Key('auth_ocr_suggestion_banner'),
-                            padding: const EdgeInsets.all(12),
-                            decoration: BoxDecoration(
-                              color: GtColors.statusBlueBg,
-                              borderRadius: BorderRadius.circular(14),
-                            ),
-                            child: Row(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                const Icon(
-                                  Icons.info_outline_rounded,
-                                  size: 18,
-                                  color: GtColors.statusCobalt,
-                                ),
-                                const SizedBox(width: 8),
-                                Expanded(
-                                  child: Text(
-                                    'Suggested from university ID — review and edit before tapping Create account.',
-                                    style: GtTheme.body(
-                                      size: 12.5,
-                                      weight: FontWeight.w600,
-                                      color: GtColors.statusNavy,
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ],
-                        const SizedBox(height: 14),
-                        _FieldLabel('Full name'),
-                        const SizedBox(height: 6),
-                        TextFormField(
-                          key: const Key('auth_name_field'),
-                          controller: _nameController,
-                          textInputAction: TextInputAction.next,
-                          validator: _validateDisplayName,
-                          decoration: const InputDecoration(
-                            hintText: 'Mariam Adel',
-                          ),
-                        ),
-                        const SizedBox(height: 14),
-                        _FieldLabel('Student ID (optional)'),
-                        const SizedBox(height: 6),
-                        TextFormField(
-                          key: const Key('auth_student_number_field'),
-                          controller: _studentNumberController,
-                          textInputAction: TextInputAction.next,
-                          validator: _validateStudentNumber,
-                          decoration: const InputDecoration(
-                            hintText: '202300142',
-                          ),
-                        ),
-                        const SizedBox(height: 14),
-                      ],
-                      _FieldLabel('University email'),
-                      const SizedBox(height: 6),
-                      TextFormField(
-                        key: const Key('auth_email_field'),
-                        controller: _emailController,
-                        keyboardType: TextInputType.emailAddress,
-                        autocorrect: false,
-                        textInputAction: TextInputAction.next,
-                        validator: _validateEmail,
-                        decoration: const InputDecoration(
-                          hintText: 'student@university.edu',
-                        ),
-                      ),
-                      const SizedBox(height: 14),
-                      _FieldLabel('Password'),
-                      const SizedBox(height: 6),
-                      TextFormField(
-                        key: const Key('auth_password_field'),
-                        controller: _passwordController,
-                        obscureText: _obscurePassword,
-                        textInputAction: TextInputAction.done,
-                        onFieldSubmitted: (_) =>
-                            _isSubmitting ? null : _submit(),
-                        validator: _validatePassword,
-                        decoration: InputDecoration(
-                          hintText: _isRegister
-                              ? '8 characters exactly'
-                              : 'Your password',
-                          helperText: _isRegister
-                              ? 'Choose a unique 8-character password.'
-                              : null,
-                          helperMaxLines: 1,
-                          helperStyle: GtTheme.body(
-                            size: 12,
-                            color: GtColors.mutedInk,
-                          ),
-                          suffixIcon: IconButton(
-                            tooltip: _obscurePassword
-                                ? 'Show password'
-                                : 'Hide password',
-                            onPressed: () {
-                              setState(
-                                () => _obscurePassword = !_obscurePassword,
-                              );
-                            },
-                            icon: Icon(
-                              _obscurePassword
-                                  ? Icons.visibility_outlined
-                                  : Icons.visibility_off_outlined,
+                      const GtWordmark(markSize: 32, fontSize: 20),
+                      Row(
+                        children: [
+                          IconButton(
+                            key: const Key('auth_open_welcome_button'),
+                            tooltip: 'Welcome screen',
+                            onPressed: _isSubmitting
+                                ? null
+                                : widget.session.openWelcome,
+                            icon: const Icon(
+                              Icons.auto_stories_outlined,
                               color: GtColors.mutedInk,
                             ),
                           ),
-                        ),
+                          IconButton(
+                            tooltip: 'View onboarding',
+                            onPressed: widget.session.openOnboarding,
+                            icon: const Icon(
+                              Icons.help_outline_rounded,
+                              color: GtColors.mutedInk,
+                            ),
+                          ),
+                          IconButton(
+                            tooltip: 'API server settings',
+                            onPressed: _openServerSettings,
+                            icon: const Icon(
+                              Icons.dns_outlined,
+                              color: GtColors.mutedInk,
+                            ),
+                          ),
+                        ],
                       ),
-                      const SizedBox(height: 22),
-                      SizedBox(
-                        height: 54,
-                        child: FilledButton(
-                          key: const Key('auth_submit_button'),
-                          onPressed: _isSubmitting ? null : _submit,
-                          child: _isSubmitting
-                              ? Row(
-                                  mainAxisAlignment: MainAxisAlignment.center,
-                                  children: [
-                                    const GtRingSpinner(
-                                      size: 20,
-                                      color: GtColors.surfaceWhite,
+                    ],
+                  ),
+                  const SizedBox(height: 18),
+                  GtFeatureCard(
+                    padding: const EdgeInsets.all(20),
+                    borderRadius: 24,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          _isRegister
+                              ? 'STUDENT ACCOUNT'
+                              : 'GRADTRACK COMPANION',
+                          style: GtTheme.body(
+                            size: 12,
+                            weight: FontWeight.w700,
+                            color: GtColors.roseText,
+                            letterSpacing: 1.3,
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        Text(
+                          _isRegister
+                              ? 'Create your student workspace.'
+                              : 'Welcome back to your project.',
+                          style: GtTheme.display(
+                            size: 26,
+                            color: GtColors.surfaceWhite,
+                            height: 1.15,
+                          ),
+                        ),
+                        const SizedBox(height: 6),
+                        Text(
+                          _isRegister
+                              ? 'Use your university email and an 8-character password.'
+                              : 'Sign in with your university email and password.',
+                          style: GtTheme.body(
+                            size: 13,
+                            color: GtColors.roseText,
+                            height: 1.45,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 22),
+                  if (_formError != null) ...[
+                    GtShakeError(
+                      shakeTrigger: _shakeTrigger,
+                      child: GtErrorBanner(message: _formError!),
+                    ),
+                    const SizedBox(height: 16),
+                  ],
+                  GtShakeError(
+                    shakeTrigger: _shakeTrigger,
+                    child: Form(
+                      key: _formKey,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          if (_isRegister) ...[
+                            Container(
+                              key: const Key('auth_scan_id_card'),
+                              padding: const EdgeInsets.all(14),
+                              decoration: BoxDecoration(
+                                color: GtColors.softBlush,
+                                borderRadius: BorderRadius.circular(18),
+                                border: Border.all(color: GtColors.cardBorder),
+                              ),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Row(
+                                    children: [
+                                      const Icon(
+                                        Icons.badge_outlined,
+                                        size: 20,
+                                        color: GtColors.burgundy,
+                                      ),
+                                      const SizedBox(width: 8),
+                                      Expanded(
+                                        child: Text(
+                                          'Optional university ID scan',
+                                          style: GtTheme.body(
+                                            size: 14,
+                                            weight: FontWeight.w700,
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                  const SizedBox(height: 4),
+                                  Text(
+                                    'Suggests your English name and student ID. Review both before saving; the image is not stored.',
+                                    style: GtTheme.body(
+                                      size: 12,
+                                      color: GtColors.mutedInk,
                                     ),
-                                    const SizedBox(width: 10),
-                                    Text(
-                                      _isRegister
-                                          ? 'Creating account…'
-                                          : 'Signing in…',
+                                  ),
+                                  const SizedBox(height: 10),
+                                  OutlinedButton.icon(
+                                    key: const Key('auth_scan_id_button'),
+                                    onPressed: _isSubmitting
+                                        ? null
+                                        : _openIdScanHelper,
+                                    style: OutlinedButton.styleFrom(
+                                      backgroundColor: GtColors.surfaceWhite,
+                                      minimumSize: const Size(48, 44),
+                                    ),
+                                    icon: const Icon(
+                                      Icons.document_scanner_outlined,
+                                      size: 18,
+                                    ),
+                                    label: const Text('Scan university ID'),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            if (_ocrAppliedBanner) ...[
+                              const SizedBox(height: 12),
+                              Container(
+                                key: const Key('auth_ocr_suggestion_banner'),
+                                padding: const EdgeInsets.all(12),
+                                decoration: BoxDecoration(
+                                  color: GtColors.statusBlueBg,
+                                  borderRadius: BorderRadius.circular(14),
+                                ),
+                                child: Row(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    const Icon(
+                                      Icons.info_outline_rounded,
+                                      size: 18,
+                                      color: GtColors.statusCobalt,
+                                    ),
+                                    const SizedBox(width: 8),
+                                    Expanded(
+                                      child: Text(
+                                        'Suggested values added. Review and edit before creating your account.',
+                                        style: GtTheme.body(
+                                          size: 12.5,
+                                          weight: FontWeight.w600,
+                                          color: GtColors.statusNavy,
+                                        ),
+                                      ),
                                     ),
                                   ],
-                                )
-                              : Text(
-                                  _isRegister ? 'Create account' : 'Sign in',
                                 ),
+                              ),
+                            ],
+                            const SizedBox(height: 14),
+                            _FieldLabel('Full name'),
+                            const SizedBox(height: 6),
+                            TextFormField(
+                              key: const Key('auth_name_field'),
+                              controller: _nameController,
+                              textInputAction: TextInputAction.next,
+                              validator: _validateDisplayName,
+                              decoration: const InputDecoration(
+                                hintText: 'Mariam Adel',
+                              ),
+                            ),
+                            const SizedBox(height: 14),
+                            _FieldLabel('Student ID (optional)'),
+                            const SizedBox(height: 6),
+                            TextFormField(
+                              key: const Key('auth_student_number_field'),
+                              controller: _studentNumberController,
+                              textInputAction: TextInputAction.next,
+                              validator: _validateStudentNumber,
+                              decoration: const InputDecoration(
+                                hintText: '202300142',
+                              ),
+                            ),
+                            const SizedBox(height: 14),
+                          ],
+                          _FieldLabel('University email'),
+                          const SizedBox(height: 6),
+                          TextFormField(
+                            key: const Key('auth_email_field'),
+                            controller: _emailController,
+                            keyboardType: TextInputType.emailAddress,
+                            autocorrect: false,
+                            textInputAction: TextInputAction.next,
+                            validator: _validateEmail,
+                            decoration: const InputDecoration(
+                              hintText: 'student@university.edu',
+                            ),
+                          ),
+                          const SizedBox(height: 14),
+                          _FieldLabel('Password'),
+                          const SizedBox(height: 6),
+                          TextFormField(
+                            key: const Key('auth_password_field'),
+                            controller: _passwordController,
+                            obscureText: _obscurePassword,
+                            textInputAction: TextInputAction.done,
+                            onFieldSubmitted: (_) =>
+                                _isSubmitting ? null : _submit(),
+                            validator: _validatePassword,
+                            decoration: InputDecoration(
+                              hintText: _isRegister
+                                  ? '8 characters exactly'
+                                  : 'Your password',
+                              helperText: _isRegister
+                                  ? 'Choose a unique 8-character password.'
+                                  : null,
+                              helperMaxLines: 1,
+                              helperStyle: GtTheme.body(
+                                size: 12,
+                                color: GtColors.mutedInk,
+                              ),
+                              suffixIcon: IconButton(
+                                tooltip: _obscurePassword
+                                    ? 'Show password'
+                                    : 'Hide password',
+                                onPressed: () {
+                                  setState(
+                                    () => _obscurePassword = !_obscurePassword,
+                                  );
+                                },
+                                icon: Icon(
+                                  _obscurePassword
+                                      ? Icons.visibility_outlined
+                                      : Icons.visibility_off_outlined,
+                                  color: GtColors.mutedInk,
+                                ),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(height: 22),
+                          SizedBox(
+                            height: 54,
+                            child: FilledButton(
+                              key: const Key('auth_submit_button'),
+                              onPressed: _isSubmitting ? null : _submit,
+                              child: _isSubmitting
+                                  ? Row(
+                                      mainAxisAlignment:
+                                          MainAxisAlignment.center,
+                                      children: [
+                                        const GtRingSpinner(
+                                          size: 20,
+                                          color: GtColors.surfaceWhite,
+                                        ),
+                                        const SizedBox(width: 10),
+                                        Text(
+                                          _isRegister
+                                              ? 'Creating account…'
+                                              : 'Signing in…',
+                                        ),
+                                      ],
+                                    )
+                                  : Text(
+                                      _isRegister
+                                          ? 'Create account'
+                                          : 'Sign in',
+                                    ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  Wrap(
+                    alignment: WrapAlignment.center,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    spacing: 4,
+                    children: [
+                      Text(
+                        _isRegister
+                            ? 'Already have an account?'
+                            : 'New to GradTrack?',
+                        style: GtTheme.body(size: 14, color: GtColors.mutedInk),
+                      ),
+                      TextButton(
+                        key: const Key('auth_toggle_mode_button'),
+                        onPressed: _isSubmitting ? null : _toggleMode,
+                        child: Text(
+                          _isRegister ? 'Sign in' : 'Create an account',
                         ),
                       ),
                     ],
                   ),
-                ),
-              ),
-              const SizedBox(height: 16),
-              Wrap(
-                alignment: WrapAlignment.center,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                spacing: 4,
-                children: [
-                  Text(
-                    _isRegister
-                        ? 'Already have an account?'
-                        : 'New to GradTrack?',
-                    style: GtTheme.body(size: 14, color: GtColors.mutedInk),
-                  ),
-                  TextButton(
-                    key: const Key('auth_toggle_mode_button'),
-                    onPressed: _isSubmitting ? null : _toggleMode,
-                    child: Text(_isRegister ? 'Sign in' : 'Create an account'),
+                  const SizedBox(height: 8),
+                  Center(
+                    child: Text(
+                      'Server: ${widget.session.apiBaseUrl}',
+                      style: GtTheme.body(size: 12, color: GtColors.mutedInk),
+                    ),
                   ),
                 ],
               ),
-              const SizedBox(height: 8),
-              Center(
-                child: Text(
-                  'Server: ${widget.session.apiBaseUrl}',
-                  style: GtTheme.body(size: 11, color: GtColors.mutedInk),
-                ),
-              ),
-            ],
+            ),
           ),
-        ),
+        ],
       ),
     );
   }

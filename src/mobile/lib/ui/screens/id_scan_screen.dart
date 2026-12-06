@@ -11,6 +11,8 @@ import '../../core/theme/gt_colors.dart';
 import '../../core/theme/gt_theme.dart';
 import '../../data/models/auth_models.dart';
 import '../../data/repositories/auth_repository.dart';
+import '../widgets/gt_animations.dart';
+import '../widgets/gt_illustrations.dart';
 import '../widgets/gt_logo.dart';
 
 /// Reviewed OCR suggestion values returned to manual registration.
@@ -272,6 +274,7 @@ class _IdScanScreenState extends State<IdScanScreen> {
   bool _isBusy = false;
   UniversityIdOcrResult? _lastResult;
   String? _errorMessage;
+  int _errorShakeTrigger = 0;
 
   @override
   void dispose() {
@@ -301,6 +304,7 @@ class _IdScanScreenState extends State<IdScanScreen> {
           _errorMessage =
               'Could not open the image picker. Continue with manual entry.';
           _step = _IdScanStep.failed;
+          _errorShakeTrigger++;
         });
         return;
       }
@@ -322,6 +326,7 @@ class _IdScanScreenState extends State<IdScanScreen> {
           _errorMessage =
               'Use a JPEG, PNG, or WebP image. Manual entry is available.';
           _step = _IdScanStep.failed;
+          _errorShakeTrigger++;
         });
         return;
       }
@@ -332,6 +337,7 @@ class _IdScanScreenState extends State<IdScanScreen> {
         setState(() {
           _errorMessage = 'The selected image exceeds the 5 MiB limit. Choose a smaller image or enter details manually.';
           _step = _IdScanStep.failed;
+          _errorShakeTrigger++;
         });
         return;
       }
@@ -343,6 +349,7 @@ class _IdScanScreenState extends State<IdScanScreen> {
         setState(() {
           _errorMessage = 'Selected image could not be read. Try another photo or enter details manually.';
           _step = _IdScanStep.failed;
+          _errorShakeTrigger++;
         });
         return;
       }
@@ -383,6 +390,7 @@ class _IdScanScreenState extends State<IdScanScreen> {
           setState(() {
             _errorMessage = 'No English name or student ID could be extracted. Continue with manual entry.';
             _step = _IdScanStep.failed;
+            _errorShakeTrigger++;
           });
           return;
         }
@@ -396,6 +404,7 @@ class _IdScanScreenState extends State<IdScanScreen> {
         setState(() {
           _errorMessage = _safeScanErrorMessage(e);
           _step = _IdScanStep.failed;
+          _errorShakeTrigger++;
         });
       } catch (_) {
         tempBytes = null;
@@ -403,6 +412,7 @@ class _IdScanScreenState extends State<IdScanScreen> {
         setState(() {
           _errorMessage = 'University ID scan could not be completed. Continue with manual registration.';
           _step = _IdScanStep.failed;
+          _errorShakeTrigger++;
         });
       }
     } finally {
@@ -474,36 +484,48 @@ class _IdScanScreenState extends State<IdScanScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: GtColors.offWhite,
-      body: SafeArea(
-        child: Column(
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 14, 16, 8),
-              child: Row(
-                children: [
-                  _HeaderBackButton(
-                    onTap: _isBusy ? null : () => Navigator.of(context).pop(),
+      body: Stack(
+        children: [
+          const Positioned.fill(
+            child: GtCanvasBackdrop(variant: GtCanvasVariant.auth),
+          ),
+          SafeArea(
+            child: Column(
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(18, 14, 18, 8),
+                  child: Row(
+                    children: [
+                      _HeaderBackButton(
+                        onTap: _isBusy
+                            ? null
+                            : () => Navigator.of(context).pop(),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Text(
+                          'University ID helper',
+                          style: GtTheme.display(
+                            size: 19,
+                            weight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Text(
-                      'University ID helper',
-                      style: GtTheme.display(size: 19, weight: FontWeight.w700),
-                    ),
-                  ),
-                ],
-              ),
+                ),
+                Expanded(
+                  child: switch (_step) {
+                    _IdScanStep.intro => _buildIntro(context),
+                    _IdScanStep.scanning => _buildScanning(),
+                    _IdScanStep.review => _buildReview(),
+                    _IdScanStep.failed => _buildFailed(),
+                  },
+                ),
+              ],
             ),
-            Expanded(
-              child: switch (_step) {
-                _IdScanStep.intro => _buildIntro(context),
-                _IdScanStep.scanning => _buildScanning(),
-                _IdScanStep.review => _buildReview(),
-                _IdScanStep.failed => _buildFailed(),
-              },
-            ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
@@ -517,18 +539,20 @@ class _IdScanScreenState extends State<IdScanScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Center(
-                  child: SizedBox(
-                    width: 180,
-                    height: 148,
-                    child: CustomPaint(painter: _IdCardIllustrationPainter()),
+                GtRiseIn(
+                  child: Center(
+                    child: SizedBox(
+                      width: 180,
+                      height: 148,
+                      child: CustomPaint(painter: _IdCardIllustrationPainter()),
+                    ),
                   ),
                 ),
                 const SizedBox(height: 12),
                 Text(
-                  'OPTIONAL ASSISTED ENTRY',
+                  'SCAN UNIVERSITY ID',
                   style: GtTheme.body(
-                    size: 11,
+                    size: 12,
                     weight: FontWeight.w700,
                     color: GtColors.burgundy,
                     letterSpacing: 1.3,
@@ -541,26 +565,27 @@ class _IdScanScreenState extends State<IdScanScreen> {
                 ),
                 const SizedBox(height: 6),
                 Text(
-                  'Save time filling in your registration details.',
+                  'Prefill your name and student ID before registering.',
                   style: GtTheme.body(size: 15, color: GtColors.mutedInk),
                 ),
                 const SizedBox(height: 18),
                 const _DisclosureRow(
                   icon: Icons.badge_outlined,
                   title: 'Reads two English fields only',
-                  subtitle: 'English Latin full name and student ID. Nothing else on the card.',
+                  subtitle: 'English full name and student ID only.',
                 ),
                 const SizedBox(height: 12),
                 const _DisclosureRow(
                   icon: Icons.edit_outlined,
                   title: 'Suggestion only — you review first',
-                  subtitle: 'Check and correct the suggested values before creating your account.',
+                  subtitle:
+                      'Check and edit suggested values before continuing.',
                 ),
                 const SizedBox(height: 12),
                 const _DisclosureRow(
                   icon: Icons.shield_outlined,
                   title: 'Not an identity check · photo not saved',
-                  subtitle: 'Accepts JPEG, PNG, or WebP up to 5 MiB. Cleared from memory immediately after scan.',
+                  subtitle: 'JPEG, PNG, or WebP (max 5 MiB). Cleared right after scan.',
                   blueTile: true,
                 ),
               ],
@@ -614,7 +639,7 @@ class _IdScanScreenState extends State<IdScanScreen> {
           ),
           const SizedBox(height: 8),
           Text(
-            'Extracting English name and student ID suggestions. Your image is kept in memory only for this scan.',
+            'Extracting English name and student ID. Photo stays in memory only.',
             textAlign: TextAlign.center,
             style: GtTheme.body(size: 14, color: GtColors.mutedInk),
           ),
@@ -642,9 +667,9 @@ class _IdScanScreenState extends State<IdScanScreen> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    'SUGGESTION NEEDING REVIEW',
+                    'REVIEW SUGGESTIONS',
                     style: GtTheme.body(
-                      size: 11,
+                      size: 12,
                       weight: FontWeight.w700,
                       color: GtColors.burgundy,
                       letterSpacing: 1.3,
@@ -657,7 +682,7 @@ class _IdScanScreenState extends State<IdScanScreen> {
                   ),
                   const SizedBox(height: 6),
                   Text(
-                    'Correct any misread characters before continuing to registration.',
+                    'Edit any misread text before continuing.',
                     style: GtTheme.body(size: 14, color: GtColors.mutedInk),
                   ),
                   const SizedBox(height: 16),
@@ -689,8 +714,8 @@ class _IdScanScreenState extends State<IdScanScreen> {
                         Expanded(
                           child: Text(
                             isPartial
-                                ? 'Partial suggestion — check the extracted value and enter any missing field manually.'
-                                : 'Suggested values only — verify against your card before continuing. Nothing is saved until you submit registration.',
+                                ? 'Partial suggestion — check the value and fill any missing field.'
+                                : 'Suggested values only — verify against your card before registering.',
                             style: GtTheme.body(
                               size: 13,
                               weight: FontWeight.w500,
@@ -796,41 +821,44 @@ class _IdScanScreenState extends State<IdScanScreen> {
                 ),
                 const SizedBox(height: 8),
                 Text(
-                  'The photo may be blurry, too large, or unsupported. You can pick another image or continue registering manually.',
+                  'Try a clearer image or enter your details manually.',
                   textAlign: TextAlign.center,
                   style: GtTheme.body(size: 14, color: GtColors.mutedInk),
                 ),
                 const SizedBox(height: 18),
-                Container(
-                  key: const Key('ocr_failed_banner'),
-                  padding: const EdgeInsets.all(14),
-                  decoration: BoxDecoration(
-                    color: GtColors.errorBg,
-                    borderRadius: BorderRadius.circular(GtTheme.radiusMedium),
-                    border: Border.all(
-                      color: GtColors.supportingRed.withValues(alpha: 0.3),
-                    ),
-                  ),
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const Icon(
-                        Icons.error_outline_rounded,
-                        size: 20,
-                        color: GtColors.supportingRed,
+                GtShakeError(
+                  shakeTrigger: _errorShakeTrigger,
+                  child: Container(
+                    key: const Key('ocr_failed_banner'),
+                    padding: const EdgeInsets.all(14),
+                    decoration: BoxDecoration(
+                      color: GtColors.errorBg,
+                      borderRadius: BorderRadius.circular(GtTheme.radiusMedium),
+                      border: Border.all(
+                        color: GtColors.supportingRed.withValues(alpha: 0.3),
                       ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: Text(
-                          msg,
-                          style: GtTheme.body(
-                            size: 13,
-                            weight: FontWeight.w600,
-                            color: GtColors.supportingRed,
+                    ),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Icon(
+                          Icons.error_outline_rounded,
+                          size: 20,
+                          color: GtColors.supportingRed,
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Text(
+                            msg,
+                            style: GtTheme.body(
+                              size: 13,
+                              weight: FontWeight.w600,
+                              color: GtColors.supportingRed,
+                            ),
                           ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
                 ),
               ],

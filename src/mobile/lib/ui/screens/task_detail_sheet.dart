@@ -564,10 +564,10 @@ class _TaskDetailSheetState extends State<TaskDetailSheet> {
                           children: [
                             GtInitialsAvatar(
                               displayName: assigneeName,
-                              size: 22,
+                              size: 24,
                               background: GtColors.softBlush,
                               foreground: GtColors.burgundy,
-                              fontSize: 9,
+                              fontSize: 10.5,
                             ),
                             const SizedBox(width: 6),
                             Expanded(
@@ -615,7 +615,7 @@ class _TaskDetailSheetState extends State<TaskDetailSheet> {
             Text(
               'STATUS',
               style: GtTheme.body(
-                size: 11,
+                size: 12,
                 weight: FontWeight.w700,
                 color: GtColors.mutedInk,
                 letterSpacing: 1.0,
@@ -918,7 +918,7 @@ class _TaskDetailSheetState extends State<TaskDetailSheet> {
                     size: 28,
                     background: GtColors.softBlush,
                     foreground: GtColors.burgundy,
-                    fontSize: 11,
+                    fontSize: 11.5,
                   ),
                   const SizedBox(width: 10),
                   Expanded(
@@ -948,7 +948,7 @@ class _TaskDetailSheetState extends State<TaskDetailSheet> {
                                 DateFormat('d MMM · HH:mm')
                                     .format(c.createdAt.toLocal()),
                                 style: GtTheme.body(
-                                  size: 11,
+                                  size: 12,
                                   color: GtColors.mutedInk,
                                 ),
                               ),
@@ -1120,10 +1120,10 @@ class _TaskDetailSheetState extends State<TaskDetailSheet> {
             children: [
               GtInitialsAvatar(
                 displayName: a.actorName,
-                size: 24,
+                size: 26,
                 background: GtColors.softDivider,
                 foreground: GtColors.ink,
-                fontSize: 10,
+                fontSize: 11,
               ),
               const SizedBox(width: 10),
               Expanded(
@@ -1132,12 +1132,12 @@ class _TaskDetailSheetState extends State<TaskDetailSheet> {
                   children: [
                     Text(
                       '${a.actorName} · ${a.details ?? a.eventType}',
-                      style: GtTheme.body(size: 13, color: GtColors.ink),
+                      style: GtTheme.body(size: 13.5, color: GtColors.ink),
                     ),
                     const SizedBox(height: 2),
                     Text(
                       DateFormat('d MMM · HH:mm').format(a.createdAt.toLocal()),
-                      style: GtTheme.body(size: 11, color: GtColors.mutedInk),
+                      style: GtTheme.body(size: 12, color: GtColors.mutedInk),
                     ),
                   ],
                 ),
@@ -1161,7 +1161,7 @@ class _MetaCell extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(label, style: GtTheme.body(size: 11, color: GtColors.mutedInk)),
+        Text(label, style: GtTheme.body(size: 12, color: GtColors.mutedInk)),
         const SizedBox(height: 4),
         child,
       ],
@@ -1443,7 +1443,7 @@ class _TaskFormSheetState extends State<TaskFormSheet> {
                               Text(
                                 _isEdit ? 'EDIT TASK' : 'NEW TEAM TASK',
                                 style: GtTheme.body(
-                                  size: 10.5,
+                                  size: 11.5,
                                   weight: FontWeight.w700,
                                   color: GtColors.burgundy,
                                   letterSpacing: 1.2,
@@ -1749,7 +1749,7 @@ class _TaskFormSectionLabel extends StatelessWidget {
     return Text(
       label,
       style: GtTheme.body(
-        size: 11,
+        size: 12,
         weight: FontWeight.w700,
         color: GtColors.mutedInk,
         letterSpacing: 1.1,

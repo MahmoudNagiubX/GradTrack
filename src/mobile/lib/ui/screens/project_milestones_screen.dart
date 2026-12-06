@@ -210,334 +210,393 @@ class _ProjectMilestonesScreenState extends State<ProjectMilestonesScreen> {
           }
         }
 
-        return RefreshIndicator(
-          color: GtColors.burgundy,
-          onRefresh: widget.workspace.refreshAll,
-          child: ListView(
-            padding: const EdgeInsets.fromLTRB(18, 12, 18, 28),
-            children: [
-              Stack(
-                clipBehavior: Clip.none,
-                children: [
-                  const Positioned(
-                    top: -12,
-                    left: -18,
-                    right: -18,
-                    child: GtScreenTrackBackdrop(
-                      variant: GtBackdropVariant.milestones,
-                      height: 100,
-                    ),
-                  ),
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
+        Widget buildProjectHeader() => Stack(
+          clipBehavior: Clip.none,
+          children: [
+            const Positioned(
+              top: -14,
+              left: -18,
+              right: -18,
+              child: GtScreenTrackBackdrop(
+                variant: GtBackdropVariant.milestones,
+                height: 82,
+              ),
+            ),
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                GtRiseIn(
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      GtRiseIn(
-                        child: Row(
+                      Expanded(
+                        child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    team.name,
-                                    maxLines: 2,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: GtTheme.display(size: 24),
+                            Text(
+                              'PROJECT',
+                              style: GtTheme.body(
+                                size: 12,
+                                weight: FontWeight.w700,
+                                color: GtColors.burgundy,
+                                letterSpacing: 1.15,
+                              ),
+                            ),
+                            const SizedBox(height: 3),
+                            Text(
+                              team.name,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: GtTheme.display(size: 24),
+                            ),
+                            const SizedBox(height: 8),
+                            _TeamContextLine(
+                              supervisorAssigned: team.supervisorId != null,
+                              memberCount: team.members.length,
+                            ),
+                          ],
+                        ),
+                      ),
+                      if (ordered.isNotEmpty) ...[
+                        const SizedBox(width: 10),
+                        _HeaderIconButton(
+                          key: const Key('milestones_search_toggle'),
+                          tooltip: _showSearch
+                              ? 'Close search'
+                              : 'Search milestones',
+                          active: _showSearch,
+                          icon: _showSearch
+                              ? Icons.search_off_rounded
+                              : Icons.search_rounded,
+                          onPressed: () => setState(() {
+                            _showSearch = !_showSearch;
+                            if (!_showSearch) {
+                              _searchController.clear();
+                              _searchQuery = '';
+                            }
+                          }),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+                if (_showSearch)
+                  GtRiseIn(
+                    offsetY: 6,
+                    child: Padding(
+                      padding: const EdgeInsets.only(top: 12),
+                      child: TextField(
+                        key: const Key('milestones_search_field'),
+                        controller: _searchController,
+                        onChanged: (value) =>
+                            setState(() => _searchQuery = value),
+                        decoration: InputDecoration(
+                          hintText: 'Search milestones…',
+                          prefixIcon: const Icon(
+                            Icons.search_rounded,
+                            size: 20,
+                          ),
+                          suffixIcon: _searchQuery.isEmpty
+                              ? null
+                              : IconButton(
+                                  key: const Key('milestones_search_clear'),
+                                  tooltip: 'Clear search',
+                                  onPressed: () => setState(() {
+                                    _searchController.clear();
+                                    _searchQuery = '';
+                                  }),
+                                  icon: const Icon(
+                                    Icons.close_rounded,
+                                    size: 18,
                                   ),
-                                  const SizedBox(height: 5),
-                                  _TeamContextLine(
-                                    supervisorAssigned:
-                                        team.supervisorId != null,
-                                    memberCount: team.members.length,
+                                ),
+                        ),
+                      ),
+                    ),
+                  ),
+                const SizedBox(height: 12),
+              ],
+            ),
+          ],
+        );
+
+        return Stack(
+          children: [
+            const Positioned.fill(
+              child: GtCanvasBackdrop(variant: GtCanvasVariant.project),
+            ),
+            RefreshIndicator(
+              color: GtColors.burgundy,
+              onRefresh: widget.workspace.refreshAll,
+              child: ordered.isEmpty
+                  ? CustomScrollView(
+                      physics: const AlwaysScrollableScrollPhysics(),
+                      slivers: [
+                        SliverPadding(
+                          padding: const EdgeInsets.fromLTRB(18, 14, 18, 0),
+                          sliver: SliverToBoxAdapter(
+                            child: buildProjectHeader(),
+                          ),
+                        ),
+                        const SliverFillRemaining(
+                          hasScrollBody: false,
+                          child: GtEmptyState(
+                            artKind: GtEmptyArtKind.milestones,
+                            title: 'No milestones yet',
+                            message: 'Milestones will appear here.',
+                          ),
+                        ),
+                      ],
+                    )
+                  : ListView(
+                      padding: const EdgeInsets.fromLTRB(18, 14, 18, 28),
+                      children: [
+                        buildProjectHeader(),
+                        if (ordered.isNotEmpty)
+                          GtRiseIn(
+                            delay: const Duration(milliseconds: 45),
+                            child: GtFeatureCard(
+                              borderRadius: 22,
+                              padding: const EdgeInsets.fromLTRB(
+                                16,
+                                14,
+                                16,
+                                13,
+                              ),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: [
+                                  if (progress != null) ...[
+                                    Row(
+                                      children: [
+                                        GtProgressRing(
+                                          progress: progress.overallRatio,
+                                          centerLabel:
+                                              '${progress.overallPercent}%',
+                                          subLabel: 'OVERALL',
+                                          size: 66,
+                                          strokeWidth: 7,
+                                          labelFontSize: 17,
+                                          countTarget: progress.overallPercent,
+                                        ),
+                                        const SizedBox(width: 14),
+                                        Expanded(
+                                          child: Column(
+                                            crossAxisAlignment:
+                                                CrossAxisAlignment.start,
+                                            children: [
+                                              Text(
+                                                '${progress.milestones.approved} of ${progress.milestones.total} milestones approved',
+                                                style: GtTheme.display(
+                                                  size: 16,
+                                                  color: GtColors.surfaceWhite,
+                                                  height: 1.25,
+                                                  tabular: true,
+                                                ),
+                                              ),
+                                              const SizedBox(height: 4),
+                                              Text(
+                                                _heroFootnote(
+                                                  ordered,
+                                                  progress,
+                                                  currentMilestoneName,
+                                                ),
+                                                maxLines: 1,
+                                                overflow: TextOverflow.ellipsis,
+                                                style: GtTheme.body(
+                                                  size: 12.5,
+                                                  weight: FontWeight.w500,
+                                                  color: GtColors.roseText,
+                                                ),
+                                              ),
+                                            ],
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                    const SizedBox(height: 11),
+                                  ],
+                                  GtStageTrack(
+                                    nodes: nodes,
+                                    onDark: true,
+                                    startLabel: 'Start',
+                                    currentLabel: currentMilestoneId != null
+                                        ? 'Stage ${stepById[currentMilestoneId!] ?? 1} of ${ordered.length}'
+                                        : 'Complete',
+                                    endLabel: 'Handover',
                                   ),
                                 ],
                               ),
                             ),
-                            if (ordered.isNotEmpty) ...[
-                              const SizedBox(width: 10),
-                              _HeaderIconButton(
-                                key: const Key('milestones_search_toggle'),
-                                tooltip: _showSearch
-                                    ? 'Close search'
-                                    : 'Search milestones',
-                                active: _showSearch,
-                                icon: _showSearch
-                                    ? Icons.search_off_rounded
-                                    : Icons.search_rounded,
-                                onPressed: () => setState(() {
-                                  _showSearch = !_showSearch;
-                                  if (!_showSearch) {
-                                    _searchController.clear();
-                                    _searchQuery = '';
-                                  }
-                                }),
-                              ),
-                            ],
-                          ],
-                        ),
-                      ),
-                      if (_showSearch)
-                        GtRiseIn(
-                          offsetY: 6,
-                          child: Padding(
-                            padding: const EdgeInsets.only(top: 12),
-                            child: TextField(
-                              key: const Key('milestones_search_field'),
-                              controller: _searchController,
-                              onChanged: (value) =>
-                                  setState(() => _searchQuery = value),
-                              decoration: InputDecoration(
-                                hintText: 'Search milestones…',
-                                prefixIcon: const Icon(
-                                  Icons.search_rounded,
-                                  size: 20,
-                                ),
-                                suffixIcon: _searchQuery.isEmpty
-                                    ? null
-                                    : IconButton(
-                                        key: const Key(
-                                          'milestones_search_clear',
+                          ),
+                        if (ordered.isNotEmpty) ...[
+                          const SizedBox(height: 12),
+                          GtRiseIn(
+                            delay: const Duration(milliseconds: 90),
+                            child: SingleChildScrollView(
+                              key: const Key('milestones_filter_scroll'),
+                              scrollDirection: Axis.horizontal,
+                              child: Row(
+                                children: _MilestoneFilter.values
+                                    .map((filter) {
+                                      final selected = _filter == filter;
+                                      final count = _countForFilter(
+                                        ordered,
+                                        filter,
+                                      );
+                                      final showCount =
+                                          filter != _MilestoneFilter.all &&
+                                          count > 0;
+                                      return Padding(
+                                        padding: const EdgeInsets.only(
+                                          right: 6,
                                         ),
-                                        tooltip: 'Clear search',
-                                        onPressed: () => setState(() {
-                                          _searchController.clear();
-                                          _searchQuery = '';
-                                        }),
-                                        icon: const Icon(
-                                          Icons.close_rounded,
-                                          size: 18,
+                                        child: _FilterPill(
+                                          key: Key(
+                                            'milestone_filter_${filter.name}',
+                                          ),
+                                          label: showCount
+                                              ? '${filter.label} ($count)'
+                                              : filter.label,
+                                          selected: selected,
+                                          onTap: () =>
+                                              setState(() => _filter = filter),
                                         ),
-                                      ),
+                                      );
+                                    })
+                                    .toList(growable: false),
                               ),
                             ),
                           ),
-                        ),
-                      const SizedBox(height: 12),
-                    ],
-                  ),
-                ],
-              ),
-              if (ordered.isNotEmpty)
-                GtRiseIn(
-                  delay: const Duration(milliseconds: 45),
-                  child: GtFeatureCard(
-                    borderRadius: 22,
-                    padding: const EdgeInsets.fromLTRB(16, 14, 16, 13),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        if (progress != null) ...[
-                          Row(
-                            children: [
-                              GtProgressRing(
-                                progress: progress.overallRatio,
-                                centerLabel: '${progress.overallPercent}%',
-                                subLabel: 'OVERALL',
-                                size: 66,
-                                strokeWidth: 7,
-                                labelFontSize: 17,
-                                countTarget: progress.overallPercent,
-                              ),
-                              const SizedBox(width: 14),
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
+                        ],
+                        const SizedBox(height: 12),
+                        AnimatedSwitcher(
+                          duration: GtMotion.durationOrZero(
+                            context,
+                            GtMotion.standardDuration,
+                          ),
+                          switchInCurve: GtMotion.standard,
+                          switchOutCurve: GtMotion.standard,
+                          child: filtered.isEmpty
+                              ? GtEmptyState(
+                                  key: const ValueKey(
+                                    'milestones_filtered_empty',
+                                  ),
+                                  icon: Icons.filter_alt_off_outlined,
+                                  title: 'No matching milestones',
+                                  message: 'No milestones match this search or filter.',
+                                  actionLabel: 'Clear filters',
+                                  onAction: () => setState(() {
+                                    _filter = _MilestoneFilter.all;
+                                    _searchController.clear();
+                                    _searchQuery = '';
+                                  }),
+                                )
+                              : Column(
+                                  key: ValueKey(
+                                    'milestones_list_${_filter.name}_$_searchQuery',
+                                  ),
+                                  crossAxisAlignment:
+                                      CrossAxisAlignment.stretch,
                                   children: [
-                                    Text(
-                                      '${progress.milestones.approved} of ${progress.milestones.total} milestones approved',
-                                      style: GtTheme.display(
-                                        size: 16,
-                                        color: GtColors.surfaceWhite,
-                                        height: 1.25,
-                                        tabular: true,
+                                    Padding(
+                                      padding: const EdgeInsets.only(
+                                        bottom: 10,
+                                      ),
+                                      child: Text(
+                                        isUnfilteredPath
+                                            ? 'MILESTONE PATH (${filtered.length})'
+                                            : '${_filter.label.toUpperCase()} (${filtered.length})',
+                                        style: GtTheme.body(
+                                          size: 12,
+                                          weight: FontWeight.w700,
+                                          color: GtColors.mutedInk,
+                                          letterSpacing: 1.1,
+                                        ),
                                       ),
                                     ),
-                                    const SizedBox(height: 4),
-                                    Text(
-                                      _heroFootnote(
-                                        ordered,
-                                        progress,
-                                        currentMilestoneName,
-                                      ),
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: GtTheme.body(
-                                        size: 12.5,
-                                        weight: FontWeight.w500,
-                                        color: GtColors.roseText,
-                                      ),
-                                    ),
+                                    ...List.generate(filtered.length, (i) {
+                                      final m = filtered[i];
+                                      final status = widget.workspace
+                                          .reviewStatusFor(m.id);
+                                      final versions =
+                                          widget
+                                              .workspace
+                                              .submissionsByMilestone[m.id] ??
+                                          const [];
+                                      final stepNumber =
+                                          stepById[m.id] ?? (i + 1);
+                                      final isCurrent =
+                                          m.id == currentMilestoneId;
+                                      final card = _MilestoneListTile(
+                                        milestone: m,
+                                        stepNumber: stepNumber,
+                                        showStepBadge: !isUnfilteredPath,
+                                        isCurrent: isCurrent,
+                                        reviewStatus: status,
+                                        latestVersion: versions.isNotEmpty
+                                            ? versions.last
+                                            : null,
+                                        onTap: () {
+                                          Navigator.of(context).push(
+                                            GtTheme.pageRoute<void>(
+                                              builder: (_) =>
+                                                  MilestoneDetailScreen(
+                                                    session: widget.session,
+                                                    workspace: widget.workspace,
+                                                    milestoneId: m.id,
+                                                  ),
+                                            ),
+                                          );
+                                        },
+                                      );
+
+                                      final row = isUnfilteredPath
+                                          ? _MilestonePathRow(
+                                              stepNumber: stepNumber,
+                                              isFirst: i == 0,
+                                              isLast: i == filtered.length - 1,
+                                              isCompleted:
+                                                  status ==
+                                                  ReviewStatus.approved,
+                                              isCurrent: isCurrent,
+                                              isUrgent:
+                                                  status ==
+                                                      ReviewStatus.returned ||
+                                                  (m.deadlineStatus ==
+                                                          DeadlineStatus
+                                                              .overdue &&
+                                                      status !=
+                                                          ReviewStatus
+                                                              .approved),
+                                              isInReview:
+                                                  status ==
+                                                  ReviewStatus.pendingReview,
+                                              child: card,
+                                            )
+                                          : Padding(
+                                              padding: const EdgeInsets.only(
+                                                bottom: 12,
+                                              ),
+                                              child: card,
+                                            );
+
+                                      if (i < 4) {
+                                        return GtRiseIn(
+                                          delay: Duration(milliseconds: 40 * i),
+                                          offsetY: 10,
+                                          child: row,
+                                        );
+                                      }
+                                      return row;
+                                    }),
                                   ],
                                 ),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 11),
-                        ],
-                        GtStageTrack(
-                          nodes: nodes,
-                          onDark: true,
-                          startLabel: 'Start',
-                          currentLabel: currentMilestoneId != null
-                              ? 'Stage ${stepById[currentMilestoneId!] ?? 1} of ${ordered.length}'
-                              : 'Complete',
-                          endLabel: 'Handover',
                         ),
                       ],
                     ),
-                  ),
-                ),
-              if (ordered.isNotEmpty) ...[
-                const SizedBox(height: 12),
-                GtRiseIn(
-                  delay: const Duration(milliseconds: 90),
-                  child: SingleChildScrollView(
-                    key: const Key('milestones_filter_scroll'),
-                    scrollDirection: Axis.horizontal,
-                    child: Row(
-                      children: _MilestoneFilter.values
-                          .map((filter) {
-                            final selected = _filter == filter;
-                            final count = _countForFilter(ordered, filter);
-                            final showCount =
-                                filter != _MilestoneFilter.all && count > 0;
-                            return Padding(
-                              padding: const EdgeInsets.only(right: 6),
-                              child: _FilterPill(
-                                key: Key('milestone_filter_${filter.name}'),
-                                label: showCount
-                                    ? '${filter.label} ($count)'
-                                    : filter.label,
-                                selected: selected,
-                                onTap: () => setState(() => _filter = filter),
-                              ),
-                            );
-                          })
-                          .toList(growable: false),
-                    ),
-                  ),
-                ),
-              ],
-              const SizedBox(height: 12),
-              if (ordered.isEmpty)
-                const GtEmptyState(
-                  artKind: GtEmptyArtKind.milestones,
-                  title: 'No milestones yet',
-                  message: 'Milestones and deadlines from your supervisor appear here.',
-                )
-              else
-                AnimatedSwitcher(
-                  duration: GtMotion.durationOrZero(
-                    context,
-                    GtMotion.standardDuration,
-                  ),
-                  switchInCurve: GtMotion.standard,
-                  switchOutCurve: GtMotion.standard,
-                  child: filtered.isEmpty
-                      ? GtEmptyState(
-                          key: const ValueKey('milestones_filtered_empty'),
-                          icon: Icons.filter_alt_off_outlined,
-                          title: 'No matching milestones',
-                          message: 'No milestones match this search or filter.',
-                          actionLabel: 'Clear filters',
-                          onAction: () => setState(() {
-                            _filter = _MilestoneFilter.all;
-                            _searchController.clear();
-                            _searchQuery = '';
-                          }),
-                        )
-                      : Column(
-                          key: ValueKey(
-                            'milestones_list_${_filter.name}_$_searchQuery',
-                          ),
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            Padding(
-                              padding: const EdgeInsets.only(bottom: 10),
-                              child: Text(
-                                isUnfilteredPath
-                                    ? 'MILESTONE PATH (${filtered.length})'
-                                    : '${_filter.label.toUpperCase()} (${filtered.length})',
-                                style: GtTheme.body(
-                                  size: 11.5,
-                                  weight: FontWeight.w700,
-                                  color: GtColors.mutedInk,
-                                  letterSpacing: 1.15,
-                                ),
-                              ),
-                            ),
-                            ...List.generate(filtered.length, (i) {
-                              final m = filtered[i];
-                              final status = widget.workspace.reviewStatusFor(
-                                m.id,
-                              );
-                              final versions =
-                                  widget.workspace.submissionsByMilestone[m
-                                      .id] ??
-                                  const [];
-                              final stepNumber = stepById[m.id] ?? (i + 1);
-                              final isCurrent = m.id == currentMilestoneId;
-                              final card = _MilestoneListTile(
-                                milestone: m,
-                                stepNumber: stepNumber,
-                                showStepBadge: !isUnfilteredPath,
-                                isCurrent: isCurrent,
-                                reviewStatus: status,
-                                latestVersion: versions.isNotEmpty
-                                    ? versions.last
-                                    : null,
-                                onTap: () {
-                                  Navigator.of(context).push(
-                                    GtTheme.pageRoute<void>(
-                                      builder: (_) => MilestoneDetailScreen(
-                                        session: widget.session,
-                                        workspace: widget.workspace,
-                                        milestoneId: m.id,
-                                      ),
-                                    ),
-                                  );
-                                },
-                              );
-
-                              final row = isUnfilteredPath
-                                  ? _MilestonePathRow(
-                                      stepNumber: stepNumber,
-                                      isFirst: i == 0,
-                                      isLast: i == filtered.length - 1,
-                                      isCompleted:
-                                          status == ReviewStatus.approved,
-                                      isCurrent: isCurrent,
-                                      isUrgent:
-                                          status == ReviewStatus.returned ||
-                                          (m.deadlineStatus ==
-                                                  DeadlineStatus.overdue &&
-                                              status != ReviewStatus.approved),
-                                      isInReview:
-                                          status == ReviewStatus.pendingReview,
-                                      child: card,
-                                    )
-                                  : Padding(
-                                      padding: const EdgeInsets.only(
-                                        bottom: 12,
-                                      ),
-                                      child: card,
-                                    );
-
-                              if (i < 4) {
-                                return GtRiseIn(
-                                  delay: Duration(milliseconds: 40 * i),
-                                  offsetY: 10,
-                                  child: row,
-                                );
-                              }
-                              return row;
-                            }),
-                          ],
-                        ),
-                ),
-            ],
-          ),
+            ),
+          ],
         );
       },
     );
@@ -601,55 +660,85 @@ class _TeamContextLine extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Wrap(
-      spacing: 12,
-      runSpacing: 4,
+      spacing: 8,
+      runSpacing: 6,
       crossAxisAlignment: WrapCrossAlignment.center,
       children: [
-        Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(
-              supervisorAssigned
-                  ? Icons.verified_user_outlined
-                  : Icons.person_off_outlined,
-              size: 14,
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+          decoration: BoxDecoration(
+            color: supervisorAssigned
+                ? GtColors.statusBlueBg
+                : GtColors.surfaceWhite,
+            borderRadius: BorderRadius.circular(GtTheme.radiusPill),
+            border: Border.all(
               color: supervisorAssigned
-                  ? GtColors.statusNavy
-                  : GtColors.mutedInk,
+                  ? GtColors.statusCobalt.withValues(alpha: 0.2)
+                  : GtColors.cardBorder,
             ),
-            const SizedBox(width: 5),
-            Text(
-              supervisorAssigned
-                  ? 'Supervisor assigned'
-                  : 'Supervisor unassigned',
-              style: GtTheme.body(
-                size: 12.5,
-                weight: FontWeight.w600,
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(
+                supervisorAssigned
+                    ? Icons.verified_user_outlined
+                    : Icons.person_off_outlined,
+                size: 14,
                 color: supervisorAssigned
                     ? GtColors.statusNavy
                     : GtColors.mutedInk,
               ),
-            ),
-          ],
+              const SizedBox(width: 5),
+              Flexible(
+                child: Text(
+                  supervisorAssigned
+                      ? 'Supervisor assigned'
+                      : 'Supervisor unassigned',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: GtTheme.body(
+                    size: 12.5,
+                    weight: FontWeight.w600,
+                    color: supervisorAssigned
+                        ? GtColors.statusNavy
+                        : GtColors.mutedInk,
+                  ),
+                ),
+              ),
+            ],
+          ),
         ),
-        Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Icon(
-              Icons.groups_outlined,
-              size: 14,
-              color: GtColors.mutedInk,
-            ),
-            const SizedBox(width: 5),
-            Text(
-              '$memberCount members',
-              style: GtTheme.body(
-                size: 12.5,
-                weight: FontWeight.w500,
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+          decoration: BoxDecoration(
+            color: GtColors.surfaceWhite,
+            borderRadius: BorderRadius.circular(GtTheme.radiusPill),
+            border: Border.all(color: GtColors.cardBorder),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Icon(
+                Icons.groups_outlined,
+                size: 14,
                 color: GtColors.mutedInk,
               ),
-            ),
-          ],
+              const SizedBox(width: 5),
+              Flexible(
+                child: Text(
+                  '$memberCount ${memberCount == 1 ? 'member' : 'members'}',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: GtTheme.body(
+                    size: 12.5,
+                    weight: FontWeight.w600,
+                    color: GtColors.mutedInk,
+                  ),
+                ),
+              ),
+            ],
+          ),
         ),
       ],
     );
@@ -678,7 +767,7 @@ class _FilterPill extends StatelessWidget {
         borderRadius: BorderRadius.circular(GtTheme.radiusPill),
         child: AnimatedContainer(
           duration: GtMotion.durationOrZero(context, GtMotion.microDuration),
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5.5),
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6.5),
           decoration: BoxDecoration(
             color: selected ? GtColors.softBlush : GtColors.surfaceWhite,
             borderRadius: BorderRadius.circular(GtTheme.radiusPill),
@@ -788,7 +877,7 @@ class _MilestonePathRow extends StatelessWidget {
                       : Text(
                           '$stepNumber',
                           style: GtTheme.body(
-                            size: 11.5,
+                            size: 12,
                             weight: FontWeight.w800,
                             color: isUrgent
                                 ? GtColors.supportingRed
@@ -885,7 +974,7 @@ class _MilestoneListTile extends StatelessWidget {
         onTap: onTap,
         borderRadius: BorderRadius.circular(20),
         child: Container(
-          padding: const EdgeInsets.fromLTRB(13, 11, 11, 11),
+          padding: const EdgeInsets.fromLTRB(14, 12, 12, 12),
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(20),
             border: Border.all(
@@ -893,15 +982,26 @@ class _MilestoneListTile extends StatelessWidget {
                   ? GtColors.burgundy.withValues(alpha: 0.35)
                   : GtColors.cardBorder,
             ),
+            boxShadow: [
+              BoxShadow(
+                color: GtColors.ink.withValues(alpha: 0.05),
+                blurRadius: 12,
+                offset: const Offset(0, 4),
+              ),
+            ],
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.center,
-                children: [
-                  Expanded(
-                    child: Wrap(
+              SizedBox(
+                width: double.infinity,
+                child: Wrap(
+                  spacing: 6,
+                  runSpacing: 6,
+                  alignment: WrapAlignment.spaceBetween,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    Wrap(
                       spacing: 6,
                       runSpacing: 6,
                       crossAxisAlignment: WrapCrossAlignment.center,
@@ -920,7 +1020,7 @@ class _MilestoneListTile extends StatelessWidget {
                             child: Text(
                               'Step $stepNumber',
                               style: GtTheme.body(
-                                size: 11,
+                                size: 11.5,
                                 weight: FontWeight.w700,
                                 color: GtColors.mutedInk,
                                 tabular: true,
@@ -942,29 +1042,26 @@ class _MilestoneListTile extends StatelessWidget {
                         ),
                       ],
                     ),
-                  ),
-                  if (latestVersion?.isLate ?? false) ...[
-                    const SizedBox(width: 8),
-                    const GtLateBadge(),
-                  ] else if (showDeadlineStatus) ...[
-                    const SizedBox(width: 8),
-                    Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(deadlineIcon, size: 14, color: deadlineColor),
-                        const SizedBox(width: 4),
-                        Text(
-                          milestone.deadlineStatus.label,
-                          style: GtTheme.body(
-                            size: 12,
-                            weight: FontWeight.w700,
-                            color: deadlineColor,
+                    if (latestVersion?.isLate ?? false)
+                      const GtLateBadge()
+                    else if (showDeadlineStatus)
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(deadlineIcon, size: 14, color: deadlineColor),
+                          const SizedBox(width: 4),
+                          Text(
+                            milestone.deadlineStatus.label,
+                            style: GtTheme.body(
+                              size: 12,
+                              weight: FontWeight.w700,
+                              color: deadlineColor,
+                            ),
                           ),
-                        ),
-                      ],
-                    ),
+                        ],
+                      ),
                   ],
-                ],
+                ),
               ),
               const SizedBox(height: 7),
               Text(
@@ -1002,7 +1099,7 @@ class _MilestoneListTile extends StatelessWidget {
                           TextSpan(
                             text: dueFormatted,
                             style: GtTheme.body(
-                              size: 12,
+                              size: 12.5,
                               color: GtColors.mutedInk,
                               tabular: true,
                             ),
@@ -1012,7 +1109,7 @@ class _MilestoneListTile extends StatelessWidget {
                             TextSpan(
                               text: ' · ${milestone.deadlineStatus.label}',
                               style: GtTheme.body(
-                                size: 12,
+                                size: 12.5,
                                 weight: FontWeight.w700,
                                 color: deadlineColor,
                               ),
@@ -1037,7 +1134,7 @@ class _MilestoneListTile extends StatelessWidget {
                       child: Text(
                         'v${latestVersion!.versionNumber}',
                         style: GtTheme.body(
-                          size: 11.5,
+                          size: 12,
                           weight: FontWeight.w700,
                           color: GtColors.burgundy,
                           tabular: true,

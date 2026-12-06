@@ -230,401 +230,432 @@ class _FocusScreenState extends State<FocusScreen> {
         return Scaffold(
           backgroundColor: GtColors.offWhite,
           appBar: AppBar(title: const Text('Focus session')),
-          body: RefreshIndicator(
-            color: GtColors.burgundy,
-            onRefresh: _refresh,
-            child: ListView(
-              padding: const EdgeInsets.fromLTRB(18, 8, 18, 28),
-              children: [
-                if (_error != null) ...[
-                  GtErrorBanner(message: _error!),
-                  const SizedBox(height: 12),
-                ],
-                GtFeatureCard(
-                  borderRadius: 24,
-                  padding: const EdgeInsets.all(22),
-                  child: Column(
-                    children: [
-                      Text(
-                        active == null
-                            ? 'READY TO FOCUS'
-                            : active.state == FocusSessionState.running
-                            ? 'SESSION RUNNING'
-                            : 'SESSION PAUSED',
-                        style: GtTheme.body(
-                          size: 11,
-                          weight: FontWeight.w700,
-                          color: GtColors.roseText,
-                          letterSpacing: 1.4,
-                        ),
-                      ),
+          body: Stack(
+            children: [
+              const Positioned.fill(
+                child: GtCanvasBackdrop(variant: GtCanvasVariant.focus),
+              ),
+              RefreshIndicator(
+                color: GtColors.burgundy,
+                onRefresh: _refresh,
+                child: ListView(
+                  padding: const EdgeInsets.fromLTRB(18, 10, 18, 28),
+                  children: [
+                    if (_error != null) ...[
+                      GtErrorBanner(message: _error!),
                       const SizedBox(height: 12),
-                      Text(
-                        active == null
-                            ? '00:00'
-                            : _formatDuration(
-                                active.currentActiveDuration(nowUtc),
-                              ),
-                        style: GtTheme.display(
-                          size: 48,
-                          color: GtColors.surfaceWhite,
-                          tabular: true,
-                        ),
-                      ),
-                      const SizedBox(height: 6),
-                      Text(
-                        active != null
-                            ? (_taskTitle(active.taskId) ??
-                                  'Unlinked focus session')
-                            : 'Paused time is excluded automatically.',
-                        textAlign: TextAlign.center,
-                        style: GtTheme.body(size: 13, color: GtColors.roseText),
-                      ),
-                      const SizedBox(height: 20),
-                      if (active == null) ...[
-                        if (openTasks.isNotEmpty) ...[
-                          DropdownButtonFormField<String?>(
-                            isExpanded: true,
-                            initialValue:
-                                openTasks.any((t) => t.id == _selectedTaskId)
-                                ? _selectedTaskId
-                                : null,
-                            dropdownColor: GtColors.surfaceWhite,
-                            decoration: const InputDecoration(
-                              fillColor: GtColors.surfaceWhite,
-                              filled: true,
-                              hintText: 'Link to a team task (optional)',
+                    ],
+                    GtFeatureCard(
+                      borderRadius: 24,
+                      padding: const EdgeInsets.all(22),
+                      child: Column(
+                        children: [
+                          Text(
+                            active == null
+                                ? 'READY TO FOCUS'
+                                : active.state == FocusSessionState.running
+                                ? 'SESSION RUNNING'
+                                : 'SESSION PAUSED',
+                            style: GtTheme.body(
+                              size: 12,
+                              weight: FontWeight.w700,
+                              color: GtColors.roseText,
+                              letterSpacing: 1.4,
                             ),
-                            items: [
-                              const DropdownMenuItem<String?>(
-                                value: null,
-                                child: Text('No linked task'),
-                              ),
-                              ...openTasks.map(
-                                (t) => DropdownMenuItem<String?>(
-                                  value: t.id,
-                                  child: Text(
-                                    t.title,
-                                    overflow: TextOverflow.ellipsis,
-                                  ),
-                                ),
-                              ),
-                            ],
-                            onChanged: (v) =>
-                                setState(() => _selectedTaskId = v),
                           ),
-                          const SizedBox(height: 14),
-                        ],
-                        SizedBox(
-                          width: double.infinity,
-                          height: 52,
-                          child: FilledButton(
-                            key: const Key('focus_start_button'),
-                            onPressed: _actionBusy
-                                ? null
-                                : () => _runAction(
-                                    () => widget.workspace.startFocusSession(
-                                      taskId: _selectedTaskId,
-                                    ),
+                          const SizedBox(height: 12),
+                          Text(
+                            active == null
+                                ? '00:00'
+                                : _formatDuration(
+                                    active.currentActiveDuration(nowUtc),
                                   ),
-                            style: FilledButton.styleFrom(
-                              backgroundColor: GtColors.offWhite,
-                              foregroundColor: GtColors.burgundy,
+                            style: GtTheme.display(
+                              size: 48,
+                              color: GtColors.surfaceWhite,
+                              tabular: true,
                             ),
-                            child: _actionBusy
-                                ? const GtRingSpinner(
-                                    size: 20,
-                                    color: GtColors.burgundy,
-                                  )
-                                : const Text('Start focus session'),
                           ),
-                        ),
-                      ] else ...[
-                        Row(
-                          children: [
-                            Expanded(
-                              child: SizedBox(
-                                height: 50,
-                                child: FilledButton(
-                                  onPressed: _actionBusy
-                                      ? null
-                                      : () => _runAction(() async {
-                                          if (active.state ==
-                                              FocusSessionState.running) {
-                                            await widget.workspace
-                                                .pauseFocusSession(active.id);
-                                          } else {
-                                            await widget.workspace
-                                                .resumeFocusSession(active.id);
-                                          }
-                                        }),
-                                  style: FilledButton.styleFrom(
-                                    backgroundColor: GtColors.offWhite,
-                                    foregroundColor: GtColors.burgundy,
-                                  ),
-                                  child: Text(
-                                    active.state == FocusSessionState.running
-                                        ? 'Pause'
-                                        : 'Resume',
-                                  ),
-                                ),
-                              ),
+                          const SizedBox(height: 6),
+                          Text(
+                            active != null
+                                ? (_taskTitle(active.taskId) ??
+                                      'Unlinked focus session')
+                                : 'Paused time is excluded automatically.',
+                            textAlign: TextAlign.center,
+                            style: GtTheme.body(
+                              size: 13,
+                              color: GtColors.roseText,
                             ),
-                            const SizedBox(width: 10),
-                            Expanded(
-                              child: SizedBox(
-                                height: 50,
-                                child: OutlinedButton(
-                                  onPressed: _actionBusy
-                                      ? null
-                                      : () => _runAction(
-                                          () => widget.workspace
-                                              .finishFocusSession(active.id),
-                                        ),
-                                  style: OutlinedButton.styleFrom(
-                                    foregroundColor: GtColors.surfaceWhite,
-                                    side: BorderSide(
-                                      color: GtColors.offWhite.withValues(
-                                        alpha: 0.6,
+                          ),
+                          const SizedBox(height: 20),
+                          if (active == null) ...[
+                            if (openTasks.isNotEmpty) ...[
+                              DropdownButtonFormField<String?>(
+                                isExpanded: true,
+                                initialValue:
+                                    openTasks.any(
+                                      (t) => t.id == _selectedTaskId,
+                                    )
+                                    ? _selectedTaskId
+                                    : null,
+                                dropdownColor: GtColors.surfaceWhite,
+                                decoration: const InputDecoration(
+                                  fillColor: GtColors.surfaceWhite,
+                                  filled: true,
+                                  hintText: 'Link to a team task (optional)',
+                                ),
+                                items: [
+                                  const DropdownMenuItem<String?>(
+                                    value: null,
+                                    child: Text('No linked task'),
+                                  ),
+                                  ...openTasks.map(
+                                    (t) => DropdownMenuItem<String?>(
+                                      value: t.id,
+                                      child: Text(
+                                        t.title,
+                                        overflow: TextOverflow.ellipsis,
                                       ),
-                                      width: 1.5,
                                     ),
                                   ),
-                                  child: const Text('Finish'),
-                                ),
+                                ],
+                                onChanged: (v) =>
+                                    setState(() => _selectedTaskId = v),
                               ),
+                              const SizedBox(height: 14),
+                            ],
+                            SizedBox(
+                              width: double.infinity,
+                              height: 52,
+                              child: FilledButton(
+                                key: const Key('focus_start_button'),
+                                onPressed: _actionBusy
+                                    ? null
+                                    : () => _runAction(
+                                        () =>
+                                            widget.workspace.startFocusSession(
+                                              taskId: _selectedTaskId,
+                                            ),
+                                      ),
+                                style: FilledButton.styleFrom(
+                                  backgroundColor: GtColors.offWhite,
+                                  foregroundColor: GtColors.burgundy,
+                                ),
+                                child: _actionBusy
+                                    ? const GtRingSpinner(
+                                        size: 20,
+                                        color: GtColors.burgundy,
+                                      )
+                                    : const Text('Start focus session'),
+                              ),
+                            ),
+                          ] else ...[
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: SizedBox(
+                                    height: 50,
+                                    child: FilledButton(
+                                      onPressed: _actionBusy
+                                          ? null
+                                          : () => _runAction(() async {
+                                              if (active.state ==
+                                                  FocusSessionState.running) {
+                                                await widget.workspace
+                                                    .pauseFocusSession(
+                                                      active.id,
+                                                    );
+                                              } else {
+                                                await widget.workspace
+                                                    .resumeFocusSession(
+                                                      active.id,
+                                                    );
+                                              }
+                                            }),
+                                      style: FilledButton.styleFrom(
+                                        backgroundColor: GtColors.offWhite,
+                                        foregroundColor: GtColors.burgundy,
+                                      ),
+                                      child: Text(
+                                        active.state ==
+                                                FocusSessionState.running
+                                            ? 'Pause'
+                                            : 'Resume',
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(width: 10),
+                                Expanded(
+                                  child: SizedBox(
+                                    height: 50,
+                                    child: OutlinedButton(
+                                      onPressed: _actionBusy
+                                          ? null
+                                          : () => _runAction(
+                                              () => widget.workspace
+                                                  .finishFocusSession(
+                                                    active.id,
+                                                  ),
+                                            ),
+                                      style: OutlinedButton.styleFrom(
+                                        foregroundColor: GtColors.surfaceWhite,
+                                        side: BorderSide(
+                                          color: GtColors.offWhite.withValues(
+                                            alpha: 0.6,
+                                          ),
+                                          width: 1.5,
+                                        ),
+                                      ),
+                                      child: const Text('Finish'),
+                                    ),
+                                  ),
+                                ),
+                              ],
                             ),
                           ],
-                        ),
-                      ],
-                    ],
-                  ),
-                ),
-                if (activeSessions.isNotEmpty) ...[
-                  const SizedBox(height: 18),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: Text(
-                          'ACTIVE SESSIONS (${activeSessions.length})',
-                          style: GtTheme.body(
-                            size: 12,
-                            weight: FontWeight.w700,
-                            color: GtColors.mutedInk,
-                            letterSpacing: 1.2,
-                          ),
-                        ),
+                        ],
                       ),
-                      TextButton.icon(
-                        onPressed: _actionBusy
-                            ? null
-                            : () => _openStartAnotherSheet(openTasks),
-                        icon: const Icon(Icons.add_rounded, size: 18),
-                        label: const Text('Start another'),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 8),
-                  ...activeSessions.map((s) {
-                    final isSelected = active?.id == s.id;
-                    final dur = _formatDuration(
-                      s.currentActiveDuration(nowUtc),
-                    );
-                    final taskTitle = _taskTitle(s.taskId);
-                    return Padding(
-                      padding: const EdgeInsets.only(bottom: 10),
-                      child: InkWell(
-                        key: Key('active_focus_card_${s.id}'),
-                        onTap: () => widget.workspace.selectFocusSession(s.id),
-                        borderRadius: BorderRadius.circular(18),
-                        child: Container(
-                          padding: const EdgeInsets.all(14),
-                          decoration: BoxDecoration(
-                            color: isSelected
-                                ? GtColors.softBlush.withValues(alpha: 0.5)
-                                : GtColors.surfaceWhite,
-                            borderRadius: BorderRadius.circular(18),
-                            border: Border.all(
-                              color: isSelected
-                                  ? GtColors.burgundy
-                                  : GtColors.cardBorder,
-                              width: isSelected ? 1.8 : 1.0,
+                    ),
+                    if (activeSessions.isNotEmpty) ...[
+                      const SizedBox(height: 18),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              'ACTIVE SESSIONS (${activeSessions.length})',
+                              style: GtTheme.body(
+                                size: 12,
+                                weight: FontWeight.w700,
+                                color: GtColors.mutedInk,
+                                letterSpacing: 1.2,
+                              ),
                             ),
                           ),
-                          child: Row(
-                            children: [
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Row(
+                          TextButton.icon(
+                            onPressed: _actionBusy
+                                ? null
+                                : () => _openStartAnotherSheet(openTasks),
+                            icon: const Icon(Icons.add_rounded, size: 18),
+                            label: const Text('Start another'),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 8),
+                      ...activeSessions.map((s) {
+                        final isSelected = active?.id == s.id;
+                        final dur = _formatDuration(
+                          s.currentActiveDuration(nowUtc),
+                        );
+                        final taskTitle = _taskTitle(s.taskId);
+                        return Padding(
+                          padding: const EdgeInsets.only(bottom: 10),
+                          child: InkWell(
+                            key: Key('active_focus_card_${s.id}'),
+                            onTap: () =>
+                                widget.workspace.selectFocusSession(s.id),
+                            borderRadius: BorderRadius.circular(18),
+                            child: Container(
+                              padding: const EdgeInsets.all(14),
+                              decoration: BoxDecoration(
+                                color: isSelected
+                                    ? GtColors.softBlush.withValues(alpha: 0.5)
+                                    : GtColors.surfaceWhite,
+                                borderRadius: BorderRadius.circular(18),
+                                border: Border.all(
+                                  color: isSelected
+                                      ? GtColors.burgundy
+                                      : GtColors.cardBorder,
+                                  width: isSelected ? 1.8 : 1.0,
+                                ),
+                              ),
+                              child: Row(
+                                children: [
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
                                       children: [
-                                        Flexible(
-                                          child: Text(
-                                            taskTitle ??
-                                                'General focus session',
-                                            maxLines: 1,
-                                            overflow: TextOverflow.ellipsis,
-                                            style: GtTheme.body(
-                                              size: 14,
-                                              weight: FontWeight.w700,
+                                        Row(
+                                          children: [
+                                            Flexible(
+                                              child: Text(
+                                                taskTitle ??
+                                                    'General focus session',
+                                                maxLines: 1,
+                                                overflow: TextOverflow.ellipsis,
+                                                style: GtTheme.body(
+                                                  size: 14,
+                                                  weight: FontWeight.w700,
+                                                ),
+                                              ),
                                             ),
+                                            if (isSelected) ...[
+                                              const SizedBox(width: 8),
+                                              const GtStatusChip(
+                                                label: 'Selected',
+                                                foreground:
+                                                    GtColors.surfaceWhite,
+                                                background: GtColors.burgundy,
+                                                icon:
+                                                    Icons.radio_button_checked,
+                                              ),
+                                            ],
+                                          ],
+                                        ),
+                                        const SizedBox(height: 4),
+                                        Text(
+                                          'Started ${DateFormat('EEE d MMM · HH:mm').format(s.startedAt.toLocal())}',
+                                          style: GtTheme.body(
+                                            size: 12,
+                                            color: GtColors.mutedInk,
                                           ),
                                         ),
-                                        if (isSelected) ...[
-                                          const SizedBox(width: 8),
-                                          const GtStatusChip(
-                                            label: 'Selected',
-                                            foreground: GtColors.surfaceWhite,
-                                            background: GtColors.burgundy,
-                                            icon: Icons.radio_button_checked,
-                                          ),
-                                        ],
                                       ],
                                     ),
-                                    const SizedBox(height: 4),
-                                    Text(
-                                      'Started ${DateFormat('EEE d MMM · HH:mm').format(s.startedAt.toLocal())}',
-                                      style: GtTheme.body(
-                                        size: 12,
-                                        color: GtColors.mutedInk,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                              const SizedBox(width: 10),
-                              Column(
-                                crossAxisAlignment: CrossAxisAlignment.end,
-                                children: [
-                                  Text(
-                                    dur,
-                                    style: GtTheme.display(
-                                      size: 16,
-                                      tabular: true,
-                                    ),
                                   ),
-                                  const SizedBox(height: 4),
-                                  GtStatusChip(
-                                    label: s.state.label,
-                                    foreground: GtColors.burgundy,
-                                    background: GtColors.softBlush,
-                                    icon: s.state == FocusSessionState.running
-                                        ? Icons.play_arrow_rounded
-                                        : Icons.pause_rounded,
+                                  const SizedBox(width: 10),
+                                  Column(
+                                    crossAxisAlignment: CrossAxisAlignment.end,
+                                    children: [
+                                      Text(
+                                        dur,
+                                        style: GtTheme.display(
+                                          size: 16,
+                                          tabular: true,
+                                        ),
+                                      ),
+                                      const SizedBox(height: 4),
+                                      GtStatusChip(
+                                        label: s.state.label,
+                                        foreground: GtColors.burgundy,
+                                        background: GtColors.softBlush,
+                                        icon:
+                                            s.state == FocusSessionState.running
+                                            ? Icons.play_arrow_rounded
+                                            : Icons.pause_rounded,
+                                      ),
+                                    ],
                                   ),
                                 ],
                               ),
-                            ],
+                            ),
                           ),
-                        ),
+                        );
+                      }),
+                    ],
+                    const SizedBox(height: 16),
+                    Text(
+                      'SESSION HISTORY',
+                      style: GtTheme.body(
+                        size: 12,
+                        weight: FontWeight.w700,
+                        color: GtColors.mutedInk,
+                        letterSpacing: 1.2,
                       ),
-                    );
-                  }),
-                ],
-                const SizedBox(height: 16),
-                Text(
-                  'SESSION HISTORY',
-                  style: GtTheme.body(
-                    size: 12,
-                    weight: FontWeight.w700,
-                    color: GtColors.mutedInk,
-                    letterSpacing: 1.2,
-                  ),
-                ),
-                const SizedBox(height: 10),
-                if (history.isEmpty)
-                  const GtEmptyState(
-                    artKind: GtEmptyArtKind.focus,
-                    title: 'No focus sessions yet',
-                    message:
-                        'Start a focus session above to record your work time.',
-                  )
-                else
-                  ...history.map((s) {
-                    final dur = _formatDuration(
-                      s.currentActiveDuration(nowUtc),
-                    );
-                    final taskTitle = _taskTitle(s.taskId);
-                    final isActiveItem =
-                        s.state == FocusSessionState.running ||
-                        s.state == FocusSessionState.paused;
-                    return Padding(
-                      padding: const EdgeInsets.only(bottom: 10),
-                      child: InkWell(
-                        onTap: isActiveItem
-                            ? () => widget.workspace.selectFocusSession(s.id)
-                            : null,
-                        borderRadius: BorderRadius.circular(18),
-                        child: Container(
-                          padding: const EdgeInsets.all(14),
-                          decoration: BoxDecoration(
-                            color: GtColors.surfaceWhite,
+                    ),
+                    const SizedBox(height: 10),
+                    if (history.isEmpty)
+                      const GtEmptyState(
+                        artKind: GtEmptyArtKind.focus,
+                        title: 'No focus sessions yet',
+                        message: 'Start a focus session above to record your work time.',
+                      )
+                    else
+                      ...history.map((s) {
+                        final dur = _formatDuration(
+                          s.currentActiveDuration(nowUtc),
+                        );
+                        final taskTitle = _taskTitle(s.taskId);
+                        final isActiveItem =
+                            s.state == FocusSessionState.running ||
+                            s.state == FocusSessionState.paused;
+                        return Padding(
+                          padding: const EdgeInsets.only(bottom: 10),
+                          child: InkWell(
+                            onTap: isActiveItem
+                                ? () =>
+                                      widget.workspace.selectFocusSession(s.id)
+                                : null,
                             borderRadius: BorderRadius.circular(18),
-                            border: Border.all(color: GtColors.cardBorder),
-                          ),
-                          child: Row(
-                            children: [
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(
-                                      taskTitle ?? 'General focus session',
-                                      style: GtTheme.body(
-                                        size: 14,
-                                        weight: FontWeight.w600,
-                                      ),
-                                    ),
-                                    const SizedBox(height: 4),
-                                    Text(
-                                      DateFormat('EEE d MMM · HH:mm')
-                                          .format(s.startedAt.toLocal()),
-                                      style: GtTheme.body(
-                                        size: 12,
-                                        color: GtColors.mutedInk,
-                                      ),
-                                    ),
-                                  ],
-                                ),
+                            child: Container(
+                              padding: const EdgeInsets.all(14),
+                              decoration: BoxDecoration(
+                                color: GtColors.surfaceWhite,
+                                borderRadius: BorderRadius.circular(18),
+                                border: Border.all(color: GtColors.cardBorder),
                               ),
-                              Column(
-                                crossAxisAlignment: CrossAxisAlignment.end,
+                              child: Row(
                                 children: [
-                                  Text(
-                                    dur,
-                                    style: GtTheme.display(
-                                      size: 16,
-                                      tabular: true,
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        Text(
+                                          taskTitle ?? 'General focus session',
+                                          style: GtTheme.body(
+                                            size: 14,
+                                            weight: FontWeight.w600,
+                                          ),
+                                        ),
+                                        const SizedBox(height: 4),
+                                        Text(
+                                          DateFormat('EEE d MMM · HH:mm')
+                                              .format(s.startedAt.toLocal()),
+                                          style: GtTheme.body(
+                                            size: 12,
+                                            color: GtColors.mutedInk,
+                                          ),
+                                        ),
+                                      ],
                                     ),
                                   ),
-                                  const SizedBox(height: 4),
-                                  GtStatusChip(
-                                    label: s.state.label,
-                                    foreground:
-                                        s.state == FocusSessionState.finished
-                                        ? GtColors.statusNavy
-                                        : GtColors.burgundy,
-                                    background:
-                                        s.state == FocusSessionState.finished
-                                        ? GtColors.statusBlueBg
-                                        : GtColors.softBlush,
-                                    icon: s.state == FocusSessionState.finished
-                                        ? Icons.check_circle_outline_rounded
-                                        : s.state == FocusSessionState.running
-                                        ? Icons.play_arrow_rounded
-                                        : Icons.pause_rounded,
+                                  Column(
+                                    crossAxisAlignment: CrossAxisAlignment.end,
+                                    children: [
+                                      Text(
+                                        dur,
+                                        style: GtTheme.display(
+                                          size: 16,
+                                          tabular: true,
+                                        ),
+                                      ),
+                                      const SizedBox(height: 4),
+                                      GtStatusChip(
+                                        label: s.state.label,
+                                        foreground:
+                                            s.state ==
+                                                FocusSessionState.finished
+                                            ? GtColors.statusNavy
+                                            : GtColors.burgundy,
+                                        background:
+                                            s.state ==
+                                                FocusSessionState.finished
+                                            ? GtColors.statusBlueBg
+                                            : GtColors.softBlush,
+                                        icon:
+                                            s.state ==
+                                                FocusSessionState.finished
+                                            ? Icons.check_circle_outline_rounded
+                                            : s.state ==
+                                                  FocusSessionState.running
+                                            ? Icons.play_arrow_rounded
+                                            : Icons.pause_rounded,
+                                      ),
+                                    ],
                                   ),
                                 ],
                               ),
-                            ],
+                            ),
                           ),
-                        ),
-                      ),
-                    );
-                  }),
-              ],
-            ),
+                        );
+                      }),
+                  ],
+                ),
+              ),
+            ],
           ),
         );
       },

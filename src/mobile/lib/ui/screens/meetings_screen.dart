@@ -11,6 +11,9 @@ import '../../data/models/task_models.dart';
 import '../../data/models/team_models.dart';
 import '../../state/session_controller.dart';
 import '../../state/workspace_controller.dart';
+import '../widgets/gt_illustrations.dart';
+import '../widgets/gt_logo.dart';
+import '../widgets/gt_states.dart';
 
 /// Student meeting list and creation flow, scoped to the selected team.
 class MeetingsScreen extends StatefulWidget {
@@ -194,61 +197,71 @@ class _MeetingsScreenState extends State<MeetingsScreen> {
           ),
         ],
       ),
-      body: _teamId == null
-          ? const _MeetingNotice(
-              icon: Icons.groups_outlined,
-              title: 'Choose a team',
-              message: 'Meetings appear here when you have an active team.',
-            )
-          : RefreshIndicator(
-              onRefresh: _refresh,
-              child: ListView(
-                key: const Key('meetings_list'),
-                physics: const AlwaysScrollableScrollPhysics(),
-                padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
-                children: [
-                  _MeetingIntro(teamName: team?.name ?? 'Team workspace'),
-                  const SizedBox(height: 16),
-                  _FilterRow(
-                    values: const ['All', 'Upcoming', 'Past'],
-                    selected: _filter,
-                    onSelected: (value) => setState(() => _filter = value),
-                  ),
-                  const SizedBox(height: 16),
-                  if (_loading && _meetings.isEmpty)
-                    const Padding(
-                      padding: EdgeInsets.symmetric(vertical: 64),
-                      child: Center(child: CircularProgressIndicator()),
-                    )
-                  else if (_error != null && _meetings.isEmpty)
-                    _MeetingError(message: _error!, onRetry: _refresh)
-                  else if (filtered.isEmpty)
-                    _MeetingNotice(
-                      icon: Icons.event_note_outlined,
-                      title: _filter == 'All'
-                          ? 'No meetings yet'
-                          : 'No ${_filter.toLowerCase()} meetings',
-                      message: _filter == 'All'
-                          ? 'Record a meeting to keep notes, decisions and team commitments together.'
-                          : 'Try another filter or record a meeting for your team.',
-                      actionLabel: _filter == 'All' ? 'Create meeting' : null,
-                      onAction: _filter == 'All' ? _createMeeting : null,
-                    )
-                  else ...[
-                    if (_error != null) ...[
-                      _InlineWarning(message: _error!, onRetry: _refresh),
-                      const SizedBox(height: 12),
-                    ],
-                    for (final meeting in filtered)
-                      _MeetingCard(
-                        meeting: meeting,
-                        now: now,
-                        onTap: () => _openMeeting(meeting),
+      body: Stack(
+        children: [
+          const Positioned.fill(
+            child: GtCanvasBackdrop(variant: GtCanvasVariant.meetings),
+          ),
+          _teamId == null
+              ? const _MeetingNotice(
+                  icon: Icons.groups_outlined,
+                  title: 'Choose a team',
+                  message: 'Meetings appear here when you have an active team.',
+                )
+              : RefreshIndicator(
+                  onRefresh: _refresh,
+                  child: ListView(
+                    key: const Key('meetings_list'),
+                    physics: const AlwaysScrollableScrollPhysics(),
+                    padding: const EdgeInsets.fromLTRB(18, 14, 18, 28),
+                    children: [
+                      _MeetingIntro(teamName: team?.name ?? 'Team workspace'),
+                      const SizedBox(height: 16),
+                      _FilterRow(
+                        values: const ['All', 'Upcoming', 'Past'],
+                        selected: _filter,
+                        onSelected: (value) => setState(() => _filter = value),
                       ),
-                  ],
-                ],
-              ),
-            ),
+                      const SizedBox(height: 16),
+                      if (_loading && _meetings.isEmpty)
+                        const Padding(
+                          padding: EdgeInsets.symmetric(vertical: 48),
+                          child: GtLoadingState(message: 'Loading meetings…'),
+                        )
+                      else if (_error != null && _meetings.isEmpty)
+                        _MeetingError(message: _error!, onRetry: _refresh)
+                      else if (filtered.isEmpty)
+                        _MeetingNotice(
+                          icon: Icons.event_note_outlined,
+                          artKind: GtEmptyArtKind.meetings,
+                          title: _filter == 'All'
+                              ? 'No meetings yet'
+                              : 'No ${_filter.toLowerCase()} meetings',
+                          message: _filter == 'All'
+                              ? 'Log notes, decisions, and next actions.'
+                              : 'Try another filter or record a meeting for your team.',
+                          actionLabel: _filter == 'All'
+                              ? 'Create meeting'
+                              : null,
+                          onAction: _filter == 'All' ? _createMeeting : null,
+                        )
+                      else ...[
+                        if (_error != null) ...[
+                          _InlineWarning(message: _error!, onRetry: _refresh),
+                          const SizedBox(height: 12),
+                        ],
+                        for (final meeting in filtered)
+                          _MeetingCard(
+                            meeting: meeting,
+                            now: now,
+                            onTap: () => _openMeeting(meeting),
+                          ),
+                      ],
+                    ],
+                  ),
+                ),
+        ],
+      ),
     );
   }
 }
@@ -604,87 +617,102 @@ class _MeetingDetailScreenState extends State<MeetingDetailScreen> {
         icon: const Icon(Icons.add_task_rounded),
         label: const Text('Action item'),
       ),
-      body: RefreshIndicator(
-        onRefresh: _refresh,
-        child: ListView(
-          physics: const AlwaysScrollableScrollPhysics(),
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 104),
-          children: [
-            _MeetingHeaderCard(meeting: _meeting),
-            const SizedBox(height: 16),
-            _SectionHeader(
-              title: 'Discussion notes',
-              icon: Icons.notes_rounded,
-              action: _isLeader
-                  ? TextButton.icon(
-                      key: const Key('meeting_edit_notes'),
-                      onPressed: _busy ? null : _editMeeting,
-                      icon: const Icon(Icons.edit_outlined, size: 17),
-                      label: const Text('Edit'),
-                    )
-                  : null,
-            ),
-            _NotesCard(notes: _meeting.notes),
-            const SizedBox(height: 20),
-            _SectionHeader(
-              title: 'Decisions',
-              icon: Icons.gavel_rounded,
-              action: TextButton.icon(
-                key: const Key('meeting_add_decision'),
-                onPressed: _busy ? null : _addDecision,
-                icon: const Icon(Icons.add_rounded, size: 18),
-                label: const Text('Add'),
-              ),
-            ),
-            if (_loading && _decisions.isEmpty && _actions.isEmpty)
-              const Padding(
-                padding: EdgeInsets.symmetric(vertical: 28),
-                child: Center(child: CircularProgressIndicator()),
-              )
-            else if (_error != null && _decisions.isEmpty && _actions.isEmpty)
-              _MeetingError(message: _error!, onRetry: _refresh)
-            else if (_decisions.isEmpty)
-              const _SectionEmpty(
-                icon: Icons.lightbulb_outline_rounded,
-                text: 'No decisions recorded yet.',
-              )
-            else
-              for (final decision in _decisions)
-                _DecisionCard(decision: decision),
-            const SizedBox(height: 20),
-            _SectionHeader(
-              title: 'Action items',
-              icon: Icons.assignment_turned_in_outlined,
-              subtitle: 'Commitments stay separate from task status.',
-            ),
-            if (_actions.isEmpty)
-              const _SectionEmpty(
-                icon: Icons.checklist_rounded,
-                text: 'No action items yet. Add an owner and due date.',
-              )
-            else
-              for (final action in _actions)
-                _ActionCard(
-                  action: action,
-                  team: team,
-                  tasks: widget.workspace.tasks,
-                  canEdit: _isLeader || action.createdBy == userId,
-                  onEdit: () => _editAction(action),
-                  onDelete: () => _deleteAction(action),
+      body: Stack(
+        children: [
+          const Positioned.fill(
+            child: GtCanvasBackdrop(variant: GtCanvasVariant.meetings),
+          ),
+          RefreshIndicator(
+            onRefresh: _refresh,
+            child: ListView(
+              physics: const AlwaysScrollableScrollPhysics(),
+              padding: const EdgeInsets.fromLTRB(18, 12, 18, 104),
+              children: [
+                _MeetingHeaderCard(meeting: _meeting),
+                const SizedBox(height: 16),
+                _SectionHeader(
+                  title: 'Discussion notes',
+                  icon: Icons.notes_rounded,
+                  action: _isLeader
+                      ? TextButton.icon(
+                          key: const Key('meeting_edit_notes'),
+                          onPressed: _busy ? null : _editMeeting,
+                          icon: const Icon(Icons.edit_outlined, size: 17),
+                          label: const Text('Edit'),
+                        )
+                      : null,
                 ),
-            if (_error != null &&
-                (_decisions.isNotEmpty || _actions.isNotEmpty))
-              Padding(
-                padding: const EdgeInsets.only(top: 12),
-                child: _InlineWarning(message: _error!, onRetry: _refresh),
-              ),
-            if (_busy)
-              const Padding(
-                padding: EdgeInsets.only(top: 8),
-                child: LinearProgressIndicator(),
-              ),
-          ],
-        ),
+                _NotesCard(notes: _meeting.notes),
+                const SizedBox(height: 20),
+                _SectionHeader(
+                  title: 'Decisions',
+                  icon: Icons.gavel_rounded,
+                  action: TextButton.icon(
+                    key: const Key('meeting_add_decision'),
+                    onPressed: _busy ? null : _addDecision,
+                    icon: const Icon(Icons.add_rounded, size: 18),
+                    label: const Text('Add'),
+                  ),
+                ),
+                if (_loading && _decisions.isEmpty && _actions.isEmpty)
+                  const Padding(
+                    padding: EdgeInsets.symmetric(vertical: 28),
+                    child: Center(
+                      child: GtRingSpinner(
+                        size: 28,
+                        color: GtColors.burgundy,
+                        strokeWidth: 3,
+                      ),
+                    ),
+                  )
+                else if (_error != null &&
+                    _decisions.isEmpty &&
+                    _actions.isEmpty)
+                  _MeetingError(message: _error!, onRetry: _refresh)
+                else if (_decisions.isEmpty)
+                  const _SectionEmpty(
+                    icon: Icons.lightbulb_outline_rounded,
+                    text: 'No decisions recorded yet.',
+                  )
+                else
+                  for (final decision in _decisions)
+                    _DecisionCard(decision: decision),
+                const SizedBox(height: 20),
+                _SectionHeader(
+                  title: 'Action items',
+                  icon: Icons.assignment_turned_in_outlined,
+                  subtitle: 'Commitments stay separate from task status.',
+                ),
+                if (_actions.isEmpty)
+                  const _SectionEmpty(
+                    icon: Icons.checklist_rounded,
+                    text: 'No action items yet. Add an owner and due date.',
+                  )
+                else
+                  for (final action in _actions)
+                    _ActionCard(
+                      action: action,
+                      team: team,
+                      tasks: widget.workspace.tasks,
+                      canEdit: _isLeader || action.createdBy == userId,
+                      onEdit: () => _editAction(action),
+                      onDelete: () => _deleteAction(action),
+                    ),
+                if (_error != null &&
+                    (_decisions.isNotEmpty || _actions.isNotEmpty))
+                  Padding(
+                    padding: const EdgeInsets.only(top: 12),
+                    child: _InlineWarning(message: _error!, onRetry: _refresh),
+                  ),
+                if (_busy)
+                  const Padding(
+                    padding: EdgeInsets.only(top: 8),
+                    child: LinearProgressIndicator(),
+                  ),
+              ],
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -1254,53 +1282,62 @@ class _MeetingIntro extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(18),
-      decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          colors: [GtColors.statusNavy, GtColors.statusNavyDeep],
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(GtTheme.radiusFeatureCard),
+      child: Container(
+        decoration: BoxDecoration(
+          gradient: const LinearGradient(
+            colors: [GtColors.statusNavy, GtColors.statusNavyDeep],
+          ),
+          boxShadow: [
+            BoxShadow(
+              color: GtColors.statusNavy.withValues(alpha: 0.16),
+              blurRadius: 18,
+              offset: const Offset(0, 8),
+            ),
+          ],
         ),
-        borderRadius: BorderRadius.circular(GtTheme.radiusFeatureCard),
-        boxShadow: [
-          BoxShadow(
-            color: GtColors.statusNavy.withValues(alpha: 0.16),
-            blurRadius: 18,
-            offset: const Offset(0, 8),
-          ),
-        ],
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            teamName,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: GtTheme.body(
-              size: 12,
-              weight: FontWeight.w600,
-              color: const Color(0xFFDDE6F7),
+        child: Stack(
+          children: [
+            const Positioned.fill(child: GtNavyBackdrop()),
+            Padding(
+              padding: const EdgeInsets.all(18),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    teamName,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: GtTheme.body(
+                      size: 12,
+                      weight: FontWeight.w600,
+                      color: const Color(0xFFDDE6F7),
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    'Keep the team in sync',
+                    style: GtTheme.display(
+                      size: 20,
+                      weight: FontWeight.w700,
+                      color: Colors.white,
+                    ),
+                  ),
+                  const SizedBox(height: 5),
+                  Text(
+                    'Meeting notes, decisions and next actions in one place.',
+                    style: GtTheme.body(
+                      size: 13,
+                      color: const Color(0xFFDDE6F7),
+                      height: 1.35,
+                    ),
+                  ),
+                ],
+              ),
             ),
-          ),
-          const SizedBox(height: 8),
-          Text(
-            'Keep the team in sync',
-            style: GtTheme.display(
-              size: 20,
-              weight: FontWeight.w700,
-              color: Colors.white,
-            ),
-          ),
-          const SizedBox(height: 5),
-          Text(
-            'Meeting notes, decisions and next actions in one place.',
-            style: GtTheme.body(
-              size: 13,
-              color: const Color(0xFFDDE6F7),
-              height: 1.35,
-            ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -1353,7 +1390,7 @@ class _MeetingCard extends StatelessWidget {
                     Text(
                       DateFormat('MMM').format(localTime),
                       style: GtTheme.body(
-                        size: 11,
+                        size: 12,
                         weight: FontWeight.w700,
                         color: GtColors.mutedInk,
                       ),
@@ -1587,7 +1624,7 @@ class _ActionCard extends StatelessWidget {
                 const SizedBox(height: 6),
                 Text(
                   '$owner · Due ${DateFormat('d MMM, h:mm a').format(action.dueAt.toLocal())}',
-                  style: GtTheme.body(size: 11, color: GtColors.mutedInk),
+                  style: GtTheme.body(size: 12, color: GtColors.mutedInk),
                 ),
                 if (action.taskId != null) ...[
                   const SizedBox(height: 5),
@@ -1596,7 +1633,7 @@ class _ActionCard extends StatelessWidget {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: GtTheme.body(
-                      size: 11,
+                      size: 12,
                       weight: FontWeight.w600,
                       color: GtColors.statusNavy,
                     ),
@@ -1653,7 +1690,7 @@ class _SectionHeader extends StatelessWidget {
                 if (subtitle != null)
                   Text(
                     subtitle!,
-                    style: GtTheme.body(size: 11, color: GtColors.mutedInk),
+                    style: GtTheme.body(size: 12, color: GtColors.mutedInk),
                   ),
               ],
             ),
@@ -1670,6 +1707,7 @@ class _MeetingNotice extends StatelessWidget {
     required this.icon,
     required this.title,
     required this.message,
+    this.artKind,
     this.actionLabel,
     this.onAction,
   });
@@ -1677,6 +1715,7 @@ class _MeetingNotice extends StatelessWidget {
   final IconData icon;
   final String title;
   final String message;
+  final GtEmptyArtKind? artKind;
   final String? actionLabel;
   final VoidCallback? onAction;
 
@@ -1688,7 +1727,18 @@ class _MeetingNotice extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(icon, size: 38, color: GtColors.burgundy),
+            if (artKind != null)
+              GtEmptyIllustration(kind: artKind!, size: 132)
+            else
+              Container(
+                width: 60,
+                height: 60,
+                decoration: const BoxDecoration(
+                  color: GtColors.softBlush,
+                  shape: BoxShape.circle,
+                ),
+                child: Icon(icon, size: 28, color: GtColors.burgundy),
+              ),
             const SizedBox(height: 12),
             Text(
               title,

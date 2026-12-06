@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../core/theme/gt_colors.dart';
 import '../../core/theme/gt_theme.dart';
 import '../../state/session_controller.dart';
+import '../widgets/gt_animations.dart';
 import '../widgets/gt_logo.dart';
 
 /// A01 Welcome entry screen (`ma_welcome.dc.html`):
@@ -52,81 +53,85 @@ class WelcomeScreen extends StatelessWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Center(
-                          child: SizedBox(
-                            width: 240,
-                            height: 196,
-                            child: CustomPaint(painter: _WelcomeHeroPainter()),
+                        GtRiseIn(
+                          child: Center(
+                            child: SizedBox(
+                              width: 240,
+                              height: 196,
+                              child: CustomPaint(
+                                painter: _WelcomeHeroPainter(),
+                              ),
+                            ),
                           ),
                         ),
                         const SizedBox(height: 14),
-                        Text(
-                          'GRADTRACK',
-                          style: GtTheme.body(
-                            size: 11,
-                            weight: FontWeight.w700,
-                            color: GtColors.burgundy,
-                            letterSpacing: 1.4,
+                        GtRiseIn(
+                          delay: const Duration(milliseconds: 60),
+                          child: Text(
+                            'GRADTRACK',
+                            style: GtTheme.body(
+                              size: 12,
+                              weight: FontWeight.w700,
+                              color: GtColors.burgundy,
+                              letterSpacing: 1.4,
+                            ),
                           ),
                         ),
                         const SizedBox(height: 8),
-                        Text.rich(
-                          TextSpan(
-                            style: GtTheme.display(
-                              size: 32,
-                              weight: FontWeight.w700,
-                              height: 1.12,
-                              letterSpacing: -0.025,
-                            ),
-                            children: const [
-                              TextSpan(text: 'Your graduation project, '),
-                              TextSpan(
-                                text: 'organized',
-                                style: TextStyle(color: GtColors.burgundy),
+                        GtRiseIn(
+                          delay: const Duration(milliseconds: 110),
+                          child: Text.rich(
+                            TextSpan(
+                              style: GtTheme.display(
+                                size: 32,
+                                weight: FontWeight.w700,
+                                height: 1.12,
+                                letterSpacing: -0.025,
                               ),
-                              TextSpan(text: ' from start to finish.'),
-                            ],
+                              children: const [
+                                TextSpan(text: 'Your graduation project, '),
+                                TextSpan(
+                                  text: 'organized',
+                                  style: TextStyle(color: GtColors.burgundy),
+                                ),
+                                TextSpan(text: ' from start to finish.'),
+                              ],
+                            ),
                           ),
                         ),
                         const SizedBox(height: 12),
-                        Text(
-                          'Plan milestones, split the work, submit on time and get feedback — one shared workspace for your team and supervisor.',
-                          style: GtTheme.body(
-                            size: 15.5,
-                            color: GtColors.mutedInk,
-                            height: 1.5,
+                        GtRiseIn(
+                          delay: const Duration(milliseconds: 160),
+                          child: Text(
+                            'Milestones, team tasks, and supervisor feedback in one workspace.',
+                            style: GtTheme.body(
+                              size: 15.5,
+                              color: GtColors.mutedInk,
+                              height: 1.5,
+                            ),
                           ),
                         ),
-                        const SizedBox(height: 18),
-                        Row(
-                          children: [
-                            Container(
-                              width: 22,
-                              height: 8,
-                              decoration: BoxDecoration(
-                                color: GtColors.burgundy,
-                                borderRadius: BorderRadius.circular(9),
+                        const SizedBox(height: 16),
+                        const GtRiseIn(
+                          delay: Duration(milliseconds: 210),
+                          child: Wrap(
+                            spacing: 8,
+                            runSpacing: 8,
+                            children: [
+                              _WelcomePill(
+                                icon: Icons.flag_outlined,
+                                label: 'Milestones',
                               ),
-                            ),
-                            const SizedBox(width: 6),
-                            Container(
-                              width: 8,
-                              height: 8,
-                              decoration: BoxDecoration(
-                                color: GtColors.dotInactive,
-                                borderRadius: BorderRadius.circular(9),
+                              _WelcomePill(
+                                icon: Icons.check_box_outlined,
+                                label: 'Tasks',
                               ),
-                            ),
-                            const SizedBox(width: 6),
-                            Container(
-                              width: 8,
-                              height: 8,
-                              decoration: BoxDecoration(
-                                color: GtColors.dotInactive,
-                                borderRadius: BorderRadius.circular(9),
+                              _WelcomePill(
+                                icon: Icons.verified_outlined,
+                                label: 'Reviews',
                               ),
-                            ),
-                          ],
+                            ],
+                          ),
                         ),
                       ],
                     ),
@@ -288,27 +293,33 @@ class _WelcomeHeroPainter extends CustomPainter {
       Paint()..color = GtColors.accentCrimson,
     );
 
-    // Friendly face detail
-    canvas.drawCircle(
-      const Offset(95, 112),
-      3.2,
-      Paint()..color = GtColors.ink,
-    );
-    canvas.drawCircle(
-      const Offset(111, 112),
-      3.2,
-      Paint()..color = GtColors.ink,
-    );
-    final smile = Path()
-      ..moveTo(98, 122)
-      ..quadraticBezierTo(103, 126, 108, 122);
+    // Winding project path beneath the cap
+    final track = Path()
+      ..moveTo(38, 150)
+      ..cubicTo(72, 148, 82, 128, 110, 128)
+      ..cubicTo(138, 128, 148, 148, 184, 142);
     canvas.drawPath(
-      smile,
+      track,
       Paint()
-        ..color = GtColors.ink
+        ..color = GtColors.burgundy.withValues(alpha: 0.22)
         ..style = PaintingStyle.stroke
-        ..strokeWidth = 2.2
+        ..strokeWidth = 3
         ..strokeCap = StrokeCap.round,
+    );
+    canvas.drawCircle(
+      const Offset(44, 150),
+      5,
+      Paint()..color = GtColors.burgundy,
+    );
+    canvas.drawCircle(
+      const Offset(110, 128),
+      5.5,
+      Paint()..color = GtColors.statusCobalt,
+    );
+    canvas.drawCircle(
+      const Offset(178, 143),
+      5,
+      Paint()..color = GtColors.statusNavy,
     );
 
     // Supporting blue sparks/dots
@@ -334,4 +345,31 @@ class _WelcomeHeroPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+}
+
+class _WelcomePill extends StatelessWidget {
+  const _WelcomePill({required this.icon, required this.label});
+
+  final IconData icon;
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
+      decoration: BoxDecoration(
+        color: GtColors.surfaceWhite,
+        borderRadius: BorderRadius.circular(GtTheme.radiusPill),
+        border: Border.all(color: GtColors.cardBorder),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 15, color: GtColors.burgundy),
+          const SizedBox(width: 6),
+          Text(label, style: GtTheme.body(size: 12.5, weight: FontWeight.w600)),
+        ],
+      ),
+    );
+  }
 }

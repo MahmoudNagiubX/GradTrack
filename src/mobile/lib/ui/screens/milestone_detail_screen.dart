@@ -327,6 +327,11 @@ class _MilestoneDetailScreenState extends State<MilestoneDetailScreen> {
       return GtTrackNode(label: m.name, isCompleted: done, isCurrent: current);
     }).toList();
 
+    final nextIdx = nodes.indexWhere((n) => n.isCurrent);
+    final nextLabel = nextIdx >= 0
+        ? 'Stage ${nextIdx + 1} of ${nodes.length}'
+        : null;
+
     return Scaffold(
       backgroundColor: GtColors.offWhite,
       body: RefreshIndicator(
@@ -334,75 +339,91 @@ class _MilestoneDetailScreenState extends State<MilestoneDetailScreen> {
         child: ListView(
           padding: EdgeInsets.zero,
           children: [
-            Container(
-              decoration: const BoxDecoration(
-                color: GtColors.statusNavy,
-                borderRadius: BorderRadius.vertical(
-                  bottom: Radius.circular(32),
-                ),
+            ClipRRect(
+              borderRadius: const BorderRadius.vertical(
+                bottom: Radius.circular(32),
               ),
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
-              child: SafeArea(
-                bottom: false,
-                child: Column(
+              child: Container(
+                color: GtColors.statusNavy,
+                child: Stack(
                   children: [
-                    Row(
-                      children: [
-                        IconButton(
-                          onPressed: () => Navigator.of(context).pop(),
-                          icon: const Icon(
-                            Icons.chevron_left_rounded,
-                            color: GtColors.surfaceWhite,
-                            size: 28,
-                          ),
-                        ),
-                        Expanded(
-                          child: Text(
-                            'Milestone · ${milestone.name}',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: GtTheme.body(
-                              size: 14,
-                              color: GtColors.statusSoftBlue,
+                    const Positioned.fill(child: GtNavyBackdrop()),
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
+                      child: SafeArea(
+                        bottom: false,
+                        child: Column(
+                          children: [
+                            Row(
+                              children: [
+                                IconButton(
+                                  onPressed: () => Navigator.of(context).pop(),
+                                  icon: const Icon(
+                                    Icons.chevron_left_rounded,
+                                    color: GtColors.surfaceWhite,
+                                    size: 28,
+                                  ),
+                                ),
+                                Expanded(
+                                  child: Text(
+                                    'Milestone · ${milestone.name}',
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: GtTheme.body(
+                                      size: 14,
+                                      color: GtColors.statusSoftBlue,
+                                    ),
+                                  ),
+                                ),
+                              ],
                             ),
-                          ),
+                            const SizedBox(height: 8),
+                            KeyedSubtree(
+                              key: ValueKey<int>(_approvedReplayKey),
+                              child: const ApprovedSealStamp(),
+                            ),
+                            const SizedBox(height: 12),
+                            GtRiseIn(
+                              delay: const Duration(milliseconds: 140),
+                              child: Text(
+                                'MILESTONE APPROVED',
+                                style: GtTheme.body(
+                                  size: 12,
+                                  weight: FontWeight.w700,
+                                  color: GtColors.statusSoftBlue,
+                                  letterSpacing: 1.5,
+                                ),
+                              ),
+                            ),
+                            const SizedBox(height: 6),
+                            GtRiseIn(
+                              delay: const Duration(milliseconds: 200),
+                              child: Text(
+                                milestone.name,
+                                textAlign: TextAlign.center,
+                                style: GtTheme.display(
+                                  size: 26,
+                                  color: GtColors.surfaceWhite,
+                                  height: 1.15,
+                                ),
+                              ),
+                            ),
+                            const SizedBox(height: 8),
+                            GtRiseIn(
+                              delay: const Duration(milliseconds: 250),
+                              child: Text(
+                                review != null
+                                    ? 'Approved by supervisor · ${DateFormat('d MMM yyyy').format(review.reviewedAt.toLocal())}'
+                                    : 'Approved by assigned supervisor',
+                                textAlign: TextAlign.center,
+                                style: GtTheme.body(
+                                  size: 13,
+                                  color: GtColors.statusSoftBlue,
+                                ),
+                              ),
+                            ),
+                          ],
                         ),
-                      ],
-                    ),
-                    const SizedBox(height: 8),
-                    KeyedSubtree(
-                      key: ValueKey<int>(_approvedReplayKey),
-                      child: const ApprovedSealStamp(),
-                    ),
-                    const SizedBox(height: 12),
-                    Text(
-                      'MILESTONE APPROVED',
-                      style: GtTheme.body(
-                        size: 12,
-                        weight: FontWeight.w700,
-                        color: GtColors.statusSoftBlue,
-                        letterSpacing: 1.5,
-                      ),
-                    ),
-                    const SizedBox(height: 6),
-                    Text(
-                      milestone.name,
-                      textAlign: TextAlign.center,
-                      style: GtTheme.display(
-                        size: 26,
-                        color: GtColors.surfaceWhite,
-                        height: 1.15,
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    Text(
-                      review != null
-                          ? 'Approved by assigned supervisor · ${DateFormat('d MMM yyyy').format(review.reviewedAt.toLocal())}'
-                          : 'Approved by assigned supervisor',
-                      textAlign: TextAlign.center,
-                      style: GtTheme.body(
-                        size: 13,
-                        color: GtColors.statusSoftBlue,
                       ),
                     ),
                   ],
@@ -414,56 +435,71 @@ class _MilestoneDetailScreenState extends State<MilestoneDetailScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Container(
-                    padding: const EdgeInsets.all(18),
-                    decoration: BoxDecoration(
-                      color: GtColors.surfaceWhite,
-                      borderRadius: BorderRadius.circular(22),
-                      border: Border.all(color: GtColors.cardBorder),
-                    ),
-                    child: Column(
-                      children: [
-                        Wrap(
-                          alignment: WrapAlignment.spaceBetween,
-                          crossAxisAlignment: WrapCrossAlignment.center,
-                          spacing: 8,
-                          runSpacing: 4,
-                          children: [
-                            Text(
-                              'PROJECT PROGRESS',
-                              style: GtTheme.body(
-                                size: 11,
-                                weight: FontWeight.w700,
-                                color: GtColors.mutedInk,
-                                letterSpacing: 1.2,
-                              ),
-                            ),
-                            RichText(
-                              text: TextSpan(
-                                style: GtTheme.body(
-                                  size: 14,
-                                  weight: FontWeight.w600,
+                  GtRiseIn(
+                    delay: const Duration(milliseconds: 120),
+                    child: Container(
+                      padding: const EdgeInsets.all(18),
+                      decoration: BoxDecoration(
+                        color: GtColors.surfaceWhite,
+                        borderRadius: BorderRadius.circular(22),
+                        border: Border.all(color: GtColors.cardBorder),
+                      ),
+                      child: Column(
+                        children: [
+                          SizedBox(
+                            width: double.infinity,
+                            child: Wrap(
+                              alignment: WrapAlignment.spaceBetween,
+                              crossAxisAlignment: WrapCrossAlignment.center,
+                              spacing: 8,
+                              runSpacing: 4,
+                              children: [
+                                Text(
+                                  'PROJECT PROGRESS',
+                                  style: GtTheme.body(
+                                    size: 12,
+                                    weight: FontWeight.w700,
+                                    color: GtColors.mutedInk,
+                                    letterSpacing: 1.2,
+                                  ),
                                 ),
-                                children: [
-                                  TextSpan(
-                                    text: '$approvedCount',
-                                    style: GtTheme.display(
-                                      size: 17,
-                                      color: GtColors.burgundy,
-                                      tabular: true,
+                                RichText(
+                                  text: TextSpan(
+                                    style: GtTheme.body(
+                                      size: 14,
+                                      weight: FontWeight.w600,
                                     ),
+                                    children: [
+                                      TextSpan(
+                                        text: '$approvedCount',
+                                        style: GtTheme.display(
+                                          size: 17,
+                                          color: GtColors.burgundy,
+                                          tabular: true,
+                                        ),
+                                      ),
+                                      TextSpan(
+                                        text:
+                                            ' of $totalCount milestones approved',
+                                      ),
+                                    ],
                                   ),
-                                  TextSpan(
-                                    text: ' of $totalCount milestones approved',
-                                  ),
-                                ],
-                              ),
+                                ),
+                              ],
                             ),
-                          ],
-                        ),
-                        const SizedBox(height: 14),
-                        GtStageTrack(nodes: nodes, onDark: false),
-                      ],
+                          ),
+                          const SizedBox(height: 14),
+                          GtStageTrack(
+                            nodes: nodes,
+                            onDark: false,
+                            startLabel: milestones.isNotEmpty ? 'Start' : null,
+                            currentLabel: milestones.length > 2
+                                ? nextLabel
+                                : null,
+                            endLabel: milestones.length > 1 ? 'Finish' : null,
+                          ),
+                        ],
+                      ),
                     ),
                   ),
                   const SizedBox(height: 12),
@@ -487,7 +523,7 @@ class _MilestoneDetailScreenState extends State<MilestoneDetailScreen> {
                                 displayName: submitterName,
                                 size: 24,
                                 background: GtColors.statusNavy,
-                                fontSize: 10,
+                                fontSize: 11,
                               ),
                               const SizedBox(width: 8),
                               Expanded(
@@ -632,380 +668,439 @@ class _MilestoneDetailScreenState extends State<MilestoneDetailScreen> {
     return Scaffold(
       backgroundColor: GtColors.offWhite,
       appBar: AppBar(title: const Text('Milestone')),
-      body: RefreshIndicator(
-        color: GtColors.burgundy,
-        onRefresh: () => widget.workspace.refreshMilestone(milestone.id),
-        child: ListView(
-          padding: const EdgeInsets.fromLTRB(18, 6, 18, 28),
-          children: [
-            Container(
-              padding: const EdgeInsets.all(18),
-              decoration: BoxDecoration(
-                color: GtColors.surfaceWhite,
-                borderRadius: BorderRadius.circular(22),
-                border: Border.all(color: GtColors.cardBorder),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 6,
-                    alignment: WrapAlignment.spaceBetween,
-                    children: [
-                      GtStatusChip(
-                        label: reviewStatus.label,
-                        foreground: reviewStatus == ReviewStatus.returned
-                            ? GtColors.supportingRed
-                            : reviewStatus == ReviewStatus.pendingReview
-                            ? GtColors.statusCobalt
-                            : GtColors.burgundy,
-                        background: reviewStatus == ReviewStatus.returned
-                            ? GtColors.errorBg
-                            : reviewStatus == ReviewStatus.pendingReview
-                            ? GtColors.statusBlueBg
-                            : GtColors.softBlush,
-                        icon: switch (reviewStatus) {
-                          ReviewStatus.notSubmitted =>
-                            Icons.radio_button_unchecked_rounded,
-                          ReviewStatus.pendingReview =>
-                            Icons.hourglass_top_rounded,
-                          ReviewStatus.returned => Icons.feedback_outlined,
-                          ReviewStatus.approved => Icons.verified_outlined,
-                        },
-                      ),
-                      GtStatusChip(
-                        label: milestone.deadlineStatus.label,
-                        foreground:
-                            milestone.deadlineStatus == DeadlineStatus.overdue
-                            ? GtColors.supportingRed
-                            : GtColors.mutedInk,
-                        background:
-                            milestone.deadlineStatus == DeadlineStatus.overdue
-                            ? GtColors.errorBg
-                            : GtColors.softDivider,
-                        icon: milestone.deadlineStatus == DeadlineStatus.overdue
-                            ? Icons.error_outline_rounded
-                            : Icons.schedule_rounded,
-                      ),
-                    ],
+      body: Stack(
+        children: [
+          const Positioned.fill(
+            child: GtCanvasBackdrop(variant: GtCanvasVariant.detail),
+          ),
+          RefreshIndicator(
+            color: GtColors.burgundy,
+            onRefresh: () => widget.workspace.refreshMilestone(milestone.id),
+            child: ListView(
+              padding: const EdgeInsets.fromLTRB(18, 10, 18, 28),
+              children: [
+                Container(
+                  padding: const EdgeInsets.all(18),
+                  decoration: BoxDecoration(
+                    color: GtColors.surfaceWhite,
+                    borderRadius: BorderRadius.circular(22),
+                    border: Border.all(color: GtColors.cardBorder),
                   ),
-                  const SizedBox(height: 12),
-                  Text(milestone.name, style: GtTheme.display(size: 22)),
-                  if (milestone.description != null &&
-                      milestone.description!.trim().isNotEmpty) ...[
-                    const SizedBox(height: 6),
-                    Text(
-                      milestone.description!,
-                      style: GtTheme.body(size: 14, color: GtColors.mutedInk),
-                    ),
-                  ],
-                  const SizedBox(height: 12),
-                  Row(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Icon(
-                        Icons.event_outlined,
-                        size: 16,
-                        color: GtColors.mutedInk,
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 6,
+                        alignment: WrapAlignment.spaceBetween,
+                        children: [
+                          GtStatusChip(
+                            label: reviewStatus.label,
+                            foreground: reviewStatus == ReviewStatus.returned
+                                ? GtColors.supportingRed
+                                : reviewStatus == ReviewStatus.pendingReview
+                                ? GtColors.statusCobalt
+                                : GtColors.burgundy,
+                            background: reviewStatus == ReviewStatus.returned
+                                ? GtColors.errorBg
+                                : reviewStatus == ReviewStatus.pendingReview
+                                ? GtColors.statusBlueBg
+                                : GtColors.softBlush,
+                            icon: switch (reviewStatus) {
+                              ReviewStatus.notSubmitted =>
+                                Icons.radio_button_unchecked_rounded,
+                              ReviewStatus.pendingReview =>
+                                Icons.hourglass_top_rounded,
+                              ReviewStatus.returned => Icons.feedback_outlined,
+                              ReviewStatus.approved => Icons.verified_outlined,
+                            },
+                          ),
+                          GtStatusChip(
+                            label: milestone.deadlineStatus.label,
+                            foreground:
+                                milestone.deadlineStatus ==
+                                    DeadlineStatus.overdue
+                                ? GtColors.supportingRed
+                                : GtColors.mutedInk,
+                            background:
+                                milestone.deadlineStatus ==
+                                    DeadlineStatus.overdue
+                                ? GtColors.errorBg
+                                : GtColors.softDivider,
+                            icon:
+                                milestone.deadlineStatus ==
+                                    DeadlineStatus.overdue
+                                ? Icons.error_outline_rounded
+                                : Icons.schedule_rounded,
+                          ),
+                        ],
                       ),
-                      const SizedBox(width: 6),
-                      Expanded(
-                        child: Text(
-                          'Deadline ${DateFormat('EEE d MMM yyyy · HH:mm').format(milestone.dueAt.toLocal())}',
+                      const SizedBox(height: 12),
+                      Text(milestone.name, style: GtTheme.display(size: 22)),
+                      if (milestone.description != null &&
+                          milestone.description!.trim().isNotEmpty) ...[
+                        const SizedBox(height: 6),
+                        Text(
+                          milestone.description!,
                           style: GtTheme.body(
-                            size: 13,
+                            size: 14,
                             color: GtColors.mutedInk,
                           ),
                         ),
-                      ),
-                    ],
-                  ),
-                ],
-              ),
-            ),
-            if (review != null) ...[
-              const SizedBox(height: 14),
-              Container(
-                padding: const EdgeInsets.all(18),
-                decoration: BoxDecoration(
-                  color: review.decision == ReviewStatus.returned
-                      ? GtColors.errorBg
-                      : GtColors.statusBlueBg,
-                  borderRadius: BorderRadius.circular(20),
-                  border: Border.all(
-                    color:
-                        (review.decision == ReviewStatus.returned
-                                ? GtColors.supportingRed
-                                : GtColors.statusNavy)
-                            .withValues(alpha: 0.25),
-                  ),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      review.decision == ReviewStatus.returned
-                          ? 'SUPERVISOR FEEDBACK · CHANGES REQUESTED'
-                          : 'SUPERVISOR FEEDBACK',
-                      style: GtTheme.body(
-                        size: 11,
-                        weight: FontWeight.w700,
-                        color: review.decision == ReviewStatus.returned
-                            ? GtColors.supportingRed
-                            : GtColors.statusNavy,
-                        letterSpacing: 1.1,
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    Text(
-                      review.feedback ?? 'No written feedback provided.',
-                      style: GtTheme.body(size: 14, height: 1.45),
-                    ),
-                    const SizedBox(height: 8),
-                    Text(
-                      'Reviewed ${DateFormat('d MMM yyyy · HH:mm').format(review.reviewedAt.toLocal())}',
-                      style: GtTheme.body(size: 12, color: GtColors.mutedInk),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-            if (canSubmit) ...[
-              const SizedBox(height: 16),
-              Container(
-                padding: const EdgeInsets.all(18),
-                decoration: BoxDecoration(
-                  color: GtColors.surfaceWhite,
-                  borderRadius: BorderRadius.circular(22),
-                  border: Border.all(color: GtColors.cardBorder),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Text(
-                      isRevision
-                          ? 'Submit revised version (v${versions.length + 1})'
-                          : 'Submit milestone deliverable',
-                      style: GtTheme.display(size: 18),
-                    ),
-                    const SizedBox(height: 6),
-                    Text(
-                      milestone.deadlineStatus == DeadlineStatus.overdue
-                          ? 'Note: submitting after the deadline will be flagged Late by the backend.'
-                          : 'Upload a file (up to 20 MiB) or submit an HTTPS link.',
-                      style: GtTheme.body(
-                        size: 13,
-                        color:
-                            milestone.deadlineStatus == DeadlineStatus.overdue
-                            ? GtColors.supportingRed
-                            : GtColors.mutedInk,
-                      ),
-                    ),
-                    const SizedBox(height: 14),
-                    Container(
-                      padding: const EdgeInsets.all(4),
-                      decoration: BoxDecoration(
-                        color: GtColors.softDivider,
-                        borderRadius: BorderRadius.circular(14),
-                      ),
-                      child: Row(
+                      ],
+                      const SizedBox(height: 12),
+                      Row(
                         children: [
-                          Expanded(
-                            child: _ModeTab(
-                              label: 'Upload file',
-                              selected: !_useLinkMode,
-                              onTap: () => setState(() {
-                                _useLinkMode = false;
-                                _submitError = null;
-                              }),
-                            ),
+                          const Icon(
+                            Icons.event_outlined,
+                            size: 16,
+                            color: GtColors.mutedInk,
                           ),
+                          const SizedBox(width: 6),
                           Expanded(
-                            child: _ModeTab(
-                              label: 'HTTPS link',
-                              selected: _useLinkMode,
-                              onTap: () => setState(() {
-                                _useLinkMode = true;
-                                _submitError = null;
-                              }),
+                            child: Text(
+                              'Deadline ${DateFormat('EEE d MMM yyyy · HH:mm').format(milestone.dueAt.toLocal())}',
+                              style: GtTheme.body(
+                                size: 13,
+                                color: GtColors.mutedInk,
+                              ),
                             ),
                           ),
                         ],
                       ),
-                    ),
-                    const SizedBox(height: 14),
-                    if (_submitError != null) ...[
-                      GtShakeError(
-                        shakeTrigger: _shakeTrigger,
-                        child: GtErrorBanner(message: _submitError!),
-                      ),
-                      const SizedBox(height: 12),
                     ],
-                    if (_useLinkMode)
-                      GtShakeError(
-                        shakeTrigger: _shakeTrigger,
-                        child: TextField(
-                          key: const Key('submission_link_field'),
-                          controller: _linkController,
-                          keyboardType: TextInputType.url,
-                          decoration: const InputDecoration(
-                            labelText: 'HTTPS URL',
-                            hintText: 'https://example.org/submissions/srs-v1',
+                  ),
+                ),
+                if (review != null) ...[
+                  const SizedBox(height: 14),
+                  Container(
+                    padding: const EdgeInsets.all(18),
+                    decoration: BoxDecoration(
+                      color: review.decision == ReviewStatus.returned
+                          ? GtColors.errorBg
+                          : GtColors.statusBlueBg,
+                      borderRadius: BorderRadius.circular(20),
+                      border: Border.all(
+                        color:
+                            (review.decision == ReviewStatus.returned
+                                    ? GtColors.supportingRed
+                                    : GtColors.statusNavy)
+                                .withValues(alpha: 0.25),
+                      ),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          review.decision == ReviewStatus.returned
+                              ? 'SUPERVISOR FEEDBACK · CHANGES REQUESTED'
+                              : 'SUPERVISOR FEEDBACK',
+                          style: GtTheme.body(
+                            size: 12,
+                            weight: FontWeight.w700,
+                            color: review.decision == ReviewStatus.returned
+                                ? GtColors.supportingRed
+                                : GtColors.statusNavy,
+                            letterSpacing: 1.1,
                           ),
                         ),
-                      )
-                    else
-                      Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          OutlinedButton.icon(
-                            key: const Key('submission_pick_file_button'),
-                            onPressed: _isSubmitting || _isPickingFile
-                                ? null
-                                : _pickFile,
-                            icon: _isPickingFile
-                                ? const GtRingSpinner(size: 16)
-                                : const Icon(
-                                    Icons.attach_file_rounded,
-                                    size: 18,
-                                  ),
-                            label: Text(
-                              _isPickingFile
-                                  ? 'Reading selected file…'
-                                  : (_selectedFileName ??
-                                        'Choose .pdf, .docx, .pptx, .png, .jpg, .zip, .txt'),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                            ),
+                        const SizedBox(height: 8),
+                        Text(
+                          review.feedback ?? 'No written feedback provided.',
+                          style: GtTheme.body(size: 14, height: 1.45),
+                        ),
+                        const SizedBox(height: 8),
+                        Text(
+                          'Reviewed ${DateFormat('d MMM yyyy · HH:mm').format(review.reviewedAt.toLocal())}',
+                          style: GtTheme.body(
+                            size: 12.5,
+                            color: GtColors.mutedInk,
                           ),
-                          if (_selectedFileName != null &&
-                              _selectedFileBytes != null) ...[
-                            const SizedBox(height: 8),
-                            Row(
-                              children: [
-                                Expanded(
-                                  child: Text(
-                                    '${PickedFileHelper.formatByteSize(_selectedFileBytes!.length)}${_selectedFileMediaType != null ? ' · $_selectedFileMediaType' : ''}',
-                                    style: GtTheme.body(
-                                      size: 12,
-                                      color: GtColors.mutedInk,
-                                    ),
-                                  ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+                if (canSubmit) ...[
+                  const SizedBox(height: 16),
+                  Container(
+                    padding: const EdgeInsets.all(18),
+                    decoration: BoxDecoration(
+                      color: GtColors.surfaceWhite,
+                      borderRadius: BorderRadius.circular(22),
+                      border: Border.all(color: GtColors.cardBorder),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Text(
+                          isRevision
+                              ? 'Submit revised version (v${versions.length + 1})'
+                              : 'Submit milestone deliverable',
+                          style: GtTheme.display(size: 18),
+                        ),
+                        const SizedBox(height: 6),
+                        Text(
+                          milestone.deadlineStatus == DeadlineStatus.overdue
+                              ? 'Deadline passed — new submissions are marked Late.'
+                              : 'Upload a file (max 20 MiB) or paste an HTTPS link.',
+                          style: GtTheme.body(
+                            size: 13,
+                            color:
+                                milestone.deadlineStatus ==
+                                    DeadlineStatus.overdue
+                                ? GtColors.supportingRed
+                                : GtColors.mutedInk,
+                          ),
+                        ),
+                        const SizedBox(height: 14),
+                        Container(
+                          padding: const EdgeInsets.all(4),
+                          decoration: BoxDecoration(
+                            color: GtColors.softDivider,
+                            borderRadius: BorderRadius.circular(14),
+                          ),
+                          child: Row(
+                            children: [
+                              Expanded(
+                                child: _ModeTab(
+                                  label: 'Upload file',
+                                  selected: !_useLinkMode,
+                                  onTap: () => setState(() {
+                                    _useLinkMode = false;
+                                    _submitError = null;
+                                  }),
                                 ),
-                                TextButton(
-                                  key: const Key(
-                                    'submission_clear_file_button',
-                                  ),
-                                  onPressed: _isSubmitting
-                                      ? null
-                                      : () => setState(() {
-                                          _selectedFileName = null;
-                                          _selectedFileMediaType = null;
-                                          _selectedFileBytes = null;
-                                        }),
-                                  child: const Text('Remove'),
+                              ),
+                              Expanded(
+                                child: _ModeTab(
+                                  label: 'HTTPS link',
+                                  selected: _useLinkMode,
+                                  onTap: () => setState(() {
+                                    _useLinkMode = true;
+                                    _submitError = null;
+                                  }),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(height: 14),
+                        if (_submitError != null) ...[
+                          GtShakeError(
+                            shakeTrigger: _shakeTrigger,
+                            child: GtErrorBanner(message: _submitError!),
+                          ),
+                          const SizedBox(height: 12),
+                        ],
+                        if (_useLinkMode)
+                          GtShakeError(
+                            shakeTrigger: _shakeTrigger,
+                            child: TextField(
+                              key: const Key('submission_link_field'),
+                              controller: _linkController,
+                              keyboardType: TextInputType.url,
+                              decoration: const InputDecoration(
+                                labelText: 'HTTPS URL',
+                                hintText:
+                                    'https://example.org/submissions/srs-v1',
+                              ),
+                            ),
+                          )
+                        else
+                          Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              OutlinedButton.icon(
+                                key: const Key('submission_pick_file_button'),
+                                onPressed: _isSubmitting || _isPickingFile
+                                    ? null
+                                    : _pickFile,
+                                icon: _isPickingFile
+                                    ? const GtRingSpinner(size: 16)
+                                    : const Icon(
+                                        Icons.attach_file_rounded,
+                                        size: 18,
+                                      ),
+                                label: Text(
+                                  _isPickingFile
+                                      ? 'Reading selected file…'
+                                      : (_selectedFileName ??
+                                            'Choose .pdf, .docx, .pptx, .png, .jpg, .zip, .txt'),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                              if (_selectedFileName != null &&
+                                  _selectedFileBytes != null) ...[
+                                const SizedBox(height: 8),
+                                Row(
+                                  children: [
+                                    Expanded(
+                                      child: Text(
+                                        '${PickedFileHelper.formatByteSize(_selectedFileBytes!.length)}${_selectedFileMediaType != null ? ' · $_selectedFileMediaType' : ''}',
+                                        style: GtTheme.body(
+                                          size: 12,
+                                          color: GtColors.mutedInk,
+                                        ),
+                                      ),
+                                    ),
+                                    TextButton(
+                                      key: const Key(
+                                        'submission_clear_file_button',
+                                      ),
+                                      onPressed: _isSubmitting
+                                          ? null
+                                          : () => setState(() {
+                                              _selectedFileName = null;
+                                              _selectedFileMediaType = null;
+                                              _selectedFileBytes = null;
+                                            }),
+                                      child: const Text('Remove'),
+                                    ),
+                                  ],
                                 ),
                               ],
-                            ),
-                          ],
-                        ],
-                      ),
-                    const SizedBox(height: 16),
-                    SizedBox(
-                      height: 52,
-                      child: FilledButton(
-                        key: const Key('submission_submit_button'),
-                        onPressed: _isSubmitting
-                            ? null
-                            : () => _submitDeliverable(milestone, isRevision),
-                        child: _isSubmitting
-                            ? const Row(
-                                mainAxisAlignment: MainAxisAlignment.center,
-                                children: [
-                                  GtRingSpinner(
-                                    size: 20,
-                                    color: GtColors.surfaceWhite,
+                            ],
+                          ),
+                        const SizedBox(height: 16),
+                        SizedBox(
+                          height: 52,
+                          child: FilledButton(
+                            key: const Key('submission_submit_button'),
+                            onPressed: _isSubmitting
+                                ? null
+                                : () =>
+                                      _submitDeliverable(milestone, isRevision),
+                            child: _isSubmitting
+                                ? const Row(
+                                    mainAxisAlignment: MainAxisAlignment.center,
+                                    children: [
+                                      GtRingSpinner(
+                                        size: 20,
+                                        color: GtColors.surfaceWhite,
+                                      ),
+                                      SizedBox(width: 10),
+                                      Text('Uploading submission…'),
+                                    ],
+                                  )
+                                : Text(
+                                    isRevision
+                                        ? 'Submit v${versions.length + 1}'
+                                        : 'Submit milestone',
                                   ),
-                                  SizedBox(width: 10),
-                                  Text('Uploading submission…'),
-                                ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ] else if (reviewStatus == ReviewStatus.pendingReview &&
+                    latest != null) ...[
+                  const SizedBox(height: 14),
+                  Container(
+                    padding: const EdgeInsets.all(16),
+                    decoration: BoxDecoration(
+                      color: GtColors.statusBlueBg,
+                      borderRadius: BorderRadius.circular(18),
+                    ),
+                    child: Row(
+                      children: [
+                        const Icon(
+                          Icons.hourglass_top_rounded,
+                          size: 18,
+                          color: GtColors.statusNavy,
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Text(
+                            'v${latest.versionNumber} is awaiting supervisor review.',
+                            style: GtTheme.body(
+                              size: 13,
+                              weight: FontWeight.w600,
+                              color: GtColors.statusNavy,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+                const SizedBox(height: 18),
+                ..._buildLinkedTasksSection(milestone),
+                Text(
+                  'SUBMISSION HISTORY',
+                  style: GtTheme.body(
+                    size: 12,
+                    weight: FontWeight.w700,
+                    color: GtColors.mutedInk,
+                    letterSpacing: 1.2,
+                  ),
+                ),
+                const SizedBox(height: 10),
+                if (_downloadError != null) ...[
+                  GtErrorBanner(message: _downloadError!),
+                  const SizedBox(height: 10),
+                ],
+                if (versions.isEmpty)
+                  Container(
+                    padding: const EdgeInsets.all(14),
+                    decoration: BoxDecoration(
+                      color: GtColors.surfaceWhite,
+                      borderRadius: BorderRadius.circular(18),
+                      border: Border.all(color: GtColors.cardBorder),
+                    ),
+                    child: Row(
+                      children: [
+                        Container(
+                          width: 36,
+                          height: 36,
+                          decoration: const BoxDecoration(
+                            color: GtColors.softBlush,
+                            shape: BoxShape.circle,
+                          ),
+                          child: const Icon(
+                            Icons.upload_file_outlined,
+                            size: 18,
+                            color: GtColors.burgundy,
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Text(
+                            'No submissions yet.',
+                            style: GtTheme.body(
+                              size: 14,
+                              color: GtColors.mutedInk,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  )
+                else
+                  ...versions.reversed.map(
+                    (v) => Padding(
+                      padding: const EdgeInsets.only(bottom: 10),
+                      child: _VersionTile(
+                        version: v,
+                        submitterName: widget.workspace.memberName(
+                          v.submittedBy,
+                        ),
+                        isDownloading: _downloadingVersionId == v.id,
+                        downloadDisabled: _downloadingVersionId != null,
+                        onDownload: v.sourceType == 'file'
+                            ? () => _downloadVersion(
+                                milestone: milestone,
+                                version: v,
                               )
-                            : Text(
-                                isRevision
-                                    ? 'Submit v${versions.length + 1}'
-                                    : 'Submit milestone',
-                              ),
+                            : null,
                       ),
                     ),
-                  ],
-                ),
-              ),
-            ] else if (reviewStatus == ReviewStatus.pendingReview &&
-                latest != null) ...[
-              const SizedBox(height: 14),
-              Container(
-                padding: const EdgeInsets.all(16),
-                decoration: BoxDecoration(
-                  color: GtColors.statusBlueBg,
-                  borderRadius: BorderRadius.circular(18),
-                ),
-                child: Text(
-                  'Version v${latest.versionNumber} is currently pending supervisor review and cannot be replaced until reviewed.',
-                  style: GtTheme.body(
-                    size: 13,
-                    weight: FontWeight.w600,
-                    color: GtColors.statusNavy,
                   ),
-                ),
-              ),
-            ],
-            const SizedBox(height: 18),
-            ..._buildLinkedTasksSection(milestone),
-            Text(
-              'SUBMISSION HISTORY',
-              style: GtTheme.body(
-                size: 12,
-                weight: FontWeight.w700,
-                color: GtColors.mutedInk,
-                letterSpacing: 1.2,
-              ),
+              ],
             ),
-            const SizedBox(height: 10),
-            if (_downloadError != null) ...[
-              GtErrorBanner(message: _downloadError!),
-              const SizedBox(height: 10),
-            ],
-            if (versions.isEmpty)
-              Container(
-                padding: const EdgeInsets.all(16),
-                decoration: BoxDecoration(
-                  color: GtColors.surfaceWhite,
-                  borderRadius: BorderRadius.circular(18),
-                  border: Border.all(color: GtColors.cardBorder),
-                ),
-                child: Text(
-                  'No versions submitted yet.',
-                  style: GtTheme.body(size: 14, color: GtColors.mutedInk),
-                ),
-              )
-            else
-              ...versions.reversed.map(
-                (v) => Padding(
-                  padding: const EdgeInsets.only(bottom: 10),
-                  child: _VersionTile(
-                    version: v,
-                    submitterName: widget.workspace.memberName(v.submittedBy),
-                    isDownloading: _downloadingVersionId == v.id,
-                    downloadDisabled: _downloadingVersionId != null,
-                    onDownload: v.sourceType == 'file'
-                        ? () =>
-                              _downloadVersion(milestone: milestone, version: v)
-                        : null,
-                  ),
-                ),
-              ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
@@ -1230,7 +1325,7 @@ class _VersionTile extends StatelessWidget {
                     const SizedBox(height: 4),
                     Text(
                       'Submitted by $submitterName · ${DateFormat('d MMM · HH:mm').format(version.submittedAt.toLocal())}',
-                      style: GtTheme.body(size: 12, color: GtColors.mutedInk),
+                      style: GtTheme.body(size: 12.5, color: GtColors.mutedInk),
                     ),
                   ],
                 ),

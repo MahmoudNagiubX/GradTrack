@@ -133,7 +133,7 @@ class _GtStageTrackState extends State<GtStageTrack>
                 child: Text(
                   'Milestones appear along this track',
                   style: GtTheme.body(
-                    size: 11.5,
+                    size: 12,
                     weight: FontWeight.w500,
                     color: widget.onDark
                         ? GtColors.roseText
@@ -292,7 +292,7 @@ class _GtStageTrackState extends State<GtStageTrack>
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: GtTheme.body(
-                    size: 11,
+                    size: 12,
                     color: widget.onDark
                         ? GtColors.roseText
                         : GtColors.mutedInk,
@@ -307,7 +307,7 @@ class _GtStageTrackState extends State<GtStageTrack>
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: GtTheme.body(
-                      size: 11,
+                      size: 12,
                       weight: FontWeight.w700,
                       color: widget.onDark
                           ? GtColors.surfaceWhite
@@ -322,7 +322,7 @@ class _GtStageTrackState extends State<GtStageTrack>
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: GtTheme.body(
-                    size: 11,
+                    size: 12,
                     color: widget.onDark
                         ? GtColors.roseText
                         : GtColors.mutedInk,

@@ -296,87 +296,93 @@ class _InventoryScreenState extends State<InventoryScreen> {
             ),
         ],
       ),
-      body: _teamId == null
-          ? const _InventoryNotice(
-              icon: Icons.groups_outlined,
-              title: 'Choose a team',
-              message:
-                  'Team purchases appear here when you have an active team.',
-            )
-          : RefreshIndicator(
-              onRefresh: _refresh,
-              child: ListView(
-                key: const Key('inventory_list'),
-                physics: const AlwaysScrollableScrollPhysics(),
-                padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
-                children: [
-                  _InventorySummaryCard(
-                    teamName: team?.name ?? 'Team workspace',
-                    summary: _summary,
-                  ),
-                  const SizedBox(height: 14),
-                  _InventoryFilters(
-                    selected: _filter,
-                    onSelected: (value) => unawaited(_applyFilter(value)),
-                  ),
-                  const SizedBox(height: 14),
-                  if (_loading && _items.isEmpty)
-                    const Padding(
-                      padding: EdgeInsets.symmetric(vertical: 48),
-                      child: GtLoadingState(message: 'Loading purchases…'),
-                    )
-                  else if (_error != null && _items.isEmpty)
-                    _InventoryNotice(
-                      icon: Icons.cloud_off_outlined,
-                      title: 'Could not load inventory',
-                      message: _error!,
-                      actionLabel: 'Try again',
-                      onAction: _refresh,
-                    )
-                  else if (_items.isEmpty)
-                    _InventoryNotice(
-                      icon: Icons.inventory_2_outlined,
-                      artKind: GtEmptyArtKind.purchases,
-                      title: _filter == null
-                          ? 'No purchases recorded'
-                          : 'No ${_inventoryStatusLabel(_filter!)} items',
-                      message: _filter == null
-                          ? (widget.session.isCurrentUserTeamLeader
-                                ? 'Track components, tools, and project purchases.'
-                                : 'Team purchases appear here once recorded.')
-                          : 'No items match this procurement status.',
-                      actionLabel:
-                          widget.session.isCurrentUserTeamLeader &&
-                              _filter == null
-                          ? 'Add first item'
-                          : null,
-                      onAction:
-                          widget.session.isCurrentUserTeamLeader &&
-                              _filter == null
-                          ? _createItem
-                          : null,
-                    )
-                  else ...[
-                    if (_error != null) ...[
-                      _InventoryInlineError(
-                        message: _error!,
-                        onRetry: _refresh,
+      body: Stack(
+        children: [
+          const Positioned.fill(
+            child: GtCanvasBackdrop(variant: GtCanvasVariant.inventory),
+          ),
+          _teamId == null
+              ? const _InventoryNotice(
+                  icon: Icons.groups_outlined,
+                  title: 'Choose a team',
+                  message: 'Team purchases appear here when you have an active team.',
+                )
+              : RefreshIndicator(
+                  onRefresh: _refresh,
+                  child: ListView(
+                    key: const Key('inventory_list'),
+                    physics: const AlwaysScrollableScrollPhysics(),
+                    padding: const EdgeInsets.fromLTRB(18, 14, 18, 28),
+                    children: [
+                      _InventorySummaryCard(
+                        teamName: team?.name ?? 'Team workspace',
+                        summary: _summary,
                       ),
-                      const SizedBox(height: 10),
+                      const SizedBox(height: 14),
+                      _InventoryFilters(
+                        selected: _filter,
+                        onSelected: (value) => unawaited(_applyFilter(value)),
+                      ),
+                      const SizedBox(height: 14),
+                      if (_loading && _items.isEmpty)
+                        const Padding(
+                          padding: EdgeInsets.symmetric(vertical: 48),
+                          child: GtLoadingState(message: 'Loading purchases…'),
+                        )
+                      else if (_error != null && _items.isEmpty)
+                        _InventoryNotice(
+                          icon: Icons.cloud_off_outlined,
+                          title: 'Could not load inventory',
+                          message: _error!,
+                          actionLabel: 'Try again',
+                          onAction: _refresh,
+                        )
+                      else if (_items.isEmpty)
+                        _InventoryNotice(
+                          icon: Icons.inventory_2_outlined,
+                          artKind: GtEmptyArtKind.purchases,
+                          title: _filter == null
+                              ? 'No purchases recorded'
+                              : 'No ${_inventoryStatusLabel(_filter!)} items',
+                          message: _filter == null
+                              ? (widget.session.isCurrentUserTeamLeader
+                                    ? 'Track components, tools, and project purchases.'
+                                    : 'Team purchases appear here once recorded.')
+                              : 'No items match this procurement status.',
+                          actionLabel:
+                              widget.session.isCurrentUserTeamLeader &&
+                                  _filter == null
+                              ? 'Add first item'
+                              : null,
+                          onAction:
+                              widget.session.isCurrentUserTeamLeader &&
+                                  _filter == null
+                              ? _createItem
+                              : null,
+                        )
+                      else ...[
+                        if (_error != null) ...[
+                          _InventoryInlineError(
+                            message: _error!,
+                            onRetry: _refresh,
+                          ),
+                          const SizedBox(height: 10),
+                        ],
+                        for (final item in _items)
+                          _InventoryItemCard(
+                            item: item,
+                            isLeader: widget.session.isCurrentUserTeamLeader,
+                            onTap: () => _openItem(item),
+                            onStatus: () => _changeStatus(item),
+                            onEdit: () => _editItem(item),
+                            onDelete: () => _deleteItem(item),
+                          ),
+                      ],
                     ],
-                    for (final item in _items)
-                      _InventoryItemCard(
-                        item: item,
-                        isLeader: widget.session.isCurrentUserTeamLeader,
-                        onTap: () => _openItem(item),
-                        onStatus: () => _changeStatus(item),
-                        onEdit: () => _editItem(item),
-                        onDelete: () => _deleteItem(item),
-                      ),
-                  ],
-                ],
-              ),
-            ),
+                  ),
+                ),
+        ],
+      ),
     );
   }
 }
@@ -704,82 +710,92 @@ class _InventoryItemDetailScreenState extends State<InventoryItemDetailScreen> {
             ),
         ],
       ),
-      body: RefreshIndicator(
-        onRefresh: _refresh,
-        child: ListView(
-          physics: const AlwaysScrollableScrollPhysics(),
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
-          children: [
-            _InventoryDetailCard(item: _item),
-            const SizedBox(height: 12),
-            OutlinedButton.icon(
-              key: const Key('inventory_update_status'),
-              onPressed: _changingStatus ? null : _changeStatus,
-              icon: _changingStatus
-                  ? const SizedBox(
-                      width: 16,
-                      height: 16,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    )
-                  : const Icon(Icons.swap_horiz_rounded),
-              label: Text(
-                'Update status · ${_inventoryStatusLabel(_item.status)}',
-              ),
-            ),
-            const SizedBox(height: 20),
-            Row(
+      body: Stack(
+        children: [
+          const Positioned.fill(
+            child: GtCanvasBackdrop(variant: GtCanvasVariant.inventory),
+          ),
+          RefreshIndicator(
+            onRefresh: _refresh,
+            child: ListView(
+              physics: const AlwaysScrollableScrollPhysics(),
+              padding: const EdgeInsets.fromLTRB(18, 12, 18, 28),
               children: [
-                Expanded(
-                  child: Text(
-                    'Receipts & photos',
-                    style: GtTheme.display(size: 17, weight: FontWeight.w700),
-                  ),
-                ),
-                TextButton.icon(
-                  key: const Key('inventory_upload_attachment'),
-                  onPressed: _uploading ? null : _uploadAttachment,
-                  icon: _uploading
+                _InventoryDetailCard(item: _item),
+                const SizedBox(height: 12),
+                OutlinedButton.icon(
+                  key: const Key('inventory_update_status'),
+                  onPressed: _changingStatus ? null : _changeStatus,
+                  icon: _changingStatus
                       ? const SizedBox(
-                          width: 15,
-                          height: 15,
+                          width: 16,
+                          height: 16,
                           child: CircularProgressIndicator(strokeWidth: 2),
                         )
-                      : const Icon(Icons.upload_file_rounded, size: 17),
-                  label: Text(_uploading ? 'Uploading' : 'Add file'),
+                      : const Icon(Icons.swap_horiz_rounded),
+                  label: Text(
+                    'Update status · ${_inventoryStatusLabel(_item.status)}',
+                  ),
+                ),
+                const SizedBox(height: 20),
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        'Receipts & photos',
+                        style: GtTheme.display(
+                          size: 17,
+                          weight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                    TextButton.icon(
+                      key: const Key('inventory_upload_attachment'),
+                      onPressed: _uploading ? null : _uploadAttachment,
+                      icon: _uploading
+                          ? const SizedBox(
+                              width: 15,
+                              height: 15,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            )
+                          : const Icon(Icons.upload_file_rounded, size: 17),
+                      label: Text(_uploading ? 'Uploading' : 'Add file'),
+                    ),
+                  ],
+                ),
+                if (_error != null) ...[
+                  _InventoryInlineError(message: _error!, onRetry: _refresh),
+                  const SizedBox(height: 8),
+                ],
+                if (_loading && _attachments.isEmpty)
+                  const Padding(
+                    padding: EdgeInsets.symmetric(vertical: 20),
+                    child: Center(
+                      child: GtRingSpinner(
+                        size: 26,
+                        color: GtColors.burgundy,
+                        strokeWidth: 3,
+                      ),
+                    ),
+                  )
+                else if (_attachments.isEmpty)
+                  const _InventoryEmptyAttachments()
+                else
+                  for (final attachment in _attachments)
+                    _AttachmentRow(
+                      attachment: attachment,
+                      downloading: _downloading.contains(attachment.id),
+                      onDownload: () => _downloadAttachment(attachment),
+                    ),
+                const SizedBox(height: 8),
+                Text(
+                  'Files are private to current team members. Downloads use your signed-in account.',
+                  style: GtTheme.body(size: 12, color: GtColors.mutedInk),
                 ),
               ],
             ),
-            if (_error != null) ...[
-              _InventoryInlineError(message: _error!, onRetry: _refresh),
-              const SizedBox(height: 8),
-            ],
-            if (_loading && _attachments.isEmpty)
-              const Padding(
-                padding: EdgeInsets.symmetric(vertical: 20),
-                child: Center(
-                  child: GtRingSpinner(
-                    size: 26,
-                    color: GtColors.burgundy,
-                    strokeWidth: 3,
-                  ),
-                ),
-              )
-            else if (_attachments.isEmpty)
-              const _InventoryEmptyAttachments()
-            else
-              for (final attachment in _attachments)
-                _AttachmentRow(
-                  attachment: attachment,
-                  downloading: _downloading.contains(attachment.id),
-                  onDownload: () => _downloadAttachment(attachment),
-                ),
-            const SizedBox(height: 8),
-            Text(
-              'Files are private to current team members. Downloads use your signed-in account.',
-              style: GtTheme.body(size: 11, color: GtColors.mutedInk),
-            ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
@@ -1211,7 +1227,7 @@ class _InventorySummaryCard extends StatelessWidget {
           const SizedBox(height: 8),
           Text(
             '${summary?.itemCount ?? 0} items · unit cost × quantity',
-            style: GtTheme.body(size: 11, color: GtColors.roseText),
+            style: GtTheme.body(size: 12, color: GtColors.roseText),
           ),
         ],
       ),
@@ -1230,7 +1246,7 @@ class _SummaryAmount extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(label, style: GtTheme.body(size: 11, color: GtColors.roseText)),
+        Text(label, style: GtTheme.body(size: 12, color: GtColors.roseText)),
         const SizedBox(height: 2),
         Text(
           amount == null ? '—' : 'EGP ${_formatMoney(amount!)}',
@@ -1364,14 +1380,14 @@ class _InventoryItemCard extends StatelessWidget {
                       '${item.quantity}${item.unit == null || item.unit!.isEmpty ? '' : ' ${item.unit}'} · ${_inventoryStatusLabel(item.status)}',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: GtTheme.body(size: 11, color: GtColors.mutedInk),
+                      style: GtTheme.body(size: 12, color: GtColors.mutedInk),
                     ),
                     if (item.expectedUnitCost != null) ...[
                       const SizedBox(height: 4),
                       Text(
                         'Expected unit cost · EGP ${_formatMoney(item.expectedUnitCost!)}',
                         style: GtTheme.body(
-                          size: 11,
+                          size: 12,
                           weight: FontWeight.w600,
                           color: GtColors.burgundy,
                         ),
@@ -1579,7 +1595,7 @@ class _InventoryStatusBadge extends StatelessWidget {
       ),
       child: Text(
         _inventoryStatusLabel(status),
-        style: GtTheme.body(size: 10, weight: FontWeight.w700, color: color),
+        style: GtTheme.body(size: 11.5, weight: FontWeight.w700, color: color),
       ),
     );
   }
@@ -1631,11 +1647,11 @@ class _AttachmentRow extends StatelessWidget {
                   attachment.originalFilename,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: GtTheme.body(size: 12, weight: FontWeight.w700),
+                  style: GtTheme.body(size: 12.5, weight: FontWeight.w700),
                 ),
                 Text(
                   '${PickedFileHelper.formatByteSize(attachment.fileSizeBytes)} · ${DateFormat('d MMM yyyy').format(attachment.createdAt.toLocal())}',
-                  style: GtTheme.body(size: 10, color: GtColors.mutedInk),
+                  style: GtTheme.body(size: 11.5, color: GtColors.mutedInk),
                 ),
               ],
             ),
