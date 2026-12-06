@@ -1,1 +1,0 @@
-"""GradTrack FastAPI application package."""

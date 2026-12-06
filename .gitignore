@@ -35,11 +35,6 @@ build/
 *.sqlite3
 *.log
 
-# Local private submission artifacts; application storage must remain outside the checkout.
-/.gradtrack-private-uploads/
-/.gradtrack-upload-staging/
-/src/backend/tests/fixtures/private/ecu_id/
-
 # OS
 .DS_Store
 Thumbs.db
