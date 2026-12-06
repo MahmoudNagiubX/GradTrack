@@ -87,10 +87,6 @@ class HomeScreen extends StatelessWidget {
         final dueSoonTasks = openMyTasks.take(3).toList();
 
         final trackNodes = _buildMilestoneTrackNodes(milestones);
-        final firstFeaturedIdx = trackNodes.indexWhere((n) => n.isCurrent);
-        final currentMilestoneLabel = firstFeaturedIdx >= 0
-            ? milestones[firstFeaturedIdx].name
-            : (milestones.isNotEmpty ? milestones.last.name : null);
 
         return RefreshIndicator(
           color: GtColors.burgundy,
@@ -176,7 +172,7 @@ class HomeScreen extends StatelessWidget {
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Text(
-                                  'ACTIVE TEAM · ${team.name.toUpperCase()}',
+                                  'ACTIVE WORKSPACE',
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
                                   style: GtTheme.body(
@@ -200,8 +196,11 @@ class HomeScreen extends StatelessWidget {
                                 const SizedBox(height: 4),
                                 Text(
                                   progress == null
-                                      ? 'Loading team metrics…'
-                                      : '${progress.milestones.approved} of ${progress.milestones.total} milestones approved · ${progress.tasks.done}/${progress.tasks.total} tasks done',
+                                      ? 'Loading team progress…'
+                                      : (progress.milestones.total == 0 &&
+                                                progress.tasks.total == 0
+                                            ? 'Ready for your first milestone'
+                                            : '${progress.milestones.approved}/${progress.milestones.total} milestones · ${progress.tasks.done}/${progress.tasks.total} tasks'),
                                   style: GtTheme.body(
                                     size: 13,
                                     color: GtColors.roseText,
@@ -216,15 +215,9 @@ class HomeScreen extends StatelessWidget {
                       GtStageTrack(
                         nodes: trackNodes,
                         onDark: true,
-                        startLabel: milestones.isNotEmpty
-                            ? milestones.first.name
-                            : null,
-                        currentLabel: milestones.length > 2
-                            ? currentMilestoneLabel
-                            : null,
-                        endLabel: milestones.length > 1
-                            ? milestones.last.name
-                            : null,
+                        startLabel: milestones.isNotEmpty ? 'Start' : null,
+                        currentLabel: milestones.length > 2 ? 'Current' : null,
+                        endLabel: milestones.length > 1 ? 'Finish' : null,
                       ),
                     ],
                   ),
@@ -351,20 +344,40 @@ class HomeScreen extends StatelessWidget {
                     const SizedBox(height: 6),
                     if (dueSoonTasks.isEmpty)
                       Container(
-                        padding: const EdgeInsets.all(16),
+                        padding: const EdgeInsets.all(14),
                         decoration: BoxDecoration(
                           color: GtColors.surfaceWhite,
                           borderRadius: BorderRadius.circular(16),
                           border: Border.all(color: GtColors.cardBorder),
                         ),
-                        child: Text(
-                          user.isStudent
-                              ? 'No open tasks assigned to you right now.'
-                              : 'Viewing team progress as ${user.systemRole}.',
-                          style: GtTheme.body(
-                            size: 14,
-                            color: GtColors.mutedInk,
-                          ),
+                        child: Row(
+                          children: [
+                            Container(
+                              width: 36,
+                              height: 36,
+                              decoration: const BoxDecoration(
+                                color: GtColors.softBlush,
+                                shape: BoxShape.circle,
+                              ),
+                              child: const Icon(
+                                Icons.task_alt_rounded,
+                                size: 18,
+                                color: GtColors.burgundy,
+                              ),
+                            ),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: Text(
+                                user.isStudent
+                                    ? 'Nothing due soon.'
+                                    : 'Viewing team progress as ${user.systemRole}.',
+                                style: GtTheme.body(
+                                  size: 14,
+                                  color: GtColors.mutedInk,
+                                ),
+                              ),
+                            ),
+                          ],
                         ),
                       )
                     else
@@ -533,7 +546,7 @@ class _NextMilestoneCard extends StatelessWidget {
       ctaText = 'View receipt';
     } else {
       footerText = isStudent
-          ? 'Submit a file or HTTPS link'
+          ? 'Upload a file or HTTPS link'
           : 'Awaiting student submission';
       ctaText = isStudent ? 'Submit' : 'Details';
     }
@@ -551,31 +564,39 @@ class _NextMilestoneCard extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Text(
-                  'NEXT MILESTONE',
-                  style: GtTheme.body(
-                    size: 11,
-                    weight: FontWeight.w700,
-                    color: GtColors.mutedInk,
-                    letterSpacing: 1.0,
+            SizedBox(
+              width: double.infinity,
+              child: Wrap(
+                alignment: WrapAlignment.spaceBetween,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: 8,
+                runSpacing: 6,
+                children: [
+                  Text(
+                    'NEXT MILESTONE',
+                    style: GtTheme.body(
+                      size: 11,
+                      weight: FontWeight.w700,
+                      color: GtColors.mutedInk,
+                      letterSpacing: 1.0,
+                    ),
                   ),
-                ),
-                GtStatusChip(
-                  label: timingBadge,
-                  foreground: milestone.deadlineStatus == DeadlineStatus.overdue
-                      ? GtColors.supportingRed
-                      : GtColors.roseChipInk,
-                  background: milestone.deadlineStatus == DeadlineStatus.overdue
-                      ? GtColors.errorBg
-                      : GtColors.offWhite,
-                  icon: milestone.deadlineStatus == DeadlineStatus.overdue
-                      ? Icons.error_outline_rounded
-                      : Icons.schedule_rounded,
-                ),
-              ],
+                  GtStatusChip(
+                    label: timingBadge,
+                    foreground:
+                        milestone.deadlineStatus == DeadlineStatus.overdue
+                        ? GtColors.supportingRed
+                        : GtColors.roseChipInk,
+                    background:
+                        milestone.deadlineStatus == DeadlineStatus.overdue
+                        ? GtColors.errorBg
+                        : GtColors.offWhite,
+                    icon: milestone.deadlineStatus == DeadlineStatus.overdue
+                        ? Icons.error_outline_rounded
+                        : Icons.schedule_rounded,
+                  ),
+                ],
+              ),
             ),
             const SizedBox(height: 10),
             Row(
@@ -677,23 +698,112 @@ class _EmptyMilestoneCard extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(
-              'MILESTONES',
-              style: GtTheme.body(
-                size: 11,
-                weight: FontWeight.w700,
-                color: GtColors.mutedInk,
-                letterSpacing: 1.0,
+            SizedBox(
+              width: double.infinity,
+              child: Wrap(
+                alignment: WrapAlignment.spaceBetween,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: 8,
+                runSpacing: 6,
+                children: [
+                  Text(
+                    'MILESTONES',
+                    style: GtTheme.body(
+                      size: 11,
+                      weight: FontWeight.w700,
+                      color: GtColors.mutedInk,
+                      letterSpacing: 1.0,
+                    ),
+                  ),
+                  GtStatusChip(
+                    label: supervisorAssigned
+                        ? 'Supervisor assigned'
+                        : 'Awaiting supervisor',
+                    foreground: supervisorAssigned
+                        ? GtColors.statusNavy
+                        : GtColors.mutedInk,
+                    background: supervisorAssigned
+                        ? GtColors.statusBlueBg
+                        : GtColors.softDivider,
+                    icon: supervisorAssigned
+                        ? Icons.verified_user_outlined
+                        : Icons.schedule_rounded,
+                  ),
+                ],
               ),
             ),
-            const SizedBox(height: 8),
-            Text('No milestones yet', style: GtTheme.display(size: 18)),
-            const SizedBox(height: 4),
-            Text(
-              supervisorAssigned
-                  ? 'Your supervisor or coordinator has not created milestones for this team yet.'
-                  : 'Waiting for coordinator to assign a supervisor and create milestones.',
-              style: GtTheme.body(size: 13, color: GtColors.mutedInk),
+            const SizedBox(height: 12),
+            Row(
+              children: [
+                Container(
+                  width: 44,
+                  height: 44,
+                  decoration: BoxDecoration(
+                    color: GtColors.softBlush,
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                  child: const Icon(
+                    Icons.flag_outlined,
+                    size: 22,
+                    color: GtColors.burgundy,
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'No milestones yet',
+                        style: GtTheme.display(size: 17),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        supervisorAssigned
+                            ? 'Deadlines from your supervisor appear here.'
+                            : 'Milestones appear once a supervisor is assigned.',
+                        style: GtTheme.body(size: 13, color: GtColors.mutedInk),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            const Divider(),
+            const SizedBox(height: 10),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Expanded(
+                  child: Text(
+                    'Track project stages',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: GtTheme.body(size: 13, color: GtColors.mutedInk),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      'Open Project',
+                      style: GtTheme.body(
+                        size: 13.5,
+                        weight: FontWeight.w700,
+                        color: GtColors.burgundy,
+                      ),
+                    ),
+                    const SizedBox(width: 4),
+                    const Icon(
+                      Icons.arrow_forward_rounded,
+                      size: 16,
+                      color: GtColors.burgundy,
+                    ),
+                  ],
+                ),
+              ],
             ),
           ],
         ),

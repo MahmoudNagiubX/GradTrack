@@ -1227,5 +1227,89 @@ void main() {
         expect(tester.takeException(), isNull);
       },
     );
+
+    testWidgets(
+      'TaskFormSheet fits and scrolls cleanly on 360x640 with Android keyboard insets and validates estimate & cancel',
+      (tester) async {
+        tester.view.physicalSize = const Size(360, 640);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.reset);
+
+        final backend = _TasksFakeBackend();
+        final session = _buildSession(backend);
+        await session.signIn(
+          email: 'lead@university.example',
+          password: 'valid_long_passphrase_2026',
+        );
+        final workspace = WorkspaceController(session);
+        await workspace.ensureLoaded();
+        addTearDown(() {
+          workspace.dispose();
+          session.dispose();
+        });
+
+        await tester.pumpWidget(
+          MediaQuery(
+            data: const MediaQueryData(
+              size: Size(360, 640),
+              viewInsets: EdgeInsets.only(bottom: 260),
+              disableAnimations: true,
+            ),
+            child: MaterialApp(
+              theme: GtTheme.light(),
+              home: Builder(
+                builder: (context) => Scaffold(
+                  body: Center(
+                    child: FilledButton(
+                      onPressed: () {
+                        showModalBottomSheet<bool>(
+                          context: context,
+                          isScrollControlled: true,
+                          backgroundColor: Colors.white,
+                          builder: (_) => TaskFormSheet(
+                            session: session,
+                            workspace: workspace,
+                          ),
+                        );
+                      },
+                      child: const Text('Open create'),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.text('Open create'));
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+        expect(find.text('Create team task'), findsOneWidget);
+
+        await tester.enterText(
+          find.byKey(const Key('task_form_title_field')),
+          'Test keyboard layout',
+        );
+        await tester.ensureVisible(
+          find.byKey(const Key('task_form_estimate_field')),
+        );
+        await tester.enterText(
+          find.byKey(const Key('task_form_estimate_field')),
+          '0',
+        );
+        await tester.tap(find.byKey(const Key('task_form_submit_button')));
+        await tester.pumpAndSettle();
+        expect(
+          find.text('Estimate must be between 1 and 525600 minutes.'),
+          findsOneWidget,
+        );
+        expect(backend.lastCreatePayload, isNull);
+
+        await tester.tap(find.text('Cancel'));
+        await tester.pumpAndSettle();
+        expect(find.text('Create team task'), findsNothing);
+      },
+    );
   });
 }

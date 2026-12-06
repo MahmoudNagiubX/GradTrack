@@ -165,6 +165,8 @@ class _GtBottomNav extends StatelessWidget {
                           const SizedBox(height: 3),
                           Text(
                             item.$3,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
                             style: GtTheme.body(
                               size: 11,
                               weight: selected

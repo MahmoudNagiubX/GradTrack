@@ -10,6 +10,7 @@ import '../../data/models/focus_models.dart';
 import '../../data/models/task_models.dart';
 import '../../state/session_controller.dart';
 import '../../state/workspace_controller.dart';
+import '../widgets/gt_illustrations.dart';
 import '../widgets/gt_logo.dart';
 import '../widgets/gt_states.dart';
 
@@ -99,91 +100,94 @@ class _FocusScreenState extends State<FocusScreen> {
       builder: (context) {
         return StatefulBuilder(
           builder: (context, setSheetState) {
-            return Padding(
-              padding: EdgeInsets.fromLTRB(
-                20,
-                20,
-                20,
-                24 + MediaQuery.of(context).viewInsets.bottom,
-              ),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Text(
-                    'Start another focus session',
-                    style: GtTheme.display(size: 20),
-                  ),
-                  const SizedBox(height: 6),
-                  Text(
-                    'GradTrack lets you keep multiple sessions active at the same time.',
-                    style: GtTheme.body(size: 13, color: GtColors.mutedInk),
-                  ),
-                  if (sheetError != null) ...[
-                    const SizedBox(height: 12),
-                    GtErrorBanner(message: sheetError!),
-                  ],
-                  if (openTasks.isNotEmpty) ...[
-                    const SizedBox(height: 14),
-                    DropdownButtonFormField<String?>(
-                      isExpanded: true,
-                      initialValue: sheetTaskId,
-                      decoration: const InputDecoration(
-                        labelText: 'Link to a team task (optional)',
-                      ),
-                      items: [
-                        const DropdownMenuItem<String?>(
-                          value: null,
-                          child: Text('No linked task'),
+            return SafeArea(
+              top: false,
+              child: SingleChildScrollView(
+                padding: EdgeInsets.fromLTRB(
+                  20,
+                  20,
+                  20,
+                  24 + MediaQuery.of(context).viewInsets.bottom,
+                ),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Text(
+                      'Start another focus session',
+                      style: GtTheme.display(size: 20),
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      'Run multiple focus timers when switching tasks.',
+                      style: GtTheme.body(size: 13, color: GtColors.mutedInk),
+                    ),
+                    if (sheetError != null) ...[
+                      const SizedBox(height: 12),
+                      GtErrorBanner(message: sheetError!),
+                    ],
+                    if (openTasks.isNotEmpty) ...[
+                      const SizedBox(height: 14),
+                      DropdownButtonFormField<String?>(
+                        isExpanded: true,
+                        initialValue: sheetTaskId,
+                        decoration: const InputDecoration(
+                          labelText: 'Link to a team task (optional)',
                         ),
-                        ...openTasks.map(
-                          (t) => DropdownMenuItem<String?>(
-                            value: t.id,
-                            child: Text(
-                              t.title,
-                              overflow: TextOverflow.ellipsis,
+                        items: [
+                          const DropdownMenuItem<String?>(
+                            value: null,
+                            child: Text('No linked task'),
+                          ),
+                          ...openTasks.map(
+                            (t) => DropdownMenuItem<String?>(
+                              value: t.id,
+                              child: Text(
+                                t.title,
+                                overflow: TextOverflow.ellipsis,
+                              ),
                             ),
                           ),
-                        ),
-                      ],
-                      onChanged: (v) => setSheetState(() => sheetTaskId = v),
+                        ],
+                        onChanged: (v) => setSheetState(() => sheetTaskId = v),
+                      ),
+                    ],
+                    const SizedBox(height: 16),
+                    SizedBox(
+                      height: 52,
+                      child: FilledButton(
+                        onPressed: starting
+                            ? null
+                            : () async {
+                                setSheetState(() {
+                                  starting = true;
+                                  sheetError = null;
+                                });
+                                try {
+                                  await widget.workspace.startFocusSession(
+                                    taskId: sheetTaskId,
+                                  );
+                                  if (context.mounted) Navigator.pop(context);
+                                } on ApiException catch (e) {
+                                  if (context.mounted) {
+                                    setSheetState(() => sheetError = e.message);
+                                  }
+                                } finally {
+                                  if (context.mounted) {
+                                    setSheetState(() => starting = false);
+                                  }
+                                }
+                              },
+                        child: starting
+                            ? const GtRingSpinner(
+                                size: 20,
+                                color: GtColors.surfaceWhite,
+                              )
+                            : const Text('Start session'),
+                      ),
                     ),
                   ],
-                  const SizedBox(height: 16),
-                  SizedBox(
-                    height: 52,
-                    child: FilledButton(
-                      onPressed: starting
-                          ? null
-                          : () async {
-                              setSheetState(() {
-                                starting = true;
-                                sheetError = null;
-                              });
-                              try {
-                                await widget.workspace.startFocusSession(
-                                  taskId: sheetTaskId,
-                                );
-                                if (context.mounted) Navigator.pop(context);
-                              } on ApiException catch (e) {
-                                if (context.mounted) {
-                                  setSheetState(() => sheetError = e.message);
-                                }
-                              } finally {
-                                if (context.mounted) {
-                                  setSheetState(() => starting = false);
-                                }
-                              }
-                            },
-                      child: starting
-                          ? const GtRingSpinner(
-                              size: 20,
-                              color: GtColors.surfaceWhite,
-                            )
-                          : const Text('Start session'),
-                    ),
-                  ),
-                ],
+                ),
               ),
             );
           },
@@ -236,12 +240,9 @@ class _FocusScreenState extends State<FocusScreen> {
                   GtErrorBanner(message: _error!),
                   const SizedBox(height: 12),
                 ],
-                Container(
+                GtFeatureCard(
+                  borderRadius: 24,
                   padding: const EdgeInsets.all(22),
-                  decoration: BoxDecoration(
-                    color: GtColors.burgundy,
-                    borderRadius: BorderRadius.circular(24),
-                  ),
                   child: Column(
                     children: [
                       Text(
@@ -275,7 +276,7 @@ class _FocusScreenState extends State<FocusScreen> {
                         active != null
                             ? (_taskTitle(active.taskId) ??
                                   'Unlinked focus session')
-                            : 'Tracked on server in UTC (pauses excluded)',
+                            : 'Paused time is excluded automatically.',
                         textAlign: TextAlign.center,
                         style: GtTheme.body(size: 13, color: GtColors.roseText),
                       ),
@@ -534,7 +535,7 @@ class _FocusScreenState extends State<FocusScreen> {
                 const SizedBox(height: 10),
                 if (history.isEmpty)
                   const GtEmptyState(
-                    icon: Icons.timer_outlined,
+                    artKind: GtEmptyArtKind.focus,
                     title: 'No focus sessions yet',
                     message:
                         'Start a focus session above to record your work time.',

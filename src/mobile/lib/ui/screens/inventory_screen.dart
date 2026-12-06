@@ -10,6 +10,8 @@ import '../../core/theme/gt_colors.dart';
 import '../../core/theme/gt_theme.dart';
 import '../../data/models/inventory_models.dart';
 import '../../state/session_controller.dart';
+import '../widgets/gt_illustrations.dart';
+import '../widgets/gt_logo.dart';
 import '../widgets/gt_states.dart';
 
 /// Team equipment and purchase record-keeping. All totals come from the API.
@@ -320,8 +322,8 @@ class _InventoryScreenState extends State<InventoryScreen> {
                   const SizedBox(height: 14),
                   if (_loading && _items.isEmpty)
                     const Padding(
-                      padding: EdgeInsets.symmetric(vertical: 64),
-                      child: Center(child: CircularProgressIndicator()),
+                      padding: EdgeInsets.symmetric(vertical: 48),
+                      child: GtLoadingState(message: 'Loading purchases…'),
                     )
                   else if (_error != null && _items.isEmpty)
                     _InventoryNotice(
@@ -334,13 +336,14 @@ class _InventoryScreenState extends State<InventoryScreen> {
                   else if (_items.isEmpty)
                     _InventoryNotice(
                       icon: Icons.inventory_2_outlined,
+                      artKind: GtEmptyArtKind.purchases,
                       title: _filter == null
                           ? 'No purchases recorded'
                           : 'No ${_inventoryStatusLabel(_filter!)} items',
                       message: _filter == null
                           ? (widget.session.isCurrentUserTeamLeader
-                                ? 'Record components and equipment for your graduation project.'
-                                : 'Your team inventory will appear here when items are recorded.')
+                                ? 'Track components, tools, and project purchases.'
+                                : 'Team purchases appear here once recorded.')
                           : 'No items match this procurement status.',
                       actionLabel:
                           widget.session.isCurrentUserTeamLeader &&
@@ -753,7 +756,13 @@ class _InventoryItemDetailScreenState extends State<InventoryItemDetailScreen> {
             if (_loading && _attachments.isEmpty)
               const Padding(
                 padding: EdgeInsets.symmetric(vertical: 20),
-                child: Center(child: CircularProgressIndicator()),
+                child: Center(
+                  child: GtRingSpinner(
+                    size: 26,
+                    color: GtColors.burgundy,
+                    strokeWidth: 3,
+                  ),
+                ),
               )
             else if (_attachments.isEmpty)
               const _InventoryEmptyAttachments()
@@ -1031,6 +1040,7 @@ class _InventoryEditorDialogState extends State<_InventoryEditorDialog> {
                   if (!_editing)
                     DropdownButtonFormField<InventoryStatus>(
                       key: const Key('inventory_status_input'),
+                      isExpanded: true,
                       initialValue: _status,
                       decoration: const InputDecoration(labelText: 'Status'),
                       items: [
@@ -1156,21 +1166,8 @@ class _InventorySummaryCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
+    return GtFeatureCard(
       padding: const EdgeInsets.all(18),
-      decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          colors: [GtColors.burgundy, GtColors.deepBurgundy],
-        ),
-        borderRadius: BorderRadius.circular(GtTheme.radiusFeatureCard),
-        boxShadow: [
-          BoxShadow(
-            color: GtColors.burgundy.withValues(alpha: 0.17),
-            blurRadius: 18,
-            offset: const Offset(0, 8),
-          ),
-        ],
-      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -1213,7 +1210,7 @@ class _InventorySummaryCard extends StatelessWidget {
           ),
           const SizedBox(height: 8),
           Text(
-            '${summary?.itemCount ?? 0} items · unit costs × quantity · record-keeping only',
+            '${summary?.itemCount ?? 0} items · unit cost × quantity',
             style: GtTheme.body(size: 11, color: GtColors.roseText),
           ),
         ],
@@ -1666,6 +1663,7 @@ class _InventoryNotice extends StatelessWidget {
     required this.icon,
     required this.title,
     required this.message,
+    this.artKind,
     this.actionLabel,
     this.onAction,
   });
@@ -1673,6 +1671,7 @@ class _InventoryNotice extends StatelessWidget {
   final IconData icon;
   final String title;
   final String message;
+  final GtEmptyArtKind? artKind;
   final String? actionLabel;
   final VoidCallback? onAction;
 
@@ -1684,7 +1683,18 @@ class _InventoryNotice extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(icon, size: 38, color: GtColors.burgundy),
+            if (artKind != null)
+              GtEmptyIllustration(kind: artKind!, size: 132)
+            else
+              Container(
+                width: 60,
+                height: 60,
+                decoration: const BoxDecoration(
+                  color: GtColors.softBlush,
+                  shape: BoxShape.circle,
+                ),
+                child: Icon(icon, size: 28, color: GtColors.burgundy),
+              ),
             const SizedBox(height: 12),
             Text(
               title,

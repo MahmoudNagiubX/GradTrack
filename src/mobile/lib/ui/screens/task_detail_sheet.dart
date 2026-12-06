@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
@@ -9,6 +11,7 @@ import '../../data/models/milestone_models.dart';
 import '../../data/models/task_models.dart';
 import '../../state/session_controller.dart';
 import '../../state/workspace_controller.dart';
+import '../widgets/gt_animations.dart';
 import '../widgets/gt_logo.dart';
 import '../widgets/gt_states.dart';
 import 'focus_screen.dart';
@@ -1191,6 +1194,7 @@ class _TaskFormSheetState extends State<TaskFormSheet> {
   String? _selectedMilestoneId;
   DateTime? _selectedDue;
   String? _errorMsg;
+  int _shakeTrigger = 0;
   bool _submitting = false;
 
   bool get _isEdit => widget.existingTask != null;
@@ -1225,9 +1229,13 @@ class _TaskFormSheetState extends State<TaskFormSheet> {
   }
 
   Future<void> _submit() async {
+    if (_submitting) return;
     final trimmedTitle = _titleController.text.trim();
     if (trimmedTitle.isEmpty) {
-      setState(() => _errorMsg = 'Enter a task title.');
+      setState(() {
+        _errorMsg = 'Enter a task title.';
+        _shakeTrigger++;
+      });
       return;
     }
     final estRaw = _estimateController.text.trim();
@@ -1237,9 +1245,10 @@ class _TaskFormSheetState extends State<TaskFormSheet> {
       if (parsedEstimate == null ||
           parsedEstimate < 1 ||
           parsedEstimate > 525600) {
-        setState(
-          () => _errorMsg = 'Estimate must be between 1 and 525600 minutes.',
-        );
+        setState(() {
+          _errorMsg = 'Estimate must be between 1 and 525600 minutes.';
+          _shakeTrigger++;
+        });
         return;
       }
     }
@@ -1281,9 +1290,45 @@ class _TaskFormSheetState extends State<TaskFormSheet> {
       }
       if (mounted) Navigator.pop(context, true);
     } on ApiException catch (e) {
-      if (mounted) setState(() => _errorMsg = e.message);
+      if (mounted) {
+        setState(() {
+          _errorMsg = e.message;
+          _shakeTrigger++;
+        });
+      }
     } finally {
       if (mounted) setState(() => _submitting = false);
+    }
+  }
+
+  Future<void> _pickDueDate() async {
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final defaultFirst = today.subtract(const Duration(days: 30));
+    final defaultLast = today.add(const Duration(days: 365));
+    final initialLocal =
+        _selectedDue?.toLocal() ?? today.add(const Duration(days: 3));
+    final initialDate = DateTime(
+      initialLocal.year,
+      initialLocal.month,
+      initialLocal.day,
+    );
+    final firstDate = initialDate.isBefore(defaultFirst)
+        ? initialDate
+        : defaultFirst;
+    final lastDate = initialDate.isAfter(defaultLast)
+        ? initialDate
+        : defaultLast;
+    final picked = await showDatePicker(
+      context: context,
+      firstDate: firstDate,
+      lastDate: lastDate,
+      initialDate: initialDate,
+    );
+    if (picked != null && mounted) {
+      setState(() {
+        _selectedDue = DateTime(picked.year, picked.month, picked.day, 23, 59);
+      });
     }
   }
 
@@ -1291,252 +1336,365 @@ class _TaskFormSheetState extends State<TaskFormSheet> {
   Widget build(BuildContext context) {
     final members = widget.session.selectedTeam?.members ?? const [];
     final milestones = widget.workspace.milestones;
+    final media = MediaQuery.of(context);
+    final availableHeight =
+        media.size.height -
+        media.viewInsets.bottom -
+        media.viewPadding.top -
+        16;
+    final maxHeight = math.min(
+      media.size.height * 0.92,
+      math.max(240.0, availableHeight),
+    );
+    final validAssignee = members.any((m) => m.userId == _selectedAssigneeId)
+        ? _selectedAssigneeId
+        : null;
 
-    return SafeArea(
-      top: false,
-      child: Padding(
-        padding: EdgeInsets.fromLTRB(
-          20,
-          20,
-          20,
-          24 + MediaQuery.of(context).viewInsets.bottom,
-        ),
-        child: SingleChildScrollView(
+    final priorityField = DropdownButtonFormField<TaskPriority>(
+      key: Key('${_prefix}_priority_dropdown'),
+      isExpanded: true,
+      initialValue: _selectedPriority,
+      decoration: const InputDecoration(labelText: 'Priority'),
+      items: TaskPriority.values
+          .map(
+            (p) => DropdownMenuItem(
+              value: p,
+              child: Row(
+                children: [
+                  GtPriorityBars.fromTaskPriority(p, showLabel: false),
+                  const SizedBox(width: 8),
+                  Flexible(
+                    child: Text(p.label, overflow: TextOverflow.ellipsis),
+                  ),
+                ],
+              ),
+            ),
+          )
+          .toList(),
+      onChanged: _submitting
+          ? null
+          : (v) {
+              if (v != null) {
+                setState(() => _selectedPriority = v);
+              }
+            },
+    );
+
+    final estimateField = TextField(
+      key: Key('${_prefix}_estimate_field'),
+      controller: _estimateController,
+      enabled: !_submitting,
+      keyboardType: TextInputType.number,
+      textInputAction: TextInputAction.done,
+      decoration: InputDecoration(
+        labelText: 'Est. minutes',
+        hintText: _isEdit ? 'Clear to remove' : '45',
+      ),
+    );
+
+    return Padding(
+      padding: EdgeInsets.only(bottom: media.viewInsets.bottom),
+      child: ConstrainedBox(
+        constraints: BoxConstraints(maxHeight: maxHeight),
+        child: SafeArea(
+          top: false,
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Text(
-                _isEdit ? 'Edit task' : 'Create team task',
-                style: GtTheme.display(size: 20),
-              ),
-              const SizedBox(height: 12),
-              if (_errorMsg != null) ...[
-                GtErrorBanner(message: _errorMsg!),
-                const SizedBox(height: 12),
-              ],
-              TextField(
-                key: Key('${_prefix}_title_field'),
-                controller: _titleController,
-                enabled: !_submitting,
-                maxLength: 200,
-                decoration: InputDecoration(
-                  labelText: 'Task title',
-                  hintText: _isEdit ? null : 'Implement task board filtering',
-                  counterText: '',
-                ),
-              ),
-              const SizedBox(height: 12),
-              TextField(
-                key: Key('${_prefix}_description_field'),
-                controller: _descController,
-                enabled: !_submitting,
-                maxLines: _isEdit ? 3 : 2,
-                decoration: const InputDecoration(
-                  labelText: 'Description (optional)',
-                ),
-              ),
-              const SizedBox(height: 12),
-              DropdownButtonFormField<String>(
-                key: Key('${_prefix}_assignee_dropdown'),
-                isExpanded: true,
-                initialValue: _selectedAssigneeId,
-                decoration: const InputDecoration(labelText: 'Assignee'),
-                items: members
-                    .map(
-                      (m) => DropdownMenuItem(
-                        value: m.userId,
-                        child: Text(m.displayName),
-                      ),
-                    )
-                    .toList(),
-                onChanged: _submitting
-                    ? null
-                    : (v) {
-                        if (v != null) setState(() => _selectedAssigneeId = v);
-                      },
-              ),
-              const SizedBox(height: 12),
-              Row(
-                children: [
-                  Expanded(
-                    child: DropdownButtonFormField<TaskPriority>(
-                      key: Key('${_prefix}_priority_dropdown'),
-                      isExpanded: true,
-                      initialValue: _selectedPriority,
-                      decoration: const InputDecoration(labelText: 'Priority'),
-                      items: TaskPriority.values
-                          .map(
-                            (p) => DropdownMenuItem(
-                              value: p,
-                              child: Text(p.label),
-                            ),
-                          )
-                          .toList(),
-                      onChanged: _submitting
-                          ? null
-                          : (v) {
-                              if (v != null) {
-                                setState(() => _selectedPriority = v);
-                              }
-                            },
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: TextField(
-                      key: Key('${_prefix}_estimate_field'),
-                      controller: _estimateController,
-                      enabled: !_submitting,
-                      keyboardType: TextInputType.number,
-                      decoration: InputDecoration(
-                        labelText: 'Est. minutes',
-                        hintText: _isEdit ? 'Clear to remove' : '45',
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-              if (milestones.isNotEmpty) ...[
-                const SizedBox(height: 12),
-                DropdownButtonFormField<String?>(
-                  key: Key('${_prefix}_milestone_dropdown'),
-                  isExpanded: true,
-                  initialValue:
-                      milestones.any((m) => m.id == _selectedMilestoneId)
-                      ? _selectedMilestoneId
-                      : null,
-                  decoration: InputDecoration(
-                    labelText: _isEdit
-                        ? 'Linked milestone'
-                        : 'Linked milestone (optional)',
-                  ),
-                  items: <DropdownMenuItem<String?>>[
-                    const DropdownMenuItem<String?>(
-                      value: null,
-                      child: Text('None'),
-                    ),
-                    ...milestones.map(
-                      (Milestone m) => DropdownMenuItem<String?>(
-                        value: m.id,
-                        child: Text(m.name),
-                      ),
-                    ),
-                  ],
-                  onChanged: _submitting
-                      ? null
-                      : (v) => setState(() => _selectedMilestoneId = v),
-                ),
-              ],
-              const SizedBox(height: 12),
-              Row(
-                children: [
-                  Expanded(
-                    child: OutlinedButton.icon(
-                      key: Key('${_prefix}_due_button'),
-                      onPressed: _submitting
-                          ? null
-                          : () async {
-                              final now = DateTime.now();
-                              final today = DateTime(
-                                now.year,
-                                now.month,
-                                now.day,
-                              );
-                              final defaultFirst = today.subtract(
-                                const Duration(days: 30),
-                              );
-                              final defaultLast = today.add(
-                                const Duration(days: 365),
-                              );
-                              final initialLocal =
-                                  _selectedDue?.toLocal() ??
-                                  today.add(const Duration(days: 3));
-                              final initialDate = DateTime(
-                                initialLocal.year,
-                                initialLocal.month,
-                                initialLocal.day,
-                              );
-                              final firstDate =
-                                  initialDate.isBefore(defaultFirst)
-                                  ? initialDate
-                                  : defaultFirst;
-                              final lastDate = initialDate.isAfter(defaultLast)
-                                  ? initialDate
-                                  : defaultLast;
-                              final picked = await showDatePicker(
-                                context: context,
-                                firstDate: firstDate,
-                                lastDate: lastDate,
-                                initialDate: initialDate,
-                              );
-                              if (picked != null && mounted) {
-                                setState(() {
-                                  _selectedDue = DateTime(
-                                    picked.year,
-                                    picked.month,
-                                    picked.day,
-                                    23,
-                                    59,
-                                  );
-                                });
-                              }
-                            },
-                      icon: const Icon(Icons.event_outlined, size: 18),
-                      label: Text(
-                        _selectedDue == null
-                            ? 'Set due date (optional)'
-                            : 'Due ${DateFormat('EEE d MMM').format(_selectedDue!)}',
-                      ),
-                    ),
-                  ),
-                  if (_selectedDue != null) ...[
-                    const SizedBox(width: 8),
-                    IconButton(
-                      key: Key('${_prefix}_clear_due'),
-                      tooltip: 'Clear due date',
-                      onPressed: _submitting
-                          ? null
-                          : () => setState(() => _selectedDue = null),
-                      icon: const Icon(Icons.close_rounded, size: 20),
-                    ),
-                  ],
-                ],
-              ),
-              if (_isEdit) ...[
-                const SizedBox(height: 12),
-                Container(
-                  padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(
-                    color: GtColors.softBlush,
-                    borderRadius: BorderRadius.circular(14),
-                  ),
-                  child: Row(
-                    children: [
-                      const Icon(
-                        Icons.lock_outline_rounded,
-                        size: 18,
-                        color: GtColors.burgundy,
-                      ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: Text(
-                          'Only the Team Lead can assign tasks or edit task metadata.',
-                          style: GtTheme.body(
-                            size: 12,
-                            weight: FontWeight.w500,
-                            color: GtColors.ink,
-                          ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 10, 12, 8),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Center(
+                      child: Container(
+                        width: 40,
+                        height: 4,
+                        decoration: BoxDecoration(
+                          color: GtColors.dotInactive,
+                          borderRadius: BorderRadius.circular(9),
                         ),
                       ),
+                    ),
+                    const SizedBox(height: 10),
+                    Row(
+                      children: [
+                        Container(
+                          width: 38,
+                          height: 38,
+                          decoration: BoxDecoration(
+                            color: GtColors.softBlush,
+                            borderRadius: BorderRadius.circular(11),
+                          ),
+                          child: Icon(
+                            _isEdit
+                                ? Icons.edit_note_rounded
+                                : Icons.add_task_rounded,
+                            size: 20,
+                            color: GtColors.burgundy,
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                _isEdit ? 'EDIT TASK' : 'NEW TEAM TASK',
+                                style: GtTheme.body(
+                                  size: 10.5,
+                                  weight: FontWeight.w700,
+                                  color: GtColors.burgundy,
+                                  letterSpacing: 1.2,
+                                ),
+                              ),
+                              Text(
+                                _isEdit ? 'Edit task' : 'Create team task',
+                                style: GtTheme.display(size: 20),
+                              ),
+                            ],
+                          ),
+                        ),
+                        IconButton(
+                          key: Key('${_prefix}_close_button'),
+                          tooltip: 'Close',
+                          onPressed: _submitting
+                              ? null
+                              : () => Navigator.pop(context, false),
+                          icon: const Icon(Icons.close_rounded),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+              const Divider(height: 1),
+              Flexible(
+                child: SingleChildScrollView(
+                  keyboardDismissBehavior:
+                      ScrollViewKeyboardDismissBehavior.onDrag,
+                  padding: const EdgeInsets.fromLTRB(20, 14, 20, 16),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      if (_errorMsg != null) ...[
+                        GtShakeError(
+                          shakeTrigger: _shakeTrigger,
+                          child: GtErrorBanner(message: _errorMsg!),
+                        ),
+                        const SizedBox(height: 12),
+                      ],
+                      const _TaskFormSectionLabel('DETAILS'),
+                      const SizedBox(height: 8),
+                      TextField(
+                        key: Key('${_prefix}_title_field'),
+                        controller: _titleController,
+                        enabled: !_submitting,
+                        maxLength: 200,
+                        textCapitalization: TextCapitalization.sentences,
+                        textInputAction: TextInputAction.next,
+                        decoration: InputDecoration(
+                          labelText: 'Task title',
+                          hintText: _isEdit
+                              ? null
+                              : 'Implement task board filtering',
+                          counterText: '',
+                        ),
+                      ),
+                      const SizedBox(height: 10),
+                      TextField(
+                        key: Key('${_prefix}_description_field'),
+                        controller: _descController,
+                        enabled: !_submitting,
+                        maxLines: _isEdit ? 3 : 2,
+                        textCapitalization: TextCapitalization.sentences,
+                        decoration: const InputDecoration(
+                          labelText: 'Description (optional)',
+                          alignLabelWithHint: true,
+                        ),
+                      ),
+                      const SizedBox(height: 16),
+                      const _TaskFormSectionLabel('ASSIGNMENT & SCHEDULE'),
+                      const SizedBox(height: 8),
+                      DropdownButtonFormField<String>(
+                        key: Key('${_prefix}_assignee_dropdown'),
+                        isExpanded: true,
+                        initialValue: validAssignee,
+                        decoration: const InputDecoration(
+                          labelText: 'Assignee',
+                        ),
+                        items: members
+                            .map(
+                              (m) => DropdownMenuItem(
+                                value: m.userId,
+                                child: Text(
+                                  m.displayName,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                            )
+                            .toList(),
+                        onChanged: _submitting
+                            ? null
+                            : (v) {
+                                if (v != null) {
+                                  setState(() => _selectedAssigneeId = v);
+                                }
+                              },
+                      ),
+                      const SizedBox(height: 10),
+                      LayoutBuilder(
+                        builder: (context, constraints) {
+                          final textScale = MediaQuery.textScalerOf(context)
+                              .scale(1.0);
+                          final stack =
+                              constraints.maxWidth < 310 || textScale > 1.25;
+                          if (stack) {
+                            return Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                priorityField,
+                                const SizedBox(height: 10),
+                                estimateField,
+                              ],
+                            );
+                          }
+                          return Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Expanded(child: priorityField),
+                              const SizedBox(width: 10),
+                              Expanded(child: estimateField),
+                            ],
+                          );
+                        },
+                      ),
+                      if (milestones.isNotEmpty) ...[
+                        const SizedBox(height: 10),
+                        DropdownButtonFormField<String?>(
+                          key: Key('${_prefix}_milestone_dropdown'),
+                          isExpanded: true,
+                          initialValue:
+                              milestones.any(
+                                (m) => m.id == _selectedMilestoneId,
+                              )
+                              ? _selectedMilestoneId
+                              : null,
+                          decoration: InputDecoration(
+                            labelText: _isEdit
+                                ? 'Linked milestone'
+                                : 'Linked milestone (optional)',
+                          ),
+                          items: <DropdownMenuItem<String?>>[
+                            const DropdownMenuItem<String?>(
+                              value: null,
+                              child: Text('None'),
+                            ),
+                            ...milestones.map(
+                              (Milestone m) => DropdownMenuItem<String?>(
+                                value: m.id,
+                                child: Text(
+                                  m.name,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                            ),
+                          ],
+                          onChanged: _submitting
+                              ? null
+                              : (v) => setState(() => _selectedMilestoneId = v),
+                        ),
+                      ],
+                      const SizedBox(height: 10),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: OutlinedButton.icon(
+                              key: Key('${_prefix}_due_button'),
+                              onPressed: _submitting ? null : _pickDueDate,
+                              style: OutlinedButton.styleFrom(
+                                alignment: Alignment.centerLeft,
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 14,
+                                  vertical: 12,
+                                ),
+                                minimumSize: const Size(48, 48),
+                              ),
+                              icon: Icon(
+                                Icons.event_outlined,
+                                size: 18,
+                                color: _selectedDue != null
+                                    ? GtColors.burgundy
+                                    : GtColors.mutedInk,
+                              ),
+                              label: Text(
+                                _selectedDue == null
+                                    ? 'Set due date (optional)'
+                                    : 'Due ${DateFormat('EEE d MMM').format(_selectedDue!)}',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                          ),
+                          if (_selectedDue != null) ...[
+                            const SizedBox(width: 8),
+                            IconButton(
+                              key: Key('${_prefix}_clear_due'),
+                              tooltip: 'Clear due date',
+                              onPressed: _submitting
+                                  ? null
+                                  : () => setState(() => _selectedDue = null),
+                              style: IconButton.styleFrom(
+                                backgroundColor: GtColors.softBlush,
+                                foregroundColor: GtColors.burgundy,
+                                minimumSize: const Size(44, 44),
+                              ),
+                              icon: const Icon(Icons.close_rounded, size: 18),
+                            ),
+                          ],
+                        ],
+                      ),
+                      if (_isEdit) ...[
+                        const SizedBox(height: 12),
+                        Container(
+                          padding: const EdgeInsets.all(12),
+                          decoration: BoxDecoration(
+                            color: GtColors.softBlush,
+                            borderRadius: BorderRadius.circular(14),
+                          ),
+                          child: Row(
+                            children: [
+                              const Icon(
+                                Icons.lock_outline_rounded,
+                                size: 18,
+                                color: GtColors.burgundy,
+                              ),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: Text(
+                                  'Only the Team Lead can reassign or edit task details.',
+                                  style: GtTheme.body(
+                                    size: 12,
+                                    weight: FontWeight.w500,
+                                    color: GtColors.ink,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
                     ],
                   ),
                 ),
-              ],
-              const SizedBox(height: 16),
-              Row(
-                children: [
-                  if (_isEdit) ...[
+              ),
+              const Divider(height: 1),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 12, 20, 16),
+                child: Row(
+                  children: [
                     Expanded(
                       child: OutlinedButton(
                         onPressed: _submitting
@@ -1546,28 +1704,55 @@ class _TaskFormSheetState extends State<TaskFormSheet> {
                       ),
                     ),
                     const SizedBox(width: 10),
-                  ],
-                  Expanded(
-                    flex: 2,
-                    child: FilledButton(
-                      key: Key(
-                        _isEdit
-                            ? 'edit_task_save_button'
-                            : 'task_form_submit_button',
-                      ),
-                      onPressed: _submitting ? null : _submit,
-                      child: Text(
-                        _submitting
-                            ? (_isEdit ? 'Saving…' : 'Creating…')
-                            : (_isEdit ? 'Save changes' : 'Create task'),
+                    Expanded(
+                      flex: 2,
+                      child: FilledButton(
+                        key: Key(
+                          _isEdit
+                              ? 'edit_task_save_button'
+                              : 'task_form_submit_button',
+                        ),
+                        onPressed: _submitting ? null : _submit,
+                        child: _submitting
+                            ? Row(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: [
+                                  const GtRingSpinner(
+                                    size: 18,
+                                    color: GtColors.surfaceWhite,
+                                  ),
+                                  const SizedBox(width: 8),
+                                  Text(_isEdit ? 'Saving…' : 'Creating…'),
+                                ],
+                              )
+                            : Text(_isEdit ? 'Save changes' : 'Create task'),
                       ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ],
           ),
         ),
+      ),
+    );
+  }
+}
+
+class _TaskFormSectionLabel extends StatelessWidget {
+  const _TaskFormSectionLabel(this.label);
+
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    return Text(
+      label,
+      style: GtTheme.body(
+        size: 11,
+        weight: FontWeight.w700,
+        color: GtColors.mutedInk,
+        letterSpacing: 1.1,
       ),
     );
   }
