@@ -7,8 +7,8 @@ import sys
 
 
 LCOV_PATH = Path("coverage/lcov.info")
-TOTAL_MINIMUM = 65.0
-STATE_MINIMUM = 70.0
+TOTAL_MINIMUM = 80.0
+STATE_MINIMUM = 80.0
 CRITICAL_FILE_MINIMUMS = {
     "lib/state/session_controller.dart": 50.0,
     "lib/state/workspace_controller.dart": 75.0,
