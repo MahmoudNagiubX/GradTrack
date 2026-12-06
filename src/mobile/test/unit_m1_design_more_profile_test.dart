@@ -21,28 +21,41 @@ import 'package:gradtrack_mobile/ui/screens/milestone_detail_screen.dart';
 import 'package:gradtrack_mobile/ui/screens/notifications_screen.dart';
 import 'package:gradtrack_mobile/ui/screens/profile_detail_screen.dart';
 import 'package:gradtrack_mobile/ui/screens/project_milestones_screen.dart';
+import 'package:gradtrack_mobile/ui/screens/team_setup_screen.dart';
 import 'package:gradtrack_mobile/ui/widgets/gt_animations.dart';
 import 'package:gradtrack_mobile/ui/widgets/gt_illustrations.dart';
 import 'package:gradtrack_mobile/ui/widgets/gt_logo.dart';
+import 'package:gradtrack_mobile/ui/widgets/gt_stage_track.dart';
 import 'package:gradtrack_mobile/ui/widgets/gt_states.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 
 class _M1FakeBackend {
-  _M1FakeBackend({this.isLeader = false, this.hasAvatar = false});
+  _M1FakeBackend({
+    this.isLeader = false,
+    this.hasAvatar = false,
+    this.hasTeams = true,
+  });
 
   final bool isLeader;
   bool hasAvatar;
+  final bool hasTeams;
   Map<String, dynamic>? lastProfilePatch;
 
   Completer<void>? avatarUploadGate;
   Completer<void>? avatarDeleteGate;
+  Completer<void>? profilePatchGate;
   int avatarUploadCount = 0;
   int avatarDeleteCount = 0;
+  int profilePatchCount = 0;
   int avatarUploadStatus = 200;
   String avatarUploadErrorBody = '{"detail":"Unsupported image format."}';
   int avatarDeleteStatus = 204;
   String avatarDeleteErrorBody = '{"detail":"Could not remove avatar."}';
+  int profilePatchStatus = 200;
+  String profilePatchErrorBody = '{"detail":"Display name invalid."}';
+  bool healthOk = true;
+  final List<Map<String, dynamic>> extraMembers = [];
 
   String displayName = 'Mariam Adel';
   String? studentNumber = '20220417';
@@ -54,6 +67,12 @@ class _M1FakeBackend {
   http.Client createClient() {
     return MockClient((request) async {
       final path = request.url.path;
+
+      if (path == '/health') {
+        return healthOk
+            ? http.Response('{"status":"ok"}', 200)
+            : http.Response('{"detail":"Unavailable"}', 503);
+      }
 
       if (path == '/auth/login') {
         return http.Response(
@@ -176,6 +195,13 @@ class _M1FakeBackend {
       }
 
       if (path == '/auth/me' && request.method == 'PATCH') {
+        profilePatchCount++;
+        if (profilePatchGate != null && !profilePatchGate!.isCompleted) {
+          await profilePatchGate!.future;
+        }
+        if (profilePatchStatus >= 400) {
+          return http.Response(profilePatchErrorBody, profilePatchStatus);
+        }
         final body = jsonDecode(request.body) as Map<String, dynamic>;
         lastProfilePatch = body;
         if (body.containsKey('display_name')) {
@@ -199,7 +225,22 @@ class _M1FakeBackend {
         return http.Response(_userJson(), 200);
       }
 
+      if (path == '/teams/team-1/members' && request.method == 'POST') {
+        final body = jsonDecode(request.body) as Map<String, dynamic>;
+        final member = <String, dynamic>{
+          'user_id': body['user_id'] as String,
+          'display_name': 'Ali Hassan',
+          'role': 'member',
+          'has_avatar': false,
+        };
+        extraMembers.add(member);
+        return http.Response(jsonEncode(member), 201);
+      }
+
       if (path == '/teams') {
+        if (!hasTeams) {
+          return http.Response('[]', 200);
+        }
         return http.Response(
           jsonEncode([
             {
@@ -220,6 +261,7 @@ class _M1FakeBackend {
                   'role': isLeader ? 'member' : 'leader',
                   'has_avatar': false,
                 },
+                ...extraMembers,
               ],
             },
           ]),
@@ -496,6 +538,73 @@ void main() {
       expect(ProfileDetailScreen.maskStudentNumber('0417'), '••••');
       expect(ProfileDetailScreen.maskStudentNumber('   '), 'Not set');
     });
+
+    testWidgets(
+      'GtEmptyState art kinds, GtStageTrack empty state, and TeamSetupScreen render vector artwork with concise copy',
+      (tester) async {
+        tester.view.physicalSize = const Size(412, 915);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.reset);
+
+        await tester.pumpWidget(
+          MediaQuery(
+            data: const MediaQueryData(
+              size: Size(412, 915),
+              disableAnimations: true,
+            ),
+            child: MaterialApp(
+              theme: GtTheme.light(),
+              home: const Scaffold(
+                body: SingleChildScrollView(
+                  child: Column(
+                    children: [
+                      GtStageTrack(nodes: [], onDark: false),
+                      GtEmptyState(
+                        artKind: GtEmptyArtKind.milestones,
+                        title: 'No milestones yet',
+                        message: 'Milestones appear here.',
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.text('Milestones appear along this track'), findsOneWidget);
+        expect(find.byType(GtEmptyIllustration), findsOneWidget);
+
+        final backend = _M1FakeBackend(hasTeams: false);
+        final session = _buildSession(backend);
+        await session.signIn(
+          email: 'mariam.adel@university.edu',
+          password: 'valid_long_passphrase_2026',
+        );
+        addTearDown(session.dispose);
+
+        await tester.pumpWidget(
+          MediaQuery(
+            data: const MediaQueryData(
+              size: Size(412, 915),
+              disableAnimations: true,
+            ),
+            child: MaterialApp(
+              theme: GtTheme.light(),
+              home: TeamSetupScreen(session: session),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.byType(GtEmptyIllustration), findsOneWidget);
+        expect(find.text('Set up your graduation team'), findsOneWidget);
+        expect(find.text('Create a new team'), findsOneWidget);
+        expect(find.text('Joining an existing team?'), findsOneWidget);
+        expect(find.textContaining('UUID'), findsNothing);
+      },
+    );
   });
 
   group('Unit M1 More hub, Profile reveal & Sign-out confirmation', () {
@@ -969,6 +1078,206 @@ void main() {
         expect(find.byKey(const Key('profile_avatar_progress')), findsNothing);
         expect(uploadBtn().enabled, isTrue);
         expect(removeBtn().enabled, isTrue);
+      },
+    );
+  });
+
+  group('Phase M Profile, Edit sheet & More hub polish', () {
+    testWidgets(
+      'ProfileDetailScreen copies User ID, fits 360x800, and Edit sheet handles validation, keyboard insets, loading, and API errors',
+      (tester) async {
+        tester.view.physicalSize = const Size(360, 800);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.reset);
+
+        String? copiedClipboardText;
+        final messenger =
+            TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+        messenger.setMockMethodCallHandler(SystemChannels.platform, (
+          call,
+        ) async {
+          if (call.method == 'Clipboard.setData') {
+            final args = call.arguments as Map<dynamic, dynamic>?;
+            copiedClipboardText = args?['text'] as String?;
+          }
+          return null;
+        });
+        addTearDown(
+          () =>
+              messenger.setMockMethodCallHandler(SystemChannels.platform, null),
+        );
+
+        final backend = _M1FakeBackend(isLeader: false);
+        final session = _buildSession(backend);
+        await session.signIn(
+          email: 'mariam.adel@university.edu',
+          password: 'valid_long_passphrase_2026',
+        );
+        addTearDown(session.dispose);
+
+        await tester.pumpWidget(
+          MediaQuery(
+            data: const MediaQueryData(
+              size: Size(360, 800),
+              disableAnimations: true,
+            ),
+            child: MaterialApp(
+              theme: GtTheme.light(),
+              home: ProfileDetailScreen(session: session),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+
+        await tester.scrollUntilVisible(
+          find.byKey(const Key('profile_copy_user_id_button')),
+          200,
+          scrollable: find.byType(Scrollable).first,
+        );
+        final userIdText = tester.widget<Text>(find.text('u-mariam'));
+        expect(userIdText.maxLines, 2);
+        expect(userIdText.overflow, TextOverflow.ellipsis);
+        await tester.ensureVisible(
+          find.byKey(const Key('profile_copy_user_id_button')),
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const Key('profile_copy_user_id_button')));
+        await tester.pumpAndSettle();
+        expect(copiedClipboardText, 'u-mariam');
+        expect(find.text('User ID copied'), findsOneWidget);
+
+        // Open Edit profile sheet under simulated Android keyboard insets.
+        await tester.tap(find.byKey(const Key('profile_edit_button')));
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+
+        // Empty display name fails locally before network call.
+        await tester.enterText(
+          find.widgetWithText(TextField, 'Display name'),
+          '   ',
+        );
+        await tester.tap(find.text('Save changes'));
+        await tester.pumpAndSettle();
+        expect(find.text('Display name cannot be empty.'), findsOneWidget);
+        expect(backend.profilePatchCount, 0);
+
+        // Valid input with pending gate shows Saving… then handles 422 failure.
+        await tester.enterText(
+          find.widgetWithText(TextField, 'Display name'),
+          'Mariam A.',
+        );
+        backend.profilePatchGate = Completer<void>();
+        backend.profilePatchStatus = 422;
+        await tester.tap(find.text('Save changes'));
+        await tester.pump();
+        expect(find.text('Saving…'), findsOneWidget);
+
+        backend.profilePatchGate!.complete();
+        backend.profilePatchGate = null;
+        await tester.pumpAndSettle();
+        expect(find.text('Display name invalid.'), findsOneWidget);
+        expect(find.text('Edit profile'), findsOneWidget);
+
+        // Retry with 200 updates profile and closes sheet.
+        backend.profilePatchStatus = 200;
+        await tester.tap(find.text('Save changes'));
+        await tester.pumpAndSettle();
+        expect(find.text('Edit profile'), findsNothing);
+        expect(find.text('Mariam A.'), findsOneWidget);
+        expect(find.text('Profile updated.'), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'More hub fits 360x800 without truncation and handles Add member dialog and API server health/save sheet',
+      (tester) async {
+        tester.view.physicalSize = const Size(360, 800);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.reset);
+
+        final backend = _M1FakeBackend(isLeader: true);
+        final session = _buildSession(backend);
+        await session.signIn(
+          email: 'mariam.adel@university.edu',
+          password: 'valid_long_passphrase_2026',
+        );
+        final workspace = WorkspaceController(session);
+        addTearDown(() {
+          workspace.dispose();
+          session.dispose();
+        });
+
+        await tester.pumpWidget(
+          MediaQuery(
+            data: const MediaQueryData(
+              size: Size(360, 800),
+              disableAnimations: true,
+            ),
+            child: GradTrackApp(
+              sessionController: session,
+              workspaceController: workspace,
+              autoBootstrap: false,
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.byIcon(Icons.grid_view_outlined));
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+        expect(find.byType(GtScreenTrackBackdrop), findsOneWidget);
+        expect(find.text('Notifications'), findsOneWidget);
+
+        // Team sheet -> Add member validation & server add.
+        await tester.tap(find.byKey(const Key('more_tile_team')));
+        await tester.pumpAndSettle();
+        expect(find.text('Supervisor assigned'), findsOneWidget);
+
+        await tester.tap(find.byKey(const Key('team_sheet_add_member_button')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Add').last);
+        await tester.pumpAndSettle();
+        expect(find.text('Enter a student User ID.'), findsOneWidget);
+
+        await tester.enterText(
+          find.widgetWithText(TextField, 'Student User ID'),
+          'u-ali',
+        );
+        await tester.tap(find.text('Add').last);
+        await tester.pumpAndSettle();
+        expect(find.text('Ali Hassan'), findsOneWidget);
+        expect(find.text('Team member added.'), findsOneWidget);
+
+        Navigator.of(tester.element(find.text('Team · Team Helios'))).pop();
+        await tester.pumpAndSettle();
+
+        // API server bottom sheet -> validation, Test /health, and Save.
+        await tester.ensureVisible(
+          find.byKey(const Key('more_api_server_tile')),
+        );
+        await tester.tap(find.byKey(const Key('more_api_server_tile')));
+        await tester.pumpAndSettle();
+
+        await tester.enterText(
+          find.byKey(const Key('server_url_field')),
+          'ftp://invalid',
+        );
+        await tester.tap(find.byKey(const Key('server_url_save_button')));
+        await tester.pumpAndSettle();
+        expect(find.textContaining('http:// or https://'), findsOneWidget);
+
+        await tester.enterText(
+          find.byKey(const Key('server_url_field')),
+          'http://127.0.0.1:9000',
+        );
+        await tester.tap(find.byKey(const Key('server_url_test_button')));
+        await tester.pumpAndSettle();
+        expect(find.text('Connected: GET /health returned ok'), findsOneWidget);
+
+        await tester.tap(find.byKey(const Key('server_url_save_button')));
+        await tester.pumpAndSettle();
+        expect(session.apiBaseUrl, 'http://127.0.0.1:9000');
       },
     );
   });

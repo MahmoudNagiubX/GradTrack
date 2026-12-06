@@ -1584,7 +1584,7 @@ class _GtEmptyArtPainter extends CustomPainter {
 }
 
 /// Visual variants for the restrained editorial top-margin line-art motif.
-enum GtBackdropVariant { milestones, tasks, calendar }
+enum GtBackdropVariant { milestones, tasks, calendar, more }
 
 /// Screen-specific CustomPainter vector art with subtle entrance & track
 /// animation behind top header regions on light `#F5ECEB` screens.
@@ -1751,6 +1751,8 @@ class _ScreenTrackBackdropPainter extends CustomPainter {
         _paintTasksScene(canvas, size, drawT, travelT, beaconT);
       case GtBackdropVariant.calendar:
         _paintCalendarScene(canvas, size, drawT, travelT, beaconT);
+      case GtBackdropVariant.more:
+        _paintMoreScene(canvas, size, drawT, beaconT);
     }
   }
 
@@ -2198,6 +2200,69 @@ class _ScreenTrackBackdropPainter extends CustomPainter {
         startPos,
         3.8 * startPop,
         Paint()..color = GtColors.statusNavy.withValues(alpha: 0.48),
+      );
+    }
+  }
+
+  void _paintMoreScene(Canvas canvas, Size size, double drawT, double beaconT) {
+    final w = size.width;
+    final h = size.height;
+    final hubCenter = Offset(w * 0.87, h * 0.44);
+    final satellites = <Offset>[
+      Offset(w * 0.72, h * 0.34),
+      Offset(w * 0.77, h * 0.72),
+      Offset(w * 0.94, h * 0.74),
+    ];
+
+    final linkPaint = Paint()
+      ..color = GtColors.burgundy.withValues(alpha: 0.22)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.6
+      ..strokeCap = StrokeCap.round;
+
+    for (final node in satellites) {
+      final path = Path()
+        ..moveTo(hubCenter.dx, hubCenter.dy)
+        ..lineTo(node.dx, node.dy);
+      final metric = path.computeMetrics().first;
+      canvas.drawPath(metric.extractPath(0, metric.length * drawT), linkPaint);
+    }
+
+    for (var i = 0; i < satellites.length; i++) {
+      final pop = _pop(0.24 + i * 0.1);
+      if (pop <= 0) continue;
+      canvas.drawCircle(
+        satellites[i],
+        3.6 * pop,
+        Paint()..color = GtColors.surfaceWhite.withValues(alpha: 0.95),
+      );
+      canvas.drawCircle(
+        satellites[i],
+        3.6 * pop,
+        Paint()
+          ..color = (i == 1 ? GtColors.statusNavy : GtColors.burgundy)
+              .withValues(alpha: 0.62)
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 1.6,
+      );
+    }
+
+    final hubPop = _pop(0.18);
+    if (hubPop > 0) {
+      if (!reduceMotion && beaconT > 0 && beaconT < 1) {
+        canvas.drawCircle(
+          hubCenter,
+          6.5 + 8.0 * beaconT,
+          Paint()
+            ..color = GtColors.burgundy.withValues(alpha: (1 - beaconT) * 0.24)
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 1.4,
+        );
+      }
+      canvas.drawCircle(
+        hubCenter,
+        5.5 * hubPop,
+        Paint()..color = GtColors.burgundy.withValues(alpha: 0.72),
       );
     }
   }
