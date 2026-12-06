@@ -14,6 +14,7 @@ import 'ui/screens/onboarding_screen.dart';
 import 'ui/screens/splash_screen.dart';
 import 'ui/screens/team_setup_screen.dart';
 import 'ui/screens/unsupported_role_screen.dart';
+import 'ui/screens/welcome_screen.dart';
 
 /// Root GradTrack Mobile Companion widget.
 class GradTrackApp extends StatefulWidget {
@@ -86,10 +87,16 @@ class _GradTrackAppState extends State<GradTrackApp> {
                 key: const ValueKey('phase_onboarding'),
                 onComplete: _session.completeOnboarding,
               );
+            case SessionPhase.welcome:
+              screen = WelcomeScreen(
+                key: const ValueKey('phase_welcome'),
+                session: _session,
+              );
             case SessionPhase.unauthenticated:
               screen = AuthScreen(
                 key: const ValueKey('phase_auth'),
                 session: _session,
+                initialRegisterMode: _session.preferRegisterOnAuth,
               );
             case SessionPhase.needsTeam:
               if (_session.currentUser != null &&

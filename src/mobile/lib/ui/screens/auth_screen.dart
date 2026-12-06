@@ -6,8 +6,10 @@ import '../../core/theme/gt_colors.dart';
 import '../../core/theme/gt_theme.dart';
 import '../../state/session_controller.dart';
 import '../widgets/gt_animations.dart';
+import '../widgets/gt_illustrations.dart';
 import '../widgets/gt_logo.dart';
 import '../widgets/gt_states.dart';
+import 'id_scan_screen.dart';
 
 /// Manual Sign In & Student Registration screen.
 ///
@@ -36,6 +38,7 @@ class _AuthScreenState extends State<AuthScreen> {
   late bool _isRegister;
   bool _obscurePassword = true;
   bool _isSubmitting = false;
+  bool _ocrAppliedBanner = false;
   String? _formError;
   Map<String, String> _serverFieldErrors = const {};
   int _shakeTrigger = 0;
@@ -44,6 +47,19 @@ class _AuthScreenState extends State<AuthScreen> {
   void initState() {
     super.initState();
     _isRegister = widget.initialRegisterMode;
+  }
+
+  @override
+  void didUpdateWidget(covariant AuthScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.initialRegisterMode != oldWidget.initialRegisterMode) {
+      setState(() {
+        _isRegister = widget.initialRegisterMode;
+        _formError = null;
+        _serverFieldErrors = const {};
+        _ocrAppliedBanner = false;
+      });
+    }
   }
 
   @override
@@ -58,6 +74,25 @@ class _AuthScreenState extends State<AuthScreen> {
   void _toggleMode() {
     setState(() {
       _isRegister = !_isRegister;
+      _formError = null;
+      _serverFieldErrors = const {};
+      _ocrAppliedBanner = false;
+    });
+  }
+
+  Future<void> _openIdScanHelper() async {
+    if (_isSubmitting) return;
+    final selection = await Navigator.of(context).push<OcrPrefillSelection>(
+      GtTheme.pageRoute<OcrPrefillSelection>(
+        builder: (_) =>
+            IdScanScreen(authRepository: widget.session.authRepository),
+      ),
+    );
+    if (!mounted || selection == null) return;
+    setState(() {
+      _nameController.text = selection.fullName;
+      _studentNumberController.text = selection.studentNumber;
+      _ocrAppliedBanner = true;
       _formError = null;
       _serverFieldErrors = const {};
     });
@@ -312,6 +347,17 @@ class _AuthScreenState extends State<AuthScreen> {
                   Row(
                     children: [
                       IconButton(
+                        key: const Key('auth_open_welcome_button'),
+                        tooltip: 'Welcome screen',
+                        onPressed: _isSubmitting
+                            ? null
+                            : widget.session.openWelcome,
+                        icon: const Icon(
+                          Icons.auto_stories_outlined,
+                          color: GtColors.mutedInk,
+                        ),
+                      ),
+                      IconButton(
                         tooltip: 'View onboarding',
                         onPressed: widget.session.openOnboarding,
                         icon: const Icon(
@@ -332,12 +378,9 @@ class _AuthScreenState extends State<AuthScreen> {
                 ],
               ),
               const SizedBox(height: 18),
-              Container(
+              GtFeatureCard(
                 padding: const EdgeInsets.all(20),
-                decoration: BoxDecoration(
-                  color: GtColors.burgundy,
-                  borderRadius: BorderRadius.circular(24),
-                ),
+                borderRadius: 24,
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -391,6 +434,96 @@ class _AuthScreenState extends State<AuthScreen> {
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       if (_isRegister) ...[
+                        Container(
+                          key: const Key('auth_scan_id_card'),
+                          padding: const EdgeInsets.all(14),
+                          decoration: BoxDecoration(
+                            color: GtColors.softBlush,
+                            borderRadius: BorderRadius.circular(18),
+                            border: Border.all(color: GtColors.cardBorder),
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Row(
+                                children: [
+                                  const Icon(
+                                    Icons.badge_outlined,
+                                    size: 20,
+                                    color: GtColors.burgundy,
+                                  ),
+                                  const SizedBox(width: 8),
+                                  Expanded(
+                                    child: Text(
+                                      'Assisted entry from university ID (optional)',
+                                      style: GtTheme.body(
+                                        size: 14,
+                                        weight: FontWeight.w700,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 4),
+                              Text(
+                                'Suggests English name and student ID from JPEG, PNG, or WebP (max 5 MiB). You review before saving; photos are never stored.',
+                                style: GtTheme.body(
+                                  size: 12,
+                                  color: GtColors.mutedInk,
+                                ),
+                              ),
+                              const SizedBox(height: 10),
+                              OutlinedButton.icon(
+                                key: const Key('auth_scan_id_button'),
+                                onPressed: _isSubmitting
+                                    ? null
+                                    : _openIdScanHelper,
+                                style: OutlinedButton.styleFrom(
+                                  backgroundColor: GtColors.surfaceWhite,
+                                  minimumSize: const Size(48, 44),
+                                ),
+                                icon: const Icon(
+                                  Icons.document_scanner_outlined,
+                                  size: 18,
+                                ),
+                                label: const Text('Scan university ID'),
+                              ),
+                            ],
+                          ),
+                        ),
+                        if (_ocrAppliedBanner) ...[
+                          const SizedBox(height: 12),
+                          Container(
+                            key: const Key('auth_ocr_suggestion_banner'),
+                            padding: const EdgeInsets.all(12),
+                            decoration: BoxDecoration(
+                              color: GtColors.statusBlueBg,
+                              borderRadius: BorderRadius.circular(14),
+                            ),
+                            child: Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                const Icon(
+                                  Icons.info_outline_rounded,
+                                  size: 18,
+                                  color: GtColors.statusCobalt,
+                                ),
+                                const SizedBox(width: 8),
+                                Expanded(
+                                  child: Text(
+                                    'Suggested from university ID — review and edit before tapping Create account.',
+                                    style: GtTheme.body(
+                                      size: 12.5,
+                                      weight: FontWeight.w600,
+                                      color: GtColors.statusNavy,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                        const SizedBox(height: 14),
                         _FieldLabel('Full name'),
                         const SizedBox(height: 6),
                         TextFormField(

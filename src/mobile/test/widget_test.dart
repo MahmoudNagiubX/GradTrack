@@ -487,6 +487,14 @@ void main() {
       await tester.tap(find.text('Get started'));
       await tester.pumpAndSettle();
 
+      // Completed onboarding routes to canonical Welcome screen first.
+      expect(find.text('I already have an account'), findsOneWidget);
+      expect(find.textContaining('Google'), findsNothing);
+      expect(find.textContaining('OTP'), findsNothing);
+
+      await tester.tap(find.byKey(const Key('welcome_sign_in_button')));
+      await tester.pumpAndSettle();
+
       // Manual auth screen only: no Google or Email OTP.
       expect(find.text('Welcome back to your project.'), findsOneWidget);
       expect(find.textContaining('Google'), findsNothing);
@@ -519,6 +527,9 @@ void main() {
           ),
         ),
       );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byKey(const Key('welcome_sign_in_button')));
       await tester.pumpAndSettle();
 
       await tester.enterText(
