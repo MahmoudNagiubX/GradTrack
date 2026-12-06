@@ -1,7 +1,11 @@
 """Manual student authentication and reusable authorization dependencies."""
 
 import logging
+from collections import deque
 from collections.abc import AsyncIterator, Callable, Iterator
+from math import ceil
+from threading import Lock
+from time import monotonic
 from typing import Annotated, BinaryIO
 from uuid import UUID
 
@@ -62,6 +66,9 @@ AUTHENTICATED_ROUTE_RESPONSES = {
         "description": "Authentication or a required backend dependency is unavailable",
     },
 }
+_LOGIN_FAILURE_WINDOW_SECONDS = 60.0
+_LOGIN_FAILURE_MAX_ATTEMPTS = 10
+_LOGIN_FAILURE_MAX_CLIENTS = 4096
 _bearer_scheme = HTTPBearer(auto_error=False)
 _SYSTEM_ROLES = frozenset({"student", "supervisor", "coordinator"})
 
@@ -70,6 +77,61 @@ DbSession = Annotated[Session, Depends(get_db_session)]
 
 class UploadRequestTooLarge(Exception):
     """The complete multipart body exceeded the bounded parser allowance."""
+
+
+class _LoginFailureLimiter:
+    """Bounded, process-local throttle for repeated failed login attempts."""
+
+    def __init__(
+        self,
+        *,
+        max_attempts: int = _LOGIN_FAILURE_MAX_ATTEMPTS,
+        window_seconds: float = _LOGIN_FAILURE_WINDOW_SECONDS,
+        max_clients: int = _LOGIN_FAILURE_MAX_CLIENTS,
+        clock: Callable[[], float] = monotonic,
+    ) -> None:
+        self.max_attempts = max_attempts
+        self.window_seconds = window_seconds
+        self.max_clients = max_clients
+        self._clock = clock
+        self._failures: dict[str, deque[float]] = {}
+        self._lock = Lock()
+
+    def retry_after(self, client_key: str) -> int:
+        now = self._clock()
+        with self._lock:
+            self._prune(now)
+            failures = self._failures.get(client_key)
+            if failures is None or len(failures) < self.max_attempts:
+                return 0
+            return max(1, ceil(self.window_seconds - (now - failures[0])))
+
+    def record_failure(self, client_key: str) -> None:
+        now = self._clock()
+        with self._lock:
+            self._prune(now)
+            failures = self._failures.get(client_key)
+            if failures is None:
+                if len(self._failures) >= self.max_clients:
+                    self._failures.pop(next(iter(self._failures)))
+                failures = deque()
+                self._failures[client_key] = failures
+            failures.append(now)
+
+    def clear(self, client_key: str) -> None:
+        with self._lock:
+            self._failures.pop(client_key, None)
+
+    def _prune(self, now: float) -> None:
+        cutoff = now - self.window_seconds
+        for client_key, failures in list(self._failures.items()):
+            while failures and failures[0] <= cutoff:
+                failures.popleft()
+            if not failures:
+                del self._failures[client_key]
+
+
+_login_failure_limiter = _LoginFailureLimiter()
 
 
 async def _single_avatar_upload(
@@ -249,17 +311,49 @@ def register_student(payload: RegistrationRequest, session: DbSession) -> User:
     return user
 
 
-@router.post("/login", response_model=AccessTokenResponse)
-def login(payload: LoginRequest, session: DbSession) -> AccessTokenResponse:
+@router.post(
+    "/login",
+    response_model=AccessTokenResponse,
+    responses={
+        401: {
+            "model": APIErrorResponse,
+            "description": "Email or password is incorrect",
+        },
+        429: {
+            "model": APIErrorResponse,
+            "description": "Repeated failed logins are temporarily throttled",
+        },
+        503: {
+            "model": APIErrorResponse,
+            "description": "Authentication is not configured",
+        },
+    },
+)
+def login(
+    payload: LoginRequest,
+    request: Request,
+    session: DbSession,
+) -> AccessTokenResponse:
     """Verify credentials and return a short-lived bearer token."""
     _require_auth_configuration()
+    client_key = request.client.host if request.client is not None else "unknown"
+    retry_after = _login_failure_limiter.retry_after(client_key)
+    if retry_after:
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail="Too many sign-in attempts. Try again shortly.",
+            headers={"Retry-After": str(retry_after)},
+        )
+
     user = session.scalar(select(User).where(User.email == str(payload.email)))
     password_is_valid = security.verify_password(
         payload.password, user.password_hash if user is not None else None
     )
     if user is None or not user.is_active or not password_is_valid:
+        _login_failure_limiter.record_failure(client_key)
         raise _credentials_error()
 
+    _login_failure_limiter.clear(client_key)
     return AccessTokenResponse(
         access_token=security.create_access_token(user.id),
         expires_in=security.ACCESS_TOKEN_EXPIRE_MINUTES * 60,

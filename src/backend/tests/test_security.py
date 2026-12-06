@@ -18,31 +18,51 @@ def _credential_payload(schema: type, password: str) -> dict[str, str]:
     return payload
 
 
-@pytest.mark.parametrize("schema", (RegistrationRequest, LoginRequest))
-def test_password_policy_rejects_15_characters(schema: type) -> None:
+@pytest.mark.parametrize("password", ("Short7!", "LongPass9"))
+def test_registration_requires_exactly_eight_characters(password: str) -> None:
     with pytest.raises(ValidationError):
-        schema.model_validate(_credential_payload(schema, "x" * 15))
+        RegistrationRequest.model_validate(
+            _credential_payload(RegistrationRequest, password)
+        )
 
 
-@pytest.mark.parametrize("schema", (RegistrationRequest, LoginRequest))
-def test_password_policy_accepts_16_characters_without_complexity_rules(
-    schema: type,
-) -> None:
-    password = "x" * 16
+def test_registration_accepts_an_uncommon_eight_character_password() -> None:
+    password = "S7!udent"
 
-    credentials = schema.model_validate(_credential_payload(schema, password))
+    credentials = RegistrationRequest.model_validate(
+        _credential_payload(RegistrationRequest, password)
+    )
 
     assert credentials.password == password
 
 
-@pytest.mark.parametrize("schema", (RegistrationRequest, LoginRequest))
-def test_password_policy_preserves_long_unicode_passphrases_and_spaces(
-    schema: type,
-) -> None:
+def test_login_accepts_eight_character_password_for_new_accounts() -> None:
+    password = "S7!udent"
+
+    credentials = LoginRequest.model_validate(
+        _credential_payload(LoginRequest, password)
+    )
+
+    assert credentials.password == password
+
+
+def test_login_accepts_legacy_long_password_without_length_truncation() -> None:
+    password = "x" * 16
+
+    credentials = LoginRequest.model_validate(
+        _credential_payload(LoginRequest, password)
+    )
+
+    assert credentials.password == password
+
+
+def test_login_preserves_legacy_unicode_passphrases_and_spaces() -> None:
     password = f"  {'あいことば ' * 11}  "
     assert len(password) >= 64
 
-    credentials = schema.model_validate(_credential_payload(schema, password))
+    credentials = LoginRequest.model_validate(
+        _credential_payload(LoginRequest, password)
+    )
 
     assert credentials.password == password
 

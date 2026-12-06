@@ -112,6 +112,17 @@ def test_submission_openapi_describes_json_and_multipart_routes() -> None:
 
 def test_openapi_describes_avatar_ocr_health_and_meeting_error_contracts() -> None:
     paths = app.openapi()["paths"]
+    registration = paths["/auth/register"]["post"]
+    login = paths["/auth/login"]["post"]
+    schemas = app.openapi()["components"]["schemas"]
+    registration_password = schemas["RegistrationRequest"]["properties"]["password"]
+    login_password = schemas["LoginRequest"]["properties"]["password"]
+    assert registration_password["minLength"] == registration_password["maxLength"] == 8
+    assert login_password["minLength"] == 1
+    assert login_password["maxLength"] == 128
+    assert "422" in registration["responses"]
+    assert "429" in login["responses"]
+
     avatar = paths["/auth/me/avatar"]["post"]
     avatar_request = avatar["requestBody"]["content"]["multipart/form-data"]["schema"]
     assert avatar_request["required"] == ["file"]
