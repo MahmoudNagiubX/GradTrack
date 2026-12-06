@@ -7,9 +7,9 @@ from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
 from app.database import SessionLocal
-from app.models import User
+from app.models import SupervisorReview, User
 from behave import given, then, when
-from sqlalchemy import update
+from sqlalchemy import select, update
 
 
 def api(
@@ -61,7 +61,7 @@ def register_student(context, alias):
     identity = uuid.uuid4().hex
     account = {
         "email": f"{alias}-{identity}@example.com",
-        "password": "Synthetic-Password-42!",
+        "password": "D3m0!xQ8",
         "display_name": f"Synthetic {alias.title()} {identity[:6]}",
         "student_number": f"TEST-{identity[:10]}",
     }
@@ -116,7 +116,7 @@ def create_team(context, *, owner="student"):
     return result
 
 
-def provision_review_team(context):
+def provision_review_team(context, *, due_at: datetime | None = None):
     create_student(context)
     create_team(context)
     register_student(context, "coordinator")
@@ -136,12 +136,13 @@ def provision_review_team(context):
         token=context.tokens["coordinator"],
         expected=200,
     )
-    due_at = (datetime.now(UTC) + timedelta(days=3)).isoformat()
+    if due_at is None:
+        due_at = datetime.now(UTC) + timedelta(days=3)
     context.milestone = api(
         context,
         "POST",
         f"/teams/{context.team['id']}/milestones",
-        payload={"name": "Synthetic milestone", "due_at": due_at},
+        payload={"name": "Synthetic milestone", "due_at": due_at.isoformat()},
         token=context.tokens["supervisor"],
         expected=201,
     )
@@ -295,9 +296,46 @@ def step_review_team(context):
     provision_review_team(context)
 
 
+@given("a student has a milestone with a future deadline")
+def step_future_deadline_milestone(context):
+    provision_review_team(context, due_at=datetime.now(UTC) + timedelta(days=1))
+
+
+@given("a student has a milestone with a passed deadline")
+def step_passed_deadline_milestone(context):
+    provision_review_team(context, due_at=datetime.now(UTC) - timedelta(seconds=1))
+
+
+@given("the student has submitted a link awaiting review")
+def step_pending_link_for_review(context):
+    provision_review_team(context)
+    context.submission = submit_link(context)
+
+
 @when("the student submits a milestone link")
 def step_submit_link(context):
     context.submission = submit_link(context)
+
+
+@when("the student submits a valid link")
+def step_submit_valid_link(context):
+    context.submission = submit_link(context)
+
+
+@then("the submission is accepted")
+def step_link_submission_is_accepted(context):
+    assert context.response == 201
+    assert context.submission["id"]
+
+
+@then("the submission is marked on time")
+def step_link_submission_is_on_time(context):
+    assert context.submission["is_late"] is False
+
+
+@then("the submission is marked late")
+def step_link_submission_is_late(context):
+    assert context.submission["is_late"] is True
 
 
 @when("the student uploads a synthetic milestone file")
@@ -446,6 +484,59 @@ def step_approve_submission(context):
         token=context.tokens["supervisor"],
         expected=201,
     )
+
+
+@then("the approval is recorded for the assigned supervisor")
+def step_approval_is_recorded_for_assigned_supervisor(context):
+    assert context.response == 201
+    assert context.review["decision"] == "approved"
+    assert context.review["reviewer_id"] == context.accounts["supervisor"]["id"]
+    persisted = api(
+        context,
+        "GET",
+        f"/teams/{context.team['id']}/milestones/{context.milestone['id']}"
+        f"/submissions/{context.submission['id']}/review",
+        token=context.tokens["student"],
+        expected=200,
+    )
+    assert persisted["decision"] == "approved"
+    assert persisted["reviewer_id"] == context.accounts["supervisor"]["id"]
+
+
+@when("an unassigned supervisor attempts to approve the submission")
+def step_unassigned_supervisor_attempts_approval(context):
+    context.review = api(
+        context,
+        "POST",
+        f"/teams/{context.team['id']}/milestones/{context.milestone['id']}"
+        f"/submissions/{context.submission['id']}/review",
+        payload={"decision": "approved"},
+        token=context.tokens["other-supervisor"],
+    )
+
+
+@when("the student attempts to approve the submission")
+def step_student_attempts_approval(context):
+    context.review = api(
+        context,
+        "POST",
+        f"/teams/{context.team['id']}/milestones/{context.milestone['id']}"
+        f"/submissions/{context.submission['id']}/review",
+        payload={"decision": "approved"},
+        token=context.tokens["student"],
+    )
+
+
+@then("the approval is rejected without creating a review")
+def step_rejected_approval_creates_no_review(context):
+    assert context.response in {403, 404}
+    with SessionLocal() as session:
+        persisted = session.scalar(
+            select(SupervisorReview).where(
+                SupervisorReview.version_id == context.submission["id"]
+            )
+        )
+    assert persisted is None
 
 
 @then("the student can read the approval decision and authorized file download")
