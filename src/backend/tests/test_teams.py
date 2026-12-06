@@ -599,7 +599,7 @@ def test_student_with_mixed_roles_across_teams_is_scoped_per_team(
     assert add_to_led_team.status_code == 201
 
 
-def test_supervisor_reassignment_revokes_previous_supervisor_access_and_preserves_on_invalid(
+def test_supervisor_reassignment_scopes_access_and_rejects_invalid_target(
     api_client: TestClient, db_session: Session
 ) -> None:
     coordinator = _new_user(db_session, "coordinator")
