@@ -30,8 +30,8 @@ export function SignInView({ onSignIn }: SignInViewProps) {
       triggerValidationError('Enter a valid email address.');
       return;
     }
-    if (password.length < 16 || password.length > 128) {
-      triggerValidationError('Password must be between 16 and 128 characters.');
+    if (password.length < 1 || password.length > 128) {
+      triggerValidationError('Password must be between 1 and 128 characters.');
       return;
     }
 
@@ -203,8 +203,8 @@ export function SignInView({ onSignIn }: SignInViewProps) {
                   type={showPassword ? 'text' : 'password'}
                   autoComplete="current-password"
                   required
-                  className={`gt-input${fieldError && password.length < 16 ? ' gt-input-error' : ''}`}
-                  placeholder="16–128 characters"
+                  className={`gt-input${fieldError && (password.length < 1 || password.length > 128) ? ' gt-input-error' : ''}`}
+                  placeholder="Password"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   disabled={submitting}
