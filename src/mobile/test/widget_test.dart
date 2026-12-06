@@ -503,7 +503,7 @@ void main() {
   );
 
   testWidgets(
-    'Manual auth validates 16-char password, signs in, completes task & undoes',
+    'Manual auth accepts an existing long password, completes task & undoes',
     (tester) async {
       tester.view.physicalSize = const Size(412, 915);
       tester.view.devicePixelRatio = 1.0;
@@ -536,19 +536,6 @@ void main() {
         find.byKey(const Key('auth_email_field')),
         'mariam.adel@university.edu',
       );
-      await tester.enterText(
-        find.byKey(const Key('auth_password_field')),
-        'short_pw',
-      );
-      await tester.ensureVisible(find.byKey(const Key('auth_submit_button')));
-      await tester.tap(find.byKey(const Key('auth_submit_button')));
-      await tester.pumpAndSettle();
-
-      expect(
-        find.textContaining('Password must be at least 16 characters'),
-        findsOneWidget,
-      );
-
       await tester.enterText(
         find.byKey(const Key('auth_password_field')),
         'valid_long_passphrase_2026',

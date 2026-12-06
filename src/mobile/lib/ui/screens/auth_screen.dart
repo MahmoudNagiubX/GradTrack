@@ -140,11 +140,13 @@ class _AuthScreenState extends State<AuthScreen> {
     if (_serverFieldErrors['password'] != null) {
       return _serverFieldErrors['password'];
     }
-    // Preserve exact characters/spaces per backend password policy.
+    // Preserve exact characters/spaces. Only new registrations use the
+    // Product Owner's eight-character limit; existing login passwords may be
+    // longer.
     final raw = value ?? '';
     if (raw.isEmpty) return 'Enter your password.';
-    if (raw.length < 16) {
-      return 'Password must be at least 16 characters (${raw.length}/16).';
+    if (_isRegister && raw.length != 8) {
+      return 'Use exactly 8 characters for a new account (${raw.length}/8).';
     }
     if (raw.length > 128) {
       return 'Password must be 128 characters or fewer.';
@@ -574,9 +576,13 @@ class _AuthScreenState extends State<AuthScreen> {
                             _isSubmitting ? null : _submit(),
                         validator: _validatePassword,
                         decoration: InputDecoration(
-                          hintText: '16–128 character passphrase',
-                          helperText: 'Minimum 16 characters. Spaces and Unicode allowed.',
-                          helperMaxLines: 2,
+                          hintText: _isRegister
+                              ? '8 characters exactly'
+                              : 'Your password',
+                          helperText: _isRegister
+                              ? 'Choose a unique 8-character password.'
+                              : null,
+                          helperMaxLines: 1,
                           helperStyle: GtTheme.body(
                             size: 12,
                             color: GtColors.mutedInk,
