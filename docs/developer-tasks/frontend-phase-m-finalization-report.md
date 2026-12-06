@@ -47,4 +47,8 @@ GitHub reports PR #19 merged to `develop` at merge commit `52baaec8d1cee23924433
 3. Confirm GitHub Actions on the exact follow-up PR head after the report update. The follow-up PR remains subject to human review and is not merged by this report.
 4. Revisit visual comparisons against the PDF when a PDF renderer is available.
 
+## Phase M acceptance decision
+
+**NO-GO for full Phase M acceptance at this time.** Local Flutter tests, coverage, static analysis, APK build, and exact-head GitHub Actions all passed. Acceptance remains incomplete because no live backend was available for real API workflows, and the A54 review could not reach API-backed screens. Repeat the live API workflow and device checks above with synthetic accounts before accepting Phase M. Phase W must wait for Product Owner and Codex review.
+
 The Agy delegation attempt ended before editing because the agent hit its usage limit; the work was continued directly in the frontend worktree. The backend hardening worktree was not modified.
