@@ -538,7 +538,7 @@ void main() {
       );
       await tester.enterText(
         find.byKey(const Key('auth_password_field')),
-        'valid_long_passphrase_2026',
+        List.filled(65, '🔐').join(),
       );
       await tester.tap(find.byKey(const Key('auth_submit_button')));
       await tester.pumpAndSettle();

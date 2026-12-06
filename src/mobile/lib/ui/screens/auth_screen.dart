@@ -144,11 +144,12 @@ class _AuthScreenState extends State<AuthScreen> {
     // Product Owner's eight-character limit; existing login passwords may be
     // longer.
     final raw = value ?? '';
+    final characterCount = raw.runes.length;
     if (raw.isEmpty) return 'Enter your password.';
-    if (_isRegister && raw.length != 8) {
-      return 'Use exactly 8 characters for a new account (${raw.length}/8).';
+    if (_isRegister && characterCount != 8) {
+      return 'Use exactly 8 characters for a new account ($characterCount/8).';
     }
-    if (raw.length > 128) {
+    if (characterCount > 128) {
       return 'Password must be 128 characters or fewer.';
     }
     return null;

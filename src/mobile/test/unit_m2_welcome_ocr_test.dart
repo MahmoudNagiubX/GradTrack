@@ -743,7 +743,7 @@ void main() {
 
         await tester.enterText(
           find.byKey(const Key('auth_password_field')),
-          'G7r!m2Qp',
+          '🔐abc1234',
         );
         await tester.tap(find.byKey(const Key('auth_submit_button')));
         await tester.pumpAndSettle();
