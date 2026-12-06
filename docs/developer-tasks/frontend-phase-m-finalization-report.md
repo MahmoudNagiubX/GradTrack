@@ -30,7 +30,7 @@
 | `flutter build apk --debug` | Passed |
 | `git diff --check` | Passed |
 | Live backend integration | Not verified: local API unavailable |
-| GitHub Actions for the Phase M follow-up head | Pending until publication |
+| GitHub Actions at published SHA `c8ae3185e20ceaf41eb3e3db134cbee1af7fd9f4` | Passed: repository check, backend tests/lint, React validation, and Flutter validation (run [47666952930](https://github.com/MahmoudNagiubX/GradTrack/actions/runs/47666952930)) |
 
 Debug APK: `src/mobile/build/app/outputs/flutter-apk/app-debug.apk` (190,160,083 bytes at verification).
 
@@ -38,13 +38,13 @@ The Flutter tests use fake HTTP responses for API behavior. They verify request 
 
 ## GitHub integration state
 
-GitHub reports PR #19 merged to `develop` at merge commit `52baaec8d1cee239244334d42980606ab7ea705b`, although the prior Phase M instruction said to keep it Draft. The local Phase M branch contains three later commits beyond the previously published PR head, plus the finalization changes in this report. The finalization work must be reviewed through a follow-up PR; no further merge was performed here.
+GitHub reports PR #19 merged to `develop` at merge commit `52baaec8d1cee239244334d42980606ab7ea705b`, although the prior Phase M instruction said to keep it Draft. The local Phase M branch contained three later commits beyond the previously published PR head, plus the finalization changes. The follow-up PR #22 was opened as Draft and the exact published SHA above passed all four workflow jobs. The final report update will trigger a fresh run for its new SHA; see PR #22 for the latest exact-head status. No merge was performed here.
 
 ## Limitations and next actions
 
 1. Start the backend from its separately maintained worktree and repeat live API-backed device workflows using synthetic accounts.
 2. Review meetings and inventory on the A54 with the backend available, including attachment flows and team switching.
-3. Confirm GitHub Actions on the exact follow-up PR head. The follow-up PR remains subject to human review and is not merged by this report.
+3. Confirm GitHub Actions on the exact follow-up PR head after the report update. The follow-up PR remains subject to human review and is not merged by this report.
 4. Revisit visual comparisons against the PDF when a PDF renderer is available.
 
 The Agy delegation attempt ended before editing because the agent hit its usage limit; the work was continued directly in the frontend worktree. The backend hardening worktree was not modified.
