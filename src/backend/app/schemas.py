@@ -16,6 +16,20 @@ from pydantic import (
 )
 
 
+class APIValidationIssue(BaseModel):
+    """One sanitized Pydantic request-validation issue."""
+
+    loc: list[str | int]
+    msg: str
+    type: str
+
+
+class APIErrorResponse(BaseModel):
+    """Stable API error body without submitted values or internal details."""
+
+    detail: str | list[APIValidationIssue]
+
+
 class RegistrationRequest(BaseModel):
     """Validated student registration fields; role is intentionally excluded."""
 

@@ -3,16 +3,20 @@
 from __future__ import annotations
 
 from collections.abc import Generator
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+from threading import Event
 from uuid import uuid4
 
 import pytest
-from app import security
+from app import inventory, security
 from app.auth import get_db_session
+from app.database import SessionLocal
 from app.main import app
 from app.models import InventoryItem, Team, TeamMembership, User
+from fastapi import Request
 from fastapi.testclient import TestClient
-from sqlalchemy import select
+from sqlalchemy import delete, select
 from sqlalchemy.orm import Session as OrmSession
 
 pytestmark = pytest.mark.postgresql
@@ -29,6 +33,26 @@ def api_client(db_session: OrmSession) -> Generator[TestClient, None, None]:
             yield client
     finally:
         app.dependency_overrides.clear()
+
+
+@pytest.fixture
+def independent_api_client() -> Generator[TestClient, None, None]:
+    previous = app.dependency_overrides.get(get_db_session)
+
+    def override_db_session(request: Request) -> Generator[OrmSession, None, None]:
+        with SessionLocal() as session:
+            session.info["test_request_method"] = request.method
+            yield session
+
+    app.dependency_overrides[get_db_session] = override_db_session
+    try:
+        with TestClient(app) as client:
+            yield client
+    finally:
+        if previous is None:
+            app.dependency_overrides.pop(get_db_session, None)
+        else:
+            app.dependency_overrides[get_db_session] = previous
 
 
 def _new_user(session: OrmSession, display_name: str = "Synthetic Student") -> User:
@@ -405,6 +429,109 @@ def test_attachments_are_private_validated_and_removed_with_item(
         == 204
     )
     assert list(private_root.iterdir()) == []
+
+
+def test_delete_serializes_attachment_upload_and_cleans_all_private_files(
+    independent_api_client: TestClient,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from sqlalchemy.orm import Session
+
+    private_root = tmp_path / "private_inventory_race"
+    monkeypatch.setenv("GRADTRACK_PRIVATE_UPLOAD_DIR", str(private_root))
+    with SessionLocal() as session:
+        leader = _new_user(session, "Concurrent Inventory Leader")
+        team = _new_team(session, leader, "Concurrent Inventory Team")
+        session.commit()
+        session.refresh(leader)
+        session.refresh(team)
+
+    item = _create_item(independent_api_client, team, leader)
+    keys_read = Event()
+    release_delete = Event()
+    upload_staged = Event()
+    upload_lock_attempted = Event()
+    upload_item_read = Event()
+    original_scalars = Session.scalars
+    original_scalar = Session.scalar
+    original_stage_upload = inventory.stage_upload
+
+    def pause_after_attachment_key_query(
+        session: Session, statement: object, *args: object, **kwargs: object
+    ) -> object:
+        result = original_scalars(session, statement, *args, **kwargs)
+        if session.info.get(
+            "test_request_method"
+        ) == "DELETE" and "inventory_attachments.storage_key" in str(statement):
+            keys_read.set()
+            if not release_delete.wait(timeout=10):
+                raise AssertionError("test did not release inventory delete")
+        return result
+
+    def watch_upload_item_lock(
+        session: Session, statement: object, *args: object, **kwargs: object
+    ) -> object:
+        is_upload_item_lock = (
+            session.info.get("test_request_method") == "POST"
+            and "inventory_items" in str(statement)
+            and "FOR UPDATE" in str(statement).upper()
+        )
+        if is_upload_item_lock:
+            upload_lock_attempted.set()
+        result = original_scalar(session, statement, *args, **kwargs)
+        if is_upload_item_lock:
+            upload_item_read.set()
+        return result
+
+    def stage_and_signal(*args: object, **kwargs: object) -> object:
+        staged = original_stage_upload(*args, **kwargs)
+        upload_staged.set()
+        return staged
+
+    monkeypatch.setattr(Session, "scalars", pause_after_attachment_key_query)
+    monkeypatch.setattr(Session, "scalar", watch_upload_item_lock)
+    monkeypatch.setattr(inventory, "stage_upload", stage_and_signal)
+    delete_url = f"/teams/{team.id}/inventory/{item['id']}"
+    upload_url = f"{delete_url}/attachments"
+    headers = _headers(leader)
+    with ThreadPoolExecutor(max_workers=2) as executor:
+        deletion = executor.submit(
+            independent_api_client.delete, delete_url, headers=headers
+        )
+        try:
+            assert keys_read.wait(timeout=5)
+            upload = executor.submit(
+                independent_api_client.post,
+                upload_url,
+                files={
+                    "file": (
+                        "concurrent-photo.png",
+                        b"\x89PNG\r\n\x1a\nsynthetic inventory photo",
+                        "image/png",
+                    )
+                },
+                headers=headers,
+            )
+            assert upload_staged.wait(timeout=5)
+            assert upload_lock_attempted.wait(timeout=5)
+            assert not upload_item_read.wait(timeout=1)
+        finally:
+            release_delete.set()
+
+        delete_response = deletion.result(timeout=10)
+        upload_response = upload.result(timeout=10)
+
+    assert delete_response.status_code == 204
+    assert upload_response.status_code == 404
+    with SessionLocal() as session:
+        assert session.get(InventoryItem, item["id"]) is None
+    assert list(private_root.iterdir()) == []
+    with SessionLocal() as session:
+        session.execute(delete(TeamMembership).where(TeamMembership.team_id == team.id))
+        session.execute(delete(Team).where(Team.id == team.id))
+        session.execute(delete(User).where(User.id == leader.id))
+        session.commit()
 
 
 def test_inventory_attachment_upload_requires_team_membership(

@@ -12,13 +12,17 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.orm import Session
 
-from app.auth import require_system_roles
+from app.auth import AUTHENTICATED_ROUTE_RESPONSES, require_system_roles
 from app.database import get_db_session
 from app.models import FocusSession, Task, TeamMembership, User
 from app.schemas import FocusSessionResponse, FocusSessionStartRequest
 
 logger = logging.getLogger("gradtrack.focus_sessions")
-router = APIRouter(prefix="/focus-sessions", tags=["focus sessions"])
+router = APIRouter(
+    prefix="/focus-sessions",
+    tags=["focus sessions"],
+    responses=AUTHENTICATED_ROUTE_RESPONSES,
+)
 
 DbSession = Annotated[Session, Depends(get_db_session)]
 Student = Annotated[User, Depends(require_system_roles("student"))]

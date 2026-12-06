@@ -6,10 +6,10 @@ from typing import Annotated
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app.auth import CurrentUser
+from app.auth import AUTHENTICATED_ROUTE_RESPONSES, CurrentUser
 from app.database import get_db_session
 from app.milestones import deadline_status
 from app.models import (
@@ -34,7 +34,9 @@ from app.schemas import (
 )
 from app.teams import get_visible_team
 
-router = APIRouter(tags=["progress", "timeline"])
+router = APIRouter(
+    tags=["progress", "timeline"], responses=AUTHENTICATED_ROUTE_RESPONSES
+)
 DbSession = Annotated[Session, Depends(get_db_session)]
 
 
@@ -211,6 +213,7 @@ def _compute_team_progress(
         .where(TeamMembership.team_id == team.id)
         .order_by(User.display_name.asc(), User.id.asc())
     ).all()
+    member_ids = {member_id for member_id, _ in members}
 
     tasks_by_assignee: list[AssigneeTaskProgress] = []
     for member_id, display_name in members:
@@ -230,28 +233,76 @@ def _compute_team_progress(
             )
         )
 
-    # In case there are tasks assigned to an assignee no longer in active team members
-    for assignee_id, counts in task_counts_by_assignee.items():
-        if not any(m.assignee_id == assignee_id for m in tasks_by_assignee):
-            user = session.get(User, assignee_id)
-            name = user.display_name if user else "Former Member"
-            tasks_by_assignee.append(
-                AssigneeTaskProgress(
-                    assignee_id=assignee_id,
-                    assignee_name=name,
-                    total=counts["total"],
-                    todo=counts["todo"],
-                    in_progress=counts["in_progress"],
-                    done=counts["done"],
-                    overdue=counts["overdue"],
+    # In case tasks remain assigned to users no longer on the active team.
+    former_assignee_ids = set(task_counts_by_assignee).difference(member_ids)
+    former_assignee_names: dict[UUID, str] = {}
+    if former_assignee_ids:
+        former_assignee_names = dict(
+            session.execute(
+                select(User.id, User.display_name).where(
+                    User.id.in_(former_assignee_ids)
                 )
+            ).all()
+        )
+    for assignee_id in former_assignee_ids:
+        counts = task_counts_by_assignee[assignee_id]
+        name = former_assignee_names.get(assignee_id, "Former Member")
+        tasks_by_assignee.append(
+            AssigneeTaskProgress(
+                assignee_id=assignee_id,
+                assignee_name=name,
+                total=counts["total"],
+                todo=counts["todo"],
+                in_progress=counts["in_progress"],
+                done=counts["done"],
+                overdue=counts["overdue"],
             )
+        )
     tasks_by_assignee.sort(key=lambda a: (a.assignee_name.lower(), a.assignee_id))
 
     # 2. Milestones
     milestones: Sequence[Milestone] = session.scalars(
         select(Milestone).where(Milestone.team_id == team.id)
     ).all()
+
+    submissions_by_milestone: dict[UUID, MilestoneSubmission] = {}
+    latest_late_by_submission: dict[UUID, bool] = {}
+    if milestones:
+        submissions = session.scalars(
+            select(MilestoneSubmission).where(
+                MilestoneSubmission.milestone_id.in_(
+                    [milestone.id for milestone in milestones]
+                )
+            )
+        ).all()
+        submissions_by_milestone = {
+            submission.milestone_id: submission for submission in submissions
+        }
+        submission_ids = [submission.id for submission in submissions]
+        if submission_ids:
+            ranked_versions = (
+                select(
+                    SubmissionVersion.submission_id.label("submission_id"),
+                    SubmissionVersion.is_late.label("is_late"),
+                    func.row_number()
+                    .over(
+                        partition_by=SubmissionVersion.submission_id,
+                        order_by=SubmissionVersion.version_number.desc(),
+                    )
+                    .label("version_rank"),
+                )
+                .where(SubmissionVersion.submission_id.in_(submission_ids))
+                .subquery()
+            )
+            latest_rows = session.execute(
+                select(
+                    ranked_versions.c.submission_id,
+                    ranked_versions.c.is_late,
+                ).where(ranked_versions.c.version_rank == 1)
+            ).all()
+            latest_late_by_submission = {
+                submission_id: is_late for submission_id, is_late in latest_rows
+            }
 
     total_milestones = len(milestones)
     ms_scheduled = 0
@@ -273,11 +324,7 @@ def _compute_team_progress(
         elif ds == "overdue":
             ms_overdue += 1
 
-        sub = session.scalar(
-            select(MilestoneSubmission).where(
-                MilestoneSubmission.milestone_id == milestone.id
-            )
-        )
+        sub = submissions_by_milestone.get(milestone.id)
         if sub is None:
             rev_not_submitted += 1
         else:
@@ -288,14 +335,8 @@ def _compute_team_progress(
             elif sub.review_status == "approved":
                 rev_approved += 1
 
-            # Count lateness on the latest submitted version of the milestone
-            latest_version = session.scalar(
-                select(SubmissionVersion)
-                .where(SubmissionVersion.submission_id == sub.id)
-                .order_by(SubmissionVersion.version_number.desc())
-                .limit(1)
-            )
-            if latest_version is not None and latest_version.is_late:
+            # Count lateness on the latest submitted version of the milestone.
+            if latest_late_by_submission.get(sub.id, False):
                 late_submissions_count += 1
 
     # 3. Upcoming deadlines (now_utc <= due_at <= now_utc + 14 days, excluding done)
@@ -321,11 +362,7 @@ def _compute_team_progress(
     for milestone in milestones:
         ms_due = milestone.due_at.astimezone(timezone.utc)
         if now_utc <= ms_due <= max_upcoming_utc:
-            sub = session.scalar(
-                select(MilestoneSubmission).where(
-                    MilestoneSubmission.milestone_id == milestone.id
-                )
-            )
+            sub = submissions_by_milestone.get(milestone.id)
             r_status = sub.review_status if sub is not None else "not_submitted"
             upcoming_candidates.append(
                 UpcomingDeadlineItem(

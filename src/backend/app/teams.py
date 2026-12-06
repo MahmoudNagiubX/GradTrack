@@ -10,6 +10,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.auth import (
+    AUTHENTICATED_ROUTE_RESPONSES,
     CurrentUser,
     require_system_roles,
     require_team_leader,
@@ -29,7 +30,9 @@ from app.schemas import (
 )
 from app.supervisor_assignments import assign_supervisor
 
-router = APIRouter(prefix="/teams", tags=["teams"])
+router = APIRouter(
+    prefix="/teams", tags=["teams"], responses=AUTHENTICATED_ROUTE_RESPONSES
+)
 
 DbSession = Annotated[Session, Depends(get_db_session)]
 Student = Annotated[User, Depends(require_system_roles("student"))]

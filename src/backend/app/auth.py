@@ -23,6 +23,7 @@ from app.database import get_db_session
 from app.models import TeamMembership, User
 from app.schemas import (
     AccessTokenResponse,
+    APIErrorResponse,
     LoginRequest,
     PublicUser,
     RegistrationRequest,
@@ -43,6 +44,24 @@ from app.submission_storage import (
 
 logger = logging.getLogger("gradtrack.auth")
 router = APIRouter(prefix="/auth", tags=["authentication"])
+AUTHENTICATED_ROUTE_RESPONSES = {
+    401: {
+        "model": APIErrorResponse,
+        "description": "Bearer credentials are missing, invalid, or expired",
+    },
+    403: {
+        "model": APIErrorResponse,
+        "description": "The authenticated user is not authorized for this action",
+    },
+    422: {
+        "model": APIErrorResponse,
+        "description": "Request validation failed; submitted values are not echoed",
+    },
+    503: {
+        "model": APIErrorResponse,
+        "description": "Authentication or a required backend dependency is unavailable",
+    },
+}
 _bearer_scheme = HTTPBearer(auto_error=False)
 _SYSTEM_ROLES = frozenset({"student", "supervisor", "coordinator"})
 
@@ -275,13 +294,21 @@ def get_current_user(
 CurrentUser = Annotated[User, Depends(get_current_user)]
 
 
-@router.get("/me", response_model=UserProfileResponse)
+@router.get(
+    "/me",
+    response_model=UserProfileResponse,
+    responses=AUTHENTICATED_ROUTE_RESPONSES,
+)
 def read_current_user(current_user: CurrentUser) -> User:
     """Return only fields approved for the authenticated account."""
     return current_user
 
 
-@router.patch("/me", response_model=UserProfileResponse)
+@router.patch(
+    "/me",
+    response_model=UserProfileResponse,
+    responses=AUTHENTICATED_ROUTE_RESPONSES,
+)
 def update_profile(
     payload: UserProfileUpdateRequest,
     current_user: CurrentUser,
@@ -328,6 +355,40 @@ def update_profile(
     "/me/avatar",
     response_model=UserProfileResponse,
     status_code=status.HTTP_200_OK,
+    openapi_extra={
+        "requestBody": {
+            "required": True,
+            "content": {
+                "multipart/form-data": {
+                    "schema": {
+                        "type": "object",
+                        "required": ["file"],
+                        "properties": {
+                            "file": {
+                                "type": "string",
+                                "format": "binary",
+                                "description": "PNG or JPEG image (2 MiB maximum)",
+                            }
+                        },
+                    }
+                }
+            },
+        }
+    },
+    responses={
+        **AUTHENTICATED_ROUTE_RESPONSES,
+        409: {
+            "model": APIErrorResponse,
+            "description": "Avatar data conflicted with the current account state",
+        },
+        413: {"model": APIErrorResponse, "description": "Upload exceeds the limit"},
+        422: {"model": APIErrorResponse, "description": "Invalid image upload"},
+        500: {"model": APIErrorResponse, "description": "Avatar processing failed"},
+        503: {
+            "model": APIErrorResponse,
+            "description": "Private storage or database is unavailable",
+        },
+    },
 )
 def upload_avatar(
     upload: AvatarUpload,
@@ -357,8 +418,11 @@ def upload_avatar(
             detail="Private file storage is unavailable",
         ) from None
 
-    old_storage_key = current_user.avatar_storage_key
+    old_storage_key: str | None = None
     try:
+        # Serialize replacement and deletion, then read the current key while locked.
+        session.refresh(current_user, with_for_update=True)
+        old_storage_key = current_user.avatar_storage_key
         current_user.avatar_storage_key = staged.storage_key
         session.flush()
         staged.promote()
@@ -405,24 +469,35 @@ def upload_avatar(
     "/me/avatar",
     response_model=UserProfileResponse,
     status_code=status.HTTP_200_OK,
+    responses={
+        **AUTHENTICATED_ROUTE_RESPONSES,
+        503: {
+            "model": APIErrorResponse,
+            "description": "The avatar could not be removed",
+        },
+    },
 )
 def delete_avatar(
     current_user: CurrentUser,
     session: DbSession,
 ) -> User:
     """Clear own avatar with safe, idempotent behavior."""
-    old_key = current_user.avatar_storage_key
-    if old_key is not None:
-        current_user.avatar_storage_key = None
-        try:
+    old_key: str | None = None
+    try:
+        # Read and clear the latest key under the same row lock as replacements.
+        session.refresh(current_user, with_for_update=True)
+        old_key = current_user.avatar_storage_key
+        if old_key is not None:
+            current_user.avatar_storage_key = None
             session.commit()
             session.refresh(current_user)
-        except SQLAlchemyError:
-            session.rollback()
-            raise HTTPException(
-                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-                detail="Avatar could not be deleted",
-            ) from None
+    except SQLAlchemyError:
+        session.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Avatar could not be deleted",
+        ) from None
+    if old_key is not None:
         delete_stored_file(Settings.from_environment().private_upload_dir, old_key)
     return current_user
 
@@ -431,6 +506,7 @@ def delete_avatar(
     "/me/avatar",
     response_class=StreamingResponse,
     responses={
+        **AUTHENTICATED_ROUTE_RESPONSES,
         200: {
             "content": {
                 "image/png": {},
