@@ -546,3 +546,116 @@ def test_end_to_end_student_team_coordinator_supervisor_flow(
         "leader",
         "member",
     }
+
+
+@pytest.mark.parametrize("role", ("supervisor", "coordinator"))
+def test_non_student_roles_cannot_add_team_members(
+    api_client: TestClient, db_session: Session, role: str
+) -> None:
+    leader = _new_user(db_session)
+    actor = _new_user(db_session, role)
+    candidate = _new_user(db_session)
+    team_id = UUID(_create_team(api_client, leader))
+    if role == "supervisor":
+        db_session.add(SupervisorAssignment(team_id=team_id, supervisor_id=actor.id))
+        db_session.flush()
+
+    response = api_client.post(
+        f"/teams/{team_id}/members",
+        headers=_headers(actor),
+        json={"user_id": str(candidate.id)},
+    )
+
+    assert response.status_code == 403
+
+
+def test_student_with_mixed_roles_across_teams_is_scoped_per_team(
+    api_client: TestClient, db_session: Session
+) -> None:
+    leader_a = _new_user(db_session)
+    multi_student = _new_user(db_session)
+    candidate = _new_user(db_session)
+    team_a = UUID(_create_team(api_client, leader_a, "Team Alpha"))
+    team_b = UUID(_create_team(api_client, multi_student, "Team Beta"))
+    db_session.add(
+        TeamMembership(team_id=team_a, user_id=multi_student.id, role="member")
+    )
+    db_session.flush()
+
+    listed = api_client.get("/teams", headers=_headers(multi_student))
+    add_to_member_team = api_client.post(
+        f"/teams/{team_a}/members",
+        headers=_headers(multi_student),
+        json={"user_id": str(candidate.id)},
+    )
+    add_to_led_team = api_client.post(
+        f"/teams/{team_b}/members",
+        headers=_headers(multi_student),
+        json={"user_id": str(candidate.id)},
+    )
+
+    assert {item["id"] for item in listed.json()} == {str(team_a), str(team_b)}
+    assert add_to_member_team.status_code == 403
+    assert add_to_led_team.status_code == 201
+
+
+def test_supervisor_reassignment_revokes_previous_supervisor_access_and_preserves_on_invalid(
+    api_client: TestClient, db_session: Session
+) -> None:
+    coordinator = _new_user(db_session, "coordinator")
+    student = _new_user(db_session)
+    first_supervisor = _new_user(db_session, "supervisor")
+    second_supervisor = _new_user(db_session, "supervisor")
+    inactive_supervisor = _new_user(db_session, "supervisor")
+    inactive_supervisor.is_active = False
+    team_id = UUID(_create_team(api_client, student, "Reassignment Scope Team"))
+
+    first_assign = api_client.put(
+        f"/teams/{team_id}/supervisor",
+        headers=_headers(coordinator),
+        json={"supervisor_id": str(first_supervisor.id)},
+    )
+    assert first_assign.status_code == 200
+    assert (
+        api_client.get(
+            f"/teams/{team_id}", headers=_headers(first_supervisor)
+        ).status_code
+        == 200
+    )
+
+    unknown_target = api_client.put(
+        f"/teams/{team_id}/supervisor",
+        headers=_headers(coordinator),
+        json={"supervisor_id": str(uuid4())},
+    )
+    inactive_target = api_client.put(
+        f"/teams/{team_id}/supervisor",
+        headers=_headers(coordinator),
+        json={"supervisor_id": str(inactive_supervisor.id)},
+    )
+    assert unknown_target.status_code == 422
+    assert inactive_target.status_code == 422
+    assert (
+        db_session.get(SupervisorAssignment, team_id).supervisor_id
+        == first_supervisor.id
+    )
+
+    reassigned = api_client.put(
+        f"/teams/{team_id}/supervisor",
+        headers=_headers(coordinator),
+        json={"supervisor_id": str(second_supervisor.id)},
+    )
+    assert reassigned.status_code == 200
+    assert (
+        api_client.get(
+            f"/teams/{team_id}", headers=_headers(first_supervisor)
+        ).status_code
+        == 404
+    )
+    assert api_client.get("/teams", headers=_headers(first_supervisor)).json() == []
+    assert (
+        api_client.get(
+            f"/teams/{team_id}", headers=_headers(second_supervisor)
+        ).status_code
+        == 200
+    )
