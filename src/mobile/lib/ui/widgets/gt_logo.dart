@@ -217,7 +217,20 @@ class _GtRingSpinnerState extends State<GtRingSpinner>
     _controller = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 1050),
-    )..repeat();
+    );
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (GtMotion.reduceMotion(context)) {
+      if (_controller.isAnimating) {
+        _controller.stop();
+      }
+      _controller.value = 0.0;
+    } else if (!_controller.isAnimating) {
+      _controller.repeat();
+    }
   }
 
   @override

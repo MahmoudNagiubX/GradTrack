@@ -179,7 +179,14 @@ class ApiClient {
       }
       request.headers['Accept'] = 'application/json';
       request.files.add(
-        http.MultipartFile.fromBytes(fieldName, bytes, filename: filename),
+        http.MultipartFile.fromBytes(
+          fieldName,
+          bytes,
+          filename: filename,
+          contentType: contentType != null
+              ? http.MediaType.parse(contentType)
+              : null,
+        ),
       );
       final streamed = await _http
           .send(request)

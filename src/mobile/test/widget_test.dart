@@ -487,6 +487,14 @@ void main() {
       await tester.tap(find.text('Get started'));
       await tester.pumpAndSettle();
 
+      // Completed onboarding routes to canonical Welcome screen first.
+      expect(find.text('I already have an account'), findsOneWidget);
+      expect(find.textContaining('Google'), findsNothing);
+      expect(find.textContaining('OTP'), findsNothing);
+
+      await tester.tap(find.byKey(const Key('welcome_sign_in_button')));
+      await tester.pumpAndSettle();
+
       // Manual auth screen only: no Google or Email OTP.
       expect(find.text('Welcome back to your project.'), findsOneWidget);
       expect(find.textContaining('Google'), findsNothing);
@@ -495,7 +503,7 @@ void main() {
   );
 
   testWidgets(
-    'Manual auth validates 16-char password, signs in, completes task & undoes',
+    'Manual auth accepts an existing long password, completes task & undoes',
     (tester) async {
       tester.view.physicalSize = const Size(412, 915);
       tester.view.devicePixelRatio = 1.0;
@@ -521,26 +529,16 @@ void main() {
       );
       await tester.pumpAndSettle();
 
+      await tester.tap(find.byKey(const Key('welcome_sign_in_button')));
+      await tester.pumpAndSettle();
+
       await tester.enterText(
         find.byKey(const Key('auth_email_field')),
         'mariam.adel@university.edu',
       );
       await tester.enterText(
         find.byKey(const Key('auth_password_field')),
-        'short_pw',
-      );
-      await tester.ensureVisible(find.byKey(const Key('auth_submit_button')));
-      await tester.tap(find.byKey(const Key('auth_submit_button')));
-      await tester.pumpAndSettle();
-
-      expect(
-        find.textContaining('Password must be at least 16 characters'),
-        findsOneWidget,
-      );
-
-      await tester.enterText(
-        find.byKey(const Key('auth_password_field')),
-        'valid_long_passphrase_2026',
+        List.filled(65, '🔐').join(),
       );
       await tester.tap(find.byKey(const Key('auth_submit_button')));
       await tester.pumpAndSettle();

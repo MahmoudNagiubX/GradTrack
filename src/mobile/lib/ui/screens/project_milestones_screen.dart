@@ -11,8 +11,21 @@ import '../widgets/gt_stage_track.dart';
 import '../widgets/gt_states.dart';
 import 'milestone_detail_screen.dart';
 
-/// Project tab: team supervisor status, milestone progress track, and milestones list.
-class ProjectMilestonesScreen extends StatelessWidget {
+enum _MilestoneFilter {
+  all('All'),
+  open('Open'),
+  overdue('Overdue'),
+  inReview('In review'),
+  returned('Returned'),
+  approved('Approved');
+
+  const _MilestoneFilter(this.label);
+  final String label;
+}
+
+/// Project tab: team supervisor status, milestone progress track, search/filters,
+/// and milestones list (`ms_project.dc.html`, `ms_milestones.dc.html`).
+class ProjectMilestonesScreen extends StatefulWidget {
   const ProjectMilestonesScreen({
     super.key,
     required this.session,
@@ -23,11 +36,51 @@ class ProjectMilestonesScreen extends StatelessWidget {
   final WorkspaceController workspace;
 
   @override
+  State<ProjectMilestonesScreen> createState() =>
+      _ProjectMilestonesScreenState();
+}
+
+class _ProjectMilestonesScreenState extends State<ProjectMilestonesScreen> {
+  _MilestoneFilter _filter = _MilestoneFilter.all;
+  bool _showSearch = false;
+  String _searchQuery = '';
+  final _searchController = TextEditingController();
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
+
+  List<Milestone> _applyFilters(List<Milestone> milestones) {
+    final q = _searchQuery.trim().toLowerCase();
+    return milestones
+        .where((m) {
+          final status = widget.workspace.reviewStatusFor(m.id);
+          final matchesFilter = switch (_filter) {
+            _MilestoneFilter.all => true,
+            _MilestoneFilter.open => status != ReviewStatus.approved,
+            _MilestoneFilter.overdue =>
+              m.deadlineStatus == DeadlineStatus.overdue &&
+                  status != ReviewStatus.approved,
+            _MilestoneFilter.inReview => status == ReviewStatus.pendingReview,
+            _MilestoneFilter.returned => status == ReviewStatus.returned,
+            _MilestoneFilter.approved => status == ReviewStatus.approved,
+          };
+          if (!matchesFilter) return false;
+          if (q.isEmpty) return true;
+          return m.name.toLowerCase().contains(q) ||
+              (m.description?.toLowerCase().contains(q) ?? false);
+        })
+        .toList(growable: false);
+  }
+
+  @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
-      listenable: Listenable.merge([session, workspace]),
+      listenable: Listenable.merge([widget.session, widget.workspace]),
       builder: (context, _) {
-        final team = session.selectedTeam;
+        final team = widget.session.selectedTeam;
         if (team == null) {
           return const GtEmptyState(
             title: 'No active team',
@@ -35,24 +88,26 @@ class ProjectMilestonesScreen extends StatelessWidget {
           );
         }
 
-        if (workspace.isLoading && workspace.milestones.isEmpty) {
+        if (widget.workspace.isLoading && widget.workspace.milestones.isEmpty) {
           return const GtLoadingState(message: 'Loading project milestones…');
         }
 
-        if (workspace.errorMessage != null && workspace.milestones.isEmpty) {
+        if (widget.workspace.errorMessage != null &&
+            widget.workspace.milestones.isEmpty) {
           return GtErrorState(
             title: 'Could not load milestones',
-            message: workspace.errorMessage!,
-            onRetry: workspace.refreshAll,
+            message: widget.workspace.errorMessage!,
+            onRetry: widget.workspace.refreshAll,
           );
         }
 
-        final milestones = workspace.milestones;
-        final progress = workspace.progress;
+        final milestones = widget.workspace.milestones;
+        final progress = widget.workspace.progress;
+        final filtered = _applyFilters(milestones);
 
         var currentAssigned = false;
         final nodes = milestones.take(9).map((m) {
-          final status = workspace.reviewStatusFor(m.id);
+          final status = widget.workspace.reviewStatusFor(m.id);
           final done = status == ReviewStatus.approved;
           var current = false;
           if (!done && !currentAssigned) {
@@ -68,21 +123,76 @@ class ProjectMilestonesScreen extends StatelessWidget {
 
         return RefreshIndicator(
           color: GtColors.burgundy,
-          onRefresh: workspace.refreshAll,
+          onRefresh: widget.workspace.refreshAll,
           child: ListView(
             padding: const EdgeInsets.fromLTRB(18, 16, 18, 24),
             children: [
-              Text(
-                'PROJECT MILESTONES',
-                style: GtTheme.body(
-                  size: 11,
-                  weight: FontWeight.w700,
-                  color: GtColors.burgundy,
-                  letterSpacing: 1.3,
-                ),
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'PROJECT MILESTONES',
+                          style: GtTheme.body(
+                            size: 11,
+                            weight: FontWeight.w700,
+                            color: GtColors.burgundy,
+                            letterSpacing: 1.3,
+                          ),
+                        ),
+                        const SizedBox(height: 4),
+                        Text(team.name, style: GtTheme.display(size: 24)),
+                      ],
+                    ),
+                  ),
+                  if (milestones.isNotEmpty)
+                    IconButton(
+                      key: const Key('milestones_search_toggle'),
+                      tooltip: _showSearch
+                          ? 'Close search'
+                          : 'Search milestones',
+                      onPressed: () => setState(() {
+                        _showSearch = !_showSearch;
+                        if (!_showSearch) {
+                          _searchController.clear();
+                          _searchQuery = '';
+                        }
+                      }),
+                      icon: Icon(
+                        _showSearch
+                            ? Icons.search_off_rounded
+                            : Icons.search_rounded,
+                        color: GtColors.burgundy,
+                      ),
+                    ),
+                ],
               ),
-              const SizedBox(height: 4),
-              Text(team.name, style: GtTheme.display(size: 24)),
+              if (_showSearch) ...[
+                const SizedBox(height: 10),
+                TextField(
+                  key: const Key('milestones_search_field'),
+                  controller: _searchController,
+                  onChanged: (value) => setState(() => _searchQuery = value),
+                  decoration: InputDecoration(
+                    hintText: 'Search milestones…',
+                    prefixIcon: const Icon(Icons.search_rounded, size: 20),
+                    suffixIcon: _searchQuery.isEmpty
+                        ? null
+                        : IconButton(
+                            key: const Key('milestones_search_clear'),
+                            tooltip: 'Clear search',
+                            onPressed: () => setState(() {
+                              _searchController.clear();
+                              _searchQuery = '';
+                            }),
+                            icon: const Icon(Icons.close_rounded, size: 18),
+                          ),
+                  ),
+                ),
+              ],
               const SizedBox(height: 8),
               Wrap(
                 spacing: 8,
@@ -106,6 +216,7 @@ class ProjectMilestonesScreen extends StatelessWidget {
                     label: '${team.members.length} members',
                     foreground: GtColors.burgundy,
                     background: GtColors.softBlush,
+                    icon: Icons.groups_outlined,
                   ),
                 ],
               ),
@@ -121,8 +232,11 @@ class ProjectMilestonesScreen extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 6,
+                        alignment: WrapAlignment.spaceBetween,
+                        crossAxisAlignment: WrapCrossAlignment.center,
                         children: [
                           Text(
                             'MILESTONE PROGRESS',
@@ -134,7 +248,7 @@ class ProjectMilestonesScreen extends StatelessWidget {
                             ),
                           ),
                           Text(
-                            '${progress.milestones.approved} of ${progress.milestones.total} approved',
+                            '${progress.milestones.approved} of ${progress.milestones.total} approved · ${progress.overallPercent}%',
                             style: GtTheme.body(
                               size: 13,
                               weight: FontWeight.w700,
@@ -149,6 +263,38 @@ class ProjectMilestonesScreen extends StatelessWidget {
                     ],
                   ),
                 ),
+              if (milestones.isNotEmpty) ...[
+                const SizedBox(height: 14),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: _MilestoneFilter.values
+                      .map((filter) {
+                        final selected = _filter == filter;
+                        return ChoiceChip(
+                          key: Key('milestone_filter_${filter.name}'),
+                          label: Text(filter.label),
+                          selected: selected,
+                          onSelected: (_) => setState(() => _filter = filter),
+                          selectedColor: GtColors.softBlush,
+                          backgroundColor: GtColors.surfaceWhite,
+                          side: BorderSide(
+                            color: selected
+                                ? GtColors.burgundy
+                                : GtColors.cardBorder,
+                          ),
+                          labelStyle: GtTheme.body(
+                            size: 12,
+                            weight: FontWeight.w700,
+                            color: selected
+                                ? GtColors.burgundy
+                                : GtColors.mutedInk,
+                          ),
+                        );
+                      })
+                      .toList(growable: false),
+                ),
+              ],
               const SizedBox(height: 16),
               if (milestones.isEmpty)
                 const GtEmptyState(
@@ -156,11 +302,23 @@ class ProjectMilestonesScreen extends StatelessWidget {
                   title: 'No milestones scheduled',
                   message: 'Your assigned supervisor or programme coordinator creates milestones and deadlines for the team.',
                 )
+              else if (filtered.isEmpty)
+                GtEmptyState(
+                  icon: Icons.filter_alt_off_outlined,
+                  title: 'No matching milestones',
+                  message: 'No milestones match your active search or status filter.',
+                  actionLabel: 'Clear filters',
+                  onAction: () => setState(() {
+                    _filter = _MilestoneFilter.all;
+                    _searchController.clear();
+                    _searchQuery = '';
+                  }),
+                )
               else
-                ...milestones.map((m) {
-                  final status = workspace.reviewStatusFor(m.id);
+                ...filtered.map((m) {
+                  final status = widget.workspace.reviewStatusFor(m.id);
                   final versions =
-                      workspace.submissionsByMilestone[m.id] ?? const [];
+                      widget.workspace.submissionsByMilestone[m.id] ?? const [];
                   return Padding(
                     padding: const EdgeInsets.only(bottom: 12),
                     child: _MilestoneListTile(
@@ -171,8 +329,8 @@ class ProjectMilestonesScreen extends StatelessWidget {
                         Navigator.of(context).push(
                           MaterialPageRoute<void>(
                             builder: (_) => MilestoneDetailScreen(
-                              session: session,
-                              workspace: workspace,
+                              session: widget.session,
+                              workspace: widget.workspace,
                               milestoneId: m.id,
                             ),
                           ),
@@ -227,14 +385,24 @@ class _MilestoneListTile extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Row(
+            Wrap(
+              spacing: 8,
+              runSpacing: 6,
+              crossAxisAlignment: WrapCrossAlignment.center,
               children: [
                 GtStatusChip(
                   label: reviewStatus.label,
                   foreground: fg,
                   background: bg,
+                  icon: switch (reviewStatus) {
+                    ReviewStatus.notSubmitted =>
+                      Icons.radio_button_unchecked_rounded,
+                    ReviewStatus.pendingReview => Icons.hourglass_top_rounded,
+                    ReviewStatus.returned => Icons.feedback_outlined,
+                    ReviewStatus.approved => Icons.verified_outlined,
+                  },
                 ),
-                const Spacer(),
+                if (latestVersion?.isLate ?? false) const GtLateBadge(),
                 Text(
                   milestone.deadlineStatus.label,
                   style: GtTheme.body(
@@ -268,11 +436,15 @@ class _MilestoneListTile extends StatelessWidget {
                   color: GtColors.mutedInk,
                 ),
                 const SizedBox(width: 6),
-                Text(
-                  'Due ${DateFormat('d MMM yyyy · HH:mm').format(milestone.dueAt.toLocal())}',
-                  style: GtTheme.body(size: 12, color: GtColors.mutedInk),
+                Expanded(
+                  child: Text(
+                    'Due ${DateFormat('d MMM yyyy · HH:mm').format(milestone.dueAt.toLocal())}',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: GtTheme.body(size: 12, color: GtColors.mutedInk),
+                  ),
                 ),
-                const Spacer(),
+                const SizedBox(width: 8),
                 if (latestVersion != null)
                   Text(
                     'v${latestVersion!.versionNumber}',

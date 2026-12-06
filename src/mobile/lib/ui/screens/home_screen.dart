@@ -9,6 +9,7 @@ import '../../data/models/task_models.dart';
 import '../../state/session_controller.dart';
 import '../../state/workspace_controller.dart';
 import '../widgets/gt_animations.dart';
+import '../widgets/gt_illustrations.dart';
 import '../widgets/gt_progress_ring.dart';
 import '../widgets/gt_stage_track.dart';
 import '../widgets/gt_states.dart';
@@ -49,7 +50,18 @@ class HomeScreen extends StatelessWidget {
         }
 
         if (workspace.isLoading && workspace.progress == null) {
-          return const GtLoadingState(message: 'Loading project dashboard…');
+          return ListView(
+            padding: const EdgeInsets.fromLTRB(18, 16, 18, 24),
+            children: const [
+              GtSkeletonBox(width: 140, height: 18, borderRadius: 8),
+              SizedBox(height: 16),
+              GtSkeletonCard(lines: 3),
+              SizedBox(height: 16),
+              GtSkeletonCard(lines: 2),
+              SizedBox(height: 16),
+              GtSkeletonCard(lines: 2),
+            ],
+          );
         }
 
         if (workspace.errorMessage != null && workspace.progress == null) {
@@ -144,90 +156,75 @@ class HomeScreen extends StatelessWidget {
               // Hero burgundy progress card
               GtRiseIn(
                 delay: const Duration(milliseconds: 50),
-                child: Container(
-                  decoration: BoxDecoration(
-                    color: GtColors.burgundy,
-                    borderRadius: BorderRadius.circular(24),
-                  ),
-                  clipBehavior: Clip.antiAlias,
-                  child: Stack(
+                child: GtFeatureCard(
+                  borderRadius: 24,
+                  padding: const EdgeInsets.all(20),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      Positioned.fill(
-                        child: CustomPaint(painter: _HeroWavePainter()),
-                      ),
-                      Padding(
-                        padding: const EdgeInsets.all(20),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            Row(
+                      Row(
+                        children: [
+                          GtProgressRing(
+                            progress: progress?.overallRatio ?? 0.0,
+                            centerLabel: '${progress?.overallPercent ?? 0}%',
+                            subLabel: 'OVERALL',
+                            countTarget: progress?.overallPercent ?? 0,
+                          ),
+                          const SizedBox(width: 16),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                GtProgressRing(
-                                  progress: progress?.overallRatio ?? 0.0,
-                                  centerLabel:
-                                      '${progress?.overallPercent ?? 0}%',
-                                  subLabel: 'OVERALL',
-                                  countTarget: progress?.overallPercent ?? 0,
+                                Text(
+                                  'ACTIVE TEAM · ${team.name.toUpperCase()}',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: GtTheme.body(
+                                    size: 11,
+                                    weight: FontWeight.w700,
+                                    color: GtColors.roseText,
+                                    letterSpacing: 1.1,
+                                  ),
                                 ),
-                                const SizedBox(width: 16),
-                                Expanded(
-                                  child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      Text(
-                                        'ACTIVE TEAM · ${team.name.toUpperCase()}',
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: GtTheme.body(
-                                          size: 11,
-                                          weight: FontWeight.w700,
-                                          color: GtColors.roseText,
-                                          letterSpacing: 1.1,
-                                        ),
-                                      ),
-                                      const SizedBox(height: 4),
-                                      Text(
-                                        team.name,
-                                        maxLines: 2,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: GtTheme.display(
-                                          size: 19,
-                                          color: GtColors.surfaceWhite,
-                                          height: 1.2,
-                                        ),
-                                      ),
-                                      const SizedBox(height: 4),
-                                      Text(
-                                        progress == null
-                                            ? 'Loading team metrics…'
-                                            : '${progress.milestones.approved} of ${progress.milestones.total} milestones approved · ${progress.tasks.done}/${progress.tasks.total} tasks done',
-                                        style: GtTheme.body(
-                                          size: 13,
-                                          color: GtColors.roseText,
-                                        ),
-                                      ),
-                                    ],
+                                const SizedBox(height: 4),
+                                Text(
+                                  team.name,
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: GtTheme.display(
+                                    size: 19,
+                                    color: GtColors.surfaceWhite,
+                                    height: 1.2,
+                                  ),
+                                ),
+                                const SizedBox(height: 4),
+                                Text(
+                                  progress == null
+                                      ? 'Loading team metrics…'
+                                      : '${progress.milestones.approved} of ${progress.milestones.total} milestones approved · ${progress.tasks.done}/${progress.tasks.total} tasks done',
+                                  style: GtTheme.body(
+                                    size: 13,
+                                    color: GtColors.roseText,
                                   ),
                                 ),
                               ],
                             ),
-                            const SizedBox(height: 18),
-                            GtStageTrack(
-                              nodes: trackNodes,
-                              onDark: true,
-                              startLabel: milestones.isNotEmpty
-                                  ? milestones.first.name
-                                  : null,
-                              currentLabel: milestones.length > 2
-                                  ? currentMilestoneLabel
-                                  : null,
-                              endLabel: milestones.length > 1
-                                  ? milestones.last.name
-                                  : null,
-                            ),
-                          ],
-                        ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 18),
+                      GtStageTrack(
+                        nodes: trackNodes,
+                        onDark: true,
+                        startLabel: milestones.isNotEmpty
+                            ? milestones.first.name
+                            : null,
+                        currentLabel: milestones.length > 2
+                            ? currentMilestoneLabel
+                            : null,
+                        endLabel: milestones.length > 1
+                            ? milestones.last.name
+                            : null,
                       ),
                     ],
                   ),
@@ -574,6 +571,9 @@ class _NextMilestoneCard extends StatelessWidget {
                   background: milestone.deadlineStatus == DeadlineStatus.overdue
                       ? GtColors.errorBg
                       : GtColors.offWhite,
+                  icon: milestone.deadlineStatus == DeadlineStatus.overdue
+                      ? Icons.error_outline_rounded
+                      : Icons.schedule_rounded,
                 ),
               ],
             ),
@@ -588,6 +588,13 @@ class _NextMilestoneCard extends StatelessWidget {
                   label: reviewStatus.label,
                   foreground: chipFg,
                   background: chipBg,
+                  icon: switch (reviewStatus) {
+                    ReviewStatus.notSubmitted =>
+                      Icons.radio_button_unchecked_rounded,
+                    ReviewStatus.pendingReview => Icons.hourglass_top_rounded,
+                    ReviewStatus.returned => Icons.feedback_outlined,
+                    ReviewStatus.approved => Icons.verified_outlined,
+                  },
                 ),
               ],
             ),
@@ -811,46 +818,4 @@ class _DueSoonTaskTile extends StatelessWidget {
       ),
     );
   }
-}
-
-class _HeroWavePainter extends CustomPainter {
-  @override
-  void paint(Canvas canvas, Size size) {
-    final wave = Path()
-      ..moveTo(-10, size.height * 0.82)
-      ..cubicTo(
-        size.width * 0.22,
-        size.height * 0.62,
-        size.width * 0.38,
-        size.height * 0.98,
-        size.width * 0.62,
-        size.height * 0.74,
-      )
-      ..cubicTo(
-        size.width * 0.84,
-        size.height * 0.52,
-        size.width * 0.96,
-        size.height * 0.56,
-        size.width + 20,
-        size.height * 0.62,
-      );
-    canvas.drawPath(
-      wave,
-      Paint()
-        ..color = GtColors.offWhite.withValues(alpha: 0.14)
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 1.5,
-    );
-    canvas.drawCircle(
-      Offset(size.width * 0.88, size.height * 0.14),
-      76,
-      Paint()
-        ..color = GtColors.offWhite.withValues(alpha: 0.08)
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 1.5,
-    );
-  }
-
-  @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }

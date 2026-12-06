@@ -47,7 +47,7 @@ void main() {
           'detail': [
             {
               'loc': ['body', 'password'],
-              'msg': 'String should have at least 16 characters',
+              'msg': 'String should have at least 8 characters',
               'type': 'string_too_short',
             },
           ],
@@ -56,7 +56,7 @@ void main() {
       expect(err.isValidationError, isTrue);
       expect(
         err.fieldErrors['password'],
-        'String should have at least 16 characters',
+        'String should have at least 8 characters',
       );
     });
   });

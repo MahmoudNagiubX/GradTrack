@@ -112,3 +112,48 @@ class UserProfileUpdate {
     return map;
   }
 }
+
+/// Assisted pre-registration suggestions returned by `POST /auth/university-id/scan`.
+///
+/// Field confidence values represent raw uninterpreted OCR engine evidence only;
+/// students must review and confirm values before registration.
+class UniversityIdOcrResult {
+  const UniversityIdOcrResult({
+    this.suggestedFullName,
+    this.suggestedStudentNumber,
+    this.fullNameConfidence,
+    this.studentNumberConfidence,
+    required this.manualEntryRequired,
+    required this.message,
+  });
+
+  final String? suggestedFullName;
+  final String? suggestedStudentNumber;
+  final double? fullNameConfidence;
+  final double? studentNumberConfidence;
+  final bool manualEntryRequired;
+  final String message;
+
+  bool get hasAnySuggestion =>
+      (suggestedFullName != null && suggestedFullName!.trim().isNotEmpty) ||
+      (suggestedStudentNumber != null &&
+          suggestedStudentNumber!.trim().isNotEmpty);
+
+  factory UniversityIdOcrResult.fromJson(Map<String, dynamic> json) {
+    final rawName = json['suggested_full_name'] as String?;
+    final rawNumber = json['suggested_student_number'] as String?;
+    return UniversityIdOcrResult(
+      suggestedFullName: rawName == null || rawName.trim().isEmpty
+          ? null
+          : rawName.trim(),
+      suggestedStudentNumber: rawNumber == null || rawNumber.trim().isEmpty
+          ? null
+          : rawNumber.trim(),
+      fullNameConfidence: (json['full_name_confidence'] as num?)?.toDouble(),
+      studentNumberConfidence: (json['student_number_confidence'] as num?)
+          ?.toDouble(),
+      manualEntryRequired: (json['manual_entry_required'] as bool?) ?? false,
+      message: (json['message'] as String?)?.trim() ?? '',
+    );
+  }
+}

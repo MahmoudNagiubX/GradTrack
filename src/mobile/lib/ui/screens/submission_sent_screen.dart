@@ -153,6 +153,7 @@ class _SubmissionSentScreenState extends State<SubmissionSentScreen>
                                 label: 'v${v.versionNumber}',
                                 foreground: GtColors.burgundy,
                                 background: GtColors.softBlush,
+                                icon: Icons.layers_outlined,
                               ),
                             ),
                           ),
@@ -183,19 +184,18 @@ class _SubmissionSentScreenState extends State<SubmissionSentScreen>
                             label: 'Timing',
                             child: Align(
                               alignment: Alignment.centerLeft,
-                              child: GtStatusChip(
-                                label: v.isLate ? 'Late' : 'On time',
-                                foreground: v.isLate
-                                    ? GtColors.supportingRed
-                                    : GtColors.statusNavyDeep,
-                                background: v.isLate
-                                    ? GtColors.errorBg
-                                    : GtColors.statusBlueBg,
-                              ),
+                              child: v.isLate
+                                  ? const GtLateBadge()
+                                  : const GtStatusChip(
+                                      label: 'On time',
+                                      foreground: GtColors.statusNavyDeep,
+                                      background: GtColors.statusBlueBg,
+                                      icon: Icons.check_circle_outline_rounded,
+                                    ),
                             ),
                           ),
                           const Divider(),
-                          _ReceiptRow(
+                          const _ReceiptRow(
                             label: 'Status',
                             child: Align(
                               alignment: Alignment.centerLeft,
@@ -203,6 +203,7 @@ class _SubmissionSentScreenState extends State<SubmissionSentScreen>
                                 label: 'Submitted · awaiting review',
                                 foreground: GtColors.statusCobalt,
                                 background: GtColors.statusBlueBg,
+                                icon: Icons.hourglass_top_rounded,
                               ),
                             ),
                           ),

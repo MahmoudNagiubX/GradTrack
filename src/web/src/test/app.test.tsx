@@ -242,13 +242,51 @@ describe('SignInView and role routing', () => {
     expect(screen.queryByText(/otp/i)).not.toBeInTheDocument();
 
     await user.type(screen.getByLabelText(/email address/i), 'sara@university.edu');
-    await user.type(screen.getByLabelText(/^password$/i), 'too-short');
     await user.click(screen.getByRole('button', { name: /^sign in$/i }));
 
     expect(
-      screen.getByText(/password must be between 16 and 128 characters/i),
+      screen.getByText(/password must be between 1 and 128 characters/i),
     ).toBeInTheDocument();
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('allows an eight-character password to reach the backend', async () => {
+    const user = userEvent.setup();
+    const fetchMock = vi.fn<typeof fetch>(async () =>
+      jsonResponse({ detail: 'Email or password is incorrect' }, 401),
+    );
+    const client = new GradTrackApiClient({ baseUrl: '', fetchImpl: fetchMock });
+
+    render(<App apiClient={client} />);
+
+    await user.type(screen.getByLabelText(/email address/i), 'sara@university.edu');
+    await user.type(screen.getByLabelText(/^password$/i), 'G7r!m2Qp');
+    await user.click(screen.getByRole('button', { name: /^sign in$/i }));
+
+    await screen.findByRole('alert');
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    const init = fetchMock.mock.calls[0]?.[1];
+    expect(JSON.parse(String(init?.body))).toMatchObject({ password: 'G7r!m2Qp' });
+  });
+
+  it('measures the login limit in Unicode code points like the API', async () => {
+    const user = userEvent.setup();
+    const password = '🔐'.repeat(65);
+    const fetchMock = vi.fn<typeof fetch>(async () =>
+      jsonResponse({ detail: 'Email or password is incorrect' }, 401),
+    );
+    const client = new GradTrackApiClient({ baseUrl: '', fetchImpl: fetchMock });
+
+    render(<App apiClient={client} />);
+
+    await user.type(screen.getByLabelText(/email address/i), 'sara@university.edu');
+    await user.type(screen.getByLabelText(/^password$/i), password);
+    await user.click(screen.getByRole('button', { name: /^sign in$/i }));
+
+    await screen.findByRole('alert');
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    const init = fetchMock.mock.calls[0]?.[1];
+    expect(JSON.parse(String(init?.body))).toMatchObject({ password });
   });
 
   it('signs in as student, isolates supervisor review controls, and renders dashboard + lifecycle from real milestone records', async () => {

@@ -1,15 +1,16 @@
 import 'dart:typed_data';
 
-import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
 import '../../core/motion/gt_motion.dart';
 import '../../core/network/api_error.dart';
+import '../../core/storage/picked_file_helper.dart';
 import '../../core/theme/gt_colors.dart';
 import '../../core/theme/gt_theme.dart';
 import '../../data/models/milestone_models.dart';
 import '../../data/models/submission_models.dart';
+import '../../data/models/task_models.dart';
 import '../../state/session_controller.dart';
 import '../../state/workspace_controller.dart';
 import '../widgets/gt_animations.dart';
@@ -18,6 +19,7 @@ import '../widgets/gt_logo.dart';
 import '../widgets/gt_stage_track.dart';
 import '../widgets/gt_states.dart';
 import 'submission_sent_screen.dart';
+import 'task_detail_sheet.dart';
 
 /// Milestone detail, version history, supervisor review feedback,
 /// S+11 Milestone Approved seal view, and File / HTTPS Link submission flow.
@@ -27,35 +29,29 @@ class MilestoneDetailScreen extends StatefulWidget {
     required this.session,
     required this.workspace,
     required this.milestoneId,
+    @visibleForTesting this.testPlatformOverride,
   });
 
   final SessionController session;
   final WorkspaceController workspace;
   final String milestoneId;
+  final TargetPlatform? testPlatformOverride;
 
   @override
   State<MilestoneDetailScreen> createState() => _MilestoneDetailScreenState();
 }
 
 class _MilestoneDetailScreenState extends State<MilestoneDetailScreen> {
-  static const int _maxFileBytes = 20 * 1024 * 1024;
-  static const Set<String> _allowedExtensions = <String>{
-    'pdf',
-    'docx',
-    'pptx',
-    'png',
-    'jpg',
-    'jpeg',
-    'zip',
-    'txt',
-  };
-
   bool _useLinkMode = false;
   final _linkController = TextEditingController();
   String? _selectedFileName;
+  String? _selectedFileMediaType;
   Uint8List? _selectedFileBytes;
+  bool _isPickingFile = false;
   bool _isSubmitting = false;
+  String? _downloadingVersionId;
   String? _submitError;
+  String? _downloadError;
   int _shakeTrigger = 0;
   int _approvedReplayKey = 0;
 
@@ -73,41 +69,114 @@ class _MilestoneDetailScreenState extends State<MilestoneDetailScreen> {
   }
 
   Future<void> _pickFile() async {
-    setState(() => _submitError = null);
-    final result = await FilePicker.pickFiles(
-      type: FileType.custom,
-      allowedExtensions: _allowedExtensions.toList(),
-      withData: true,
-    );
-    if (result == null || result.files.isEmpty) return;
-    final picked = result.files.first;
-    final ext = picked.extension?.toLowerCase() ?? '';
-    if (!_allowedExtensions.contains(ext)) {
-      setState(() {
-        _submitError = 'Unsupported file type. Allowed: .pdf, .docx, .pptx, .png, .jpg, .jpeg, .zip, .txt.';
-        _shakeTrigger++;
-      });
-      return;
-    }
-    final bytes = picked.bytes;
-    if (bytes == null || bytes.isEmpty) {
-      setState(() {
-        _submitError = 'Selected file is empty or unreadable.';
-        _shakeTrigger++;
-      });
-      return;
-    }
-    if (bytes.length > _maxFileBytes) {
-      setState(() {
-        _submitError = 'File exceeds the 20 MiB backend limit.';
-        _shakeTrigger++;
-      });
-      return;
-    }
+    if (_isPickingFile || _isSubmitting) return;
     setState(() {
-      _selectedFileName = picked.name;
-      _selectedFileBytes = bytes;
+      _isPickingFile = true;
+      _submitError = null;
     });
+    try {
+      final outcome = await PickedFileHelper.pickBoundedFile(
+        testPlatformOverride: widget.testPlatformOverride,
+      );
+      if (!mounted) return;
+      if (outcome.cancelled) return;
+      if (outcome.pickerFailed) {
+        setState(() {
+          _submitError = 'Unable to open file picker on this device.';
+          _shakeTrigger++;
+        });
+        return;
+      }
+      if (outcome.invalidType) {
+        setState(() {
+          _submitError = 'Unsupported file type. Allowed: .pdf, .docx, .pptx, .png, .jpg, .jpeg, .zip, .txt.';
+          _shakeTrigger++;
+        });
+        return;
+      }
+      if (outcome.tooLarge) {
+        setState(() {
+          _submitError = 'File exceeds the 20 MiB backend limit.';
+          _shakeTrigger++;
+        });
+        return;
+      }
+      if (outcome.unreadable || !outcome.hasFile) {
+        setState(() {
+          _submitError = 'Selected file is empty or unreadable.';
+          _shakeTrigger++;
+        });
+        return;
+      }
+      setState(() {
+        _selectedFileName = outcome.filename;
+        _selectedFileMediaType = outcome.mediaType;
+        _selectedFileBytes = outcome.bytes;
+      });
+    } finally {
+      if (mounted) setState(() => _isPickingFile = false);
+    }
+  }
+
+  Future<void> _downloadVersion({
+    required Milestone milestone,
+    required SubmissionVersion version,
+  }) async {
+    if (version.sourceType != 'file' || _downloadingVersionId != null) return;
+    setState(() {
+      _downloadingVersionId = version.id;
+      _downloadError = null;
+    });
+    try {
+      final bytes = await widget.workspace.downloadSubmissionFile(
+        milestoneId: milestone.id,
+        versionId: version.id,
+      );
+      if (!mounted) return;
+      if (bytes == null) {
+        setState(() {
+          _downloadError = 'Submission file could not be found on the server.';
+        });
+        return;
+      }
+      final filename = version.originalFilename ?? version.displaySource;
+      final mediaType =
+          version.mediaType ??
+          PickedFileHelper.mediaTypeForExtensionOrName(filename) ??
+          'application/octet-stream';
+      await showGtDownloadedFileDialog(
+        context: context,
+        filename: filename,
+        mediaType: mediaType,
+        bytes: bytes,
+        saveDialogTitle: 'Save submission copy',
+      );
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      setState(() => _downloadError = e.message);
+    } finally {
+      if (mounted) setState(() => _downloadingVersionId = null);
+    }
+  }
+
+  Future<void> _openTaskDetail(TaskItem task) async {
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: GtColors.surfaceWhite,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (_) => FractionallySizedBox(
+        heightFactor: 0.9,
+        child: TaskDetailSheet(
+          session: widget.session,
+          workspace: widget.workspace,
+          taskId: task.id,
+          testPlatformOverride: widget.testPlatformOverride,
+        ),
+      ),
+    );
   }
 
   Future<void> _submitDeliverable(Milestone milestone, bool isRevision) async {
@@ -163,6 +232,7 @@ class _MilestoneDetailScreenState extends State<MilestoneDetailScreen> {
       _linkController.clear();
       setState(() {
         _selectedFileName = null;
+        _selectedFileMediaType = null;
         _selectedFileBytes = null;
       });
       await Navigator.of(context).push(
@@ -448,15 +518,14 @@ class _MilestoneDetailScreenState extends State<MilestoneDetailScreen> {
                           label: 'Timing',
                           child: Align(
                             alignment: Alignment.centerLeft,
-                            child: GtStatusChip(
-                              label: latest.isLate ? 'Late' : 'On time',
-                              foreground: latest.isLate
-                                  ? GtColors.supportingRed
-                                  : GtColors.statusNavyDeep,
-                              background: latest.isLate
-                                  ? GtColors.errorBg
-                                  : GtColors.statusBlueBg,
-                            ),
+                            child: latest.isLate
+                                ? const GtLateBadge()
+                                : const GtStatusChip(
+                                    label: 'On time',
+                                    foreground: GtColors.statusNavyDeep,
+                                    background: GtColors.statusBlueBg,
+                                    icon: Icons.check_circle_outline_rounded,
+                                  ),
                           ),
                         ),
                         if (review?.feedback != null &&
@@ -470,9 +539,55 @@ class _MilestoneDetailScreenState extends State<MilestoneDetailScreen> {
                             ),
                           ),
                         ],
+                        const Divider(),
+                        _DetailRow(
+                          label: latest.sourceType == 'file' ? 'File' : 'Link',
+                          child: Row(
+                            children: [
+                              Expanded(
+                                child: Text(
+                                  latest.displaySource,
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: GtTheme.body(
+                                    size: 13,
+                                    weight: FontWeight.w600,
+                                  ),
+                                ),
+                              ),
+                              if (latest.sourceType == 'file')
+                                IconButton(
+                                  key: Key(
+                                    'approved_submission_download_${latest.id}',
+                                  ),
+                                  tooltip: 'Download submission',
+                                  onPressed: _downloadingVersionId != null
+                                      ? null
+                                      : () => _downloadVersion(
+                                          milestone: milestone,
+                                          version: latest,
+                                        ),
+                                  icon: _downloadingVersionId == latest.id
+                                      ? const SizedBox(
+                                          width: 18,
+                                          height: 18,
+                                          child: GtRingSpinner(size: 18),
+                                        )
+                                      : const Icon(
+                                          Icons.download_rounded,
+                                          color: GtColors.burgundy,
+                                        ),
+                                ),
+                            ],
+                          ),
+                        ),
                       ],
                     ),
                   ),
+                  if (_downloadError != null) ...[
+                    const SizedBox(height: 12),
+                    GtErrorBanner(message: _downloadError!),
+                  ],
                   const SizedBox(height: 16),
                   SizedBox(
                     height: 52,
@@ -550,6 +665,14 @@ class _MilestoneDetailScreenState extends State<MilestoneDetailScreen> {
                             : reviewStatus == ReviewStatus.pendingReview
                             ? GtColors.statusBlueBg
                             : GtColors.softBlush,
+                        icon: switch (reviewStatus) {
+                          ReviewStatus.notSubmitted =>
+                            Icons.radio_button_unchecked_rounded,
+                          ReviewStatus.pendingReview =>
+                            Icons.hourglass_top_rounded,
+                          ReviewStatus.returned => Icons.feedback_outlined,
+                          ReviewStatus.approved => Icons.verified_outlined,
+                        },
                       ),
                       GtStatusChip(
                         label: milestone.deadlineStatus.label,
@@ -561,6 +684,9 @@ class _MilestoneDetailScreenState extends State<MilestoneDetailScreen> {
                             milestone.deadlineStatus == DeadlineStatus.overdue
                             ? GtColors.errorBg
                             : GtColors.softDivider,
+                        icon: milestone.deadlineStatus == DeadlineStatus.overdue
+                            ? Icons.error_outline_rounded
+                            : Icons.schedule_rounded,
                       ),
                     ],
                   ),
@@ -729,15 +855,60 @@ class _MilestoneDetailScreenState extends State<MilestoneDetailScreen> {
                         ),
                       )
                     else
-                      OutlinedButton.icon(
-                        key: const Key('submission_pick_file_button'),
-                        onPressed: _isSubmitting ? null : _pickFile,
-                        icon: const Icon(Icons.attach_file_rounded, size: 18),
-                        label: Text(
-                          _selectedFileName ?? 'Choose .pdf, .docx, .pptx, .png, .jpg, .zip, .txt',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
+                      Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          OutlinedButton.icon(
+                            key: const Key('submission_pick_file_button'),
+                            onPressed: _isSubmitting || _isPickingFile
+                                ? null
+                                : _pickFile,
+                            icon: _isPickingFile
+                                ? const GtRingSpinner(size: 16)
+                                : const Icon(
+                                    Icons.attach_file_rounded,
+                                    size: 18,
+                                  ),
+                            label: Text(
+                              _isPickingFile
+                                  ? 'Reading selected file…'
+                                  : (_selectedFileName ??
+                                        'Choose .pdf, .docx, .pptx, .png, .jpg, .zip, .txt'),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                          if (_selectedFileName != null &&
+                              _selectedFileBytes != null) ...[
+                            const SizedBox(height: 8),
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: Text(
+                                    '${PickedFileHelper.formatByteSize(_selectedFileBytes!.length)}${_selectedFileMediaType != null ? ' · $_selectedFileMediaType' : ''}',
+                                    style: GtTheme.body(
+                                      size: 12,
+                                      color: GtColors.mutedInk,
+                                    ),
+                                  ),
+                                ),
+                                TextButton(
+                                  key: const Key(
+                                    'submission_clear_file_button',
+                                  ),
+                                  onPressed: _isSubmitting
+                                      ? null
+                                      : () => setState(() {
+                                          _selectedFileName = null;
+                                          _selectedFileMediaType = null;
+                                          _selectedFileBytes = null;
+                                        }),
+                                  child: const Text('Remove'),
+                                ),
+                              ],
+                            ),
+                          ],
+                        ],
                       ),
                     const SizedBox(height: 16),
                     SizedBox(
@@ -789,6 +960,7 @@ class _MilestoneDetailScreenState extends State<MilestoneDetailScreen> {
               ),
             ],
             const SizedBox(height: 18),
+            ..._buildLinkedTasksSection(milestone),
             Text(
               'SUBMISSION HISTORY',
               style: GtTheme.body(
@@ -799,6 +971,10 @@ class _MilestoneDetailScreenState extends State<MilestoneDetailScreen> {
               ),
             ),
             const SizedBox(height: 10),
+            if (_downloadError != null) ...[
+              GtErrorBanner(message: _downloadError!),
+              const SizedBox(height: 10),
+            ],
             if (versions.isEmpty)
               Container(
                 padding: const EdgeInsets.all(16),
@@ -819,6 +995,12 @@ class _MilestoneDetailScreenState extends State<MilestoneDetailScreen> {
                   child: _VersionTile(
                     version: v,
                     submitterName: widget.workspace.memberName(v.submittedBy),
+                    isDownloading: _downloadingVersionId == v.id,
+                    downloadDisabled: _downloadingVersionId != null,
+                    onDownload: v.sourceType == 'file'
+                        ? () =>
+                              _downloadVersion(milestone: milestone, version: v)
+                        : null,
                   ),
                 ),
               ),
@@ -826,6 +1008,104 @@ class _MilestoneDetailScreenState extends State<MilestoneDetailScreen> {
         ),
       ),
     );
+  }
+
+  List<Widget> _buildLinkedTasksSection(Milestone milestone) {
+    final linkedTasks = widget.workspace.tasks
+        .where((t) => t.milestoneId == milestone.id)
+        .toList(growable: false);
+    if (linkedTasks.isEmpty) return const [];
+    return [
+      Text(
+        'LINKED TASKS (${linkedTasks.length})',
+        style: GtTheme.body(
+          size: 12,
+          weight: FontWeight.w700,
+          color: GtColors.mutedInk,
+          letterSpacing: 1.2,
+        ),
+      ),
+      const SizedBox(height: 10),
+      ...linkedTasks.map(
+        (task) => Padding(
+          padding: const EdgeInsets.only(bottom: 8),
+          child: Material(
+            color: GtColors.surfaceWhite,
+            borderRadius: BorderRadius.circular(16),
+            child: InkWell(
+              key: Key('milestone_linked_task_${task.id}'),
+              borderRadius: BorderRadius.circular(16),
+              onTap: () => _openTaskDetail(task),
+              child: Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 12,
+                ),
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(color: GtColors.cardBorder),
+                ),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            task.title,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: GtTheme.body(
+                              size: 14,
+                              weight: FontWeight.w600,
+                            ),
+                          ),
+                          const SizedBox(height: 4),
+                          Wrap(
+                            spacing: 8,
+                            runSpacing: 4,
+                            crossAxisAlignment: WrapCrossAlignment.center,
+                            children: [
+                              GtStatusChip(
+                                label: task.status.label,
+                                foreground: switch (task.status) {
+                                  TaskStatus.done => GtColors.statusNavy,
+                                  TaskStatus.inProgress =>
+                                    GtColors.statusCobalt,
+                                  TaskStatus.todo => GtColors.mutedInk,
+                                },
+                                background: switch (task.status) {
+                                  TaskStatus.done => GtColors.statusBlueBg,
+                                  TaskStatus.inProgress =>
+                                    GtColors.statusBlueBg,
+                                  TaskStatus.todo => GtColors.softDivider,
+                                },
+                              ),
+                              Text(
+                                widget.workspace.memberName(task.assigneeId),
+                                style: GtTheme.body(
+                                  size: 12,
+                                  color: GtColors.mutedInk,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ],
+                      ),
+                    ),
+                    const Icon(
+                      Icons.chevron_right_rounded,
+                      color: GtColors.mutedInk,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+      const SizedBox(height: 10),
+    ];
   }
 }
 
@@ -874,13 +1154,25 @@ class _ModeTab extends StatelessWidget {
 }
 
 class _VersionTile extends StatelessWidget {
-  const _VersionTile({required this.version, required this.submitterName});
+  const _VersionTile({
+    required this.version,
+    required this.submitterName,
+    this.isDownloading = false,
+    this.downloadDisabled = false,
+    this.onDownload,
+  });
 
   final SubmissionVersion version;
   final String submitterName;
+  final bool isDownloading;
+  final bool downloadDisabled;
+  final VoidCallback? onDownload;
 
   @override
   Widget build(BuildContext context) {
+    final sizeLabel = version.fileSizeBytes != null
+        ? ' · ${PickedFileHelper.formatByteSize(version.fileSizeBytes!)}'
+        : '';
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
@@ -900,37 +1192,66 @@ class _VersionTile extends StatelessWidget {
                 label: 'v${version.versionNumber}',
                 foreground: GtColors.burgundy,
                 background: GtColors.softBlush,
+                icon: Icons.layers_outlined,
               ),
-              GtStatusChip(
-                label: version.isLate ? 'Late' : 'On time',
-                foreground: version.isLate
-                    ? GtColors.supportingRed
-                    : GtColors.statusNavyDeep,
-                background: version.isLate
-                    ? GtColors.errorBg
-                    : GtColors.statusBlueBg,
-              ),
+              if (version.isLate)
+                const GtLateBadge()
+              else
+                const GtStatusChip(
+                  label: 'On time',
+                  foreground: GtColors.statusNavyDeep,
+                  background: GtColors.statusBlueBg,
+                  icon: Icons.check_circle_outline_rounded,
+                ),
               Text(
-                version.reviewStatus.label,
+                '${version.reviewStatus.label} · ${version.receiptCode}',
                 style: GtTheme.body(
                   size: 12,
                   weight: FontWeight.w700,
                   color: GtColors.mutedInk,
+                  tabular: true,
                 ),
               ),
             ],
           ),
           const SizedBox(height: 8),
-          Text(
-            version.displaySource,
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-            style: GtTheme.body(size: 14, weight: FontWeight.w600),
-          ),
-          const SizedBox(height: 4),
-          Text(
-            'Submitted by $submitterName · ${DateFormat('d MMM · HH:mm').format(version.submittedAt.toLocal())}',
-            style: GtTheme.body(size: 12, color: GtColors.mutedInk),
+          Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      '${version.displaySource}$sizeLabel',
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: GtTheme.body(size: 14, weight: FontWeight.w600),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      'Submitted by $submitterName · ${DateFormat('d MMM · HH:mm').format(version.submittedAt.toLocal())}',
+                      style: GtTheme.body(size: 12, color: GtColors.mutedInk),
+                    ),
+                  ],
+                ),
+              ),
+              if (onDownload != null)
+                IconButton(
+                  key: Key('submission_download_${version.id}'),
+                  tooltip: 'Download file',
+                  onPressed: downloadDisabled ? null : onDownload,
+                  icon: isDownloading
+                      ? const SizedBox(
+                          width: 18,
+                          height: 18,
+                          child: GtRingSpinner(size: 18),
+                        )
+                      : const Icon(
+                          Icons.download_rounded,
+                          color: GtColors.burgundy,
+                        ),
+                ),
+            ],
           ),
         ],
       ),

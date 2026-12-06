@@ -47,6 +47,7 @@ class UnsupportedRoleScreen extends StatelessWidget {
                     label: _roleLabel(user?.systemRole),
                     foreground: GtColors.statusNavy,
                     background: GtColors.statusBlueBg,
+                    icon: Icons.admin_panel_settings_outlined,
                   ),
                 ],
               ),
