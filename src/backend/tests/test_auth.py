@@ -475,3 +475,64 @@ def test_team_membership_scope_and_leader_dependency_are_team_specific(
         )
 
     assert denied.value.status_code == 403
+
+
+def test_registration_and_login_enforce_128_character_password_limit(
+    api_client: TestClient, db_session: Session
+) -> None:
+    max_password = "P" * 128
+    too_long_password = "P" * 129
+    payload = _registration_payload()
+    rejected_payload = _registration_payload()
+    rejected_payload["password"] = too_long_password
+
+    rejected = api_client.post("/auth/register", json=rejected_payload)
+    registered = api_client.post("/auth/register", json=payload)
+
+    legacy_user = User(
+        email="legacy.max-password@example.com",
+        password_hash=security.hash_password(max_password),
+        display_name="Synthetic Legacy Student",
+        system_role="student",
+    )
+    db_session.add(legacy_user)
+    db_session.flush()
+    login_ok = api_client.post(
+        "/auth/login",
+        json={"email": legacy_user.email, "password": max_password},
+    )
+    login_too_long = api_client.post(
+        "/auth/login",
+        json={"email": legacy_user.email, "password": too_long_password},
+    )
+
+    assert rejected.status_code == 422
+    assert too_long_password not in rejected.text
+    assert registered.status_code == 201
+    assert login_ok.status_code == 200
+    assert login_too_long.status_code == 422
+
+
+def test_login_normalizes_email_and_rejects_below_minimum_length_password(
+    api_client: TestClient,
+) -> None:
+    payload = _registration_payload(email="Mixed.Case@Example.com")
+    registered = api_client.post("/auth/register", json=payload)
+
+    normalized_login = api_client.post(
+        "/auth/login",
+        json={"email": "  MIXED.CASE@example.COM  ", "password": payload["password"]},
+    )
+    empty_password_login = api_client.post(
+        "/auth/login",
+        json={"email": payload["email"], "password": ""},
+    )
+    short_password_login = api_client.post(
+        "/auth/login",
+        json={"email": payload["email"], "password": "short"},
+    )
+
+    assert registered.status_code == 201
+    assert normalized_login.status_code == 200
+    assert empty_password_login.status_code == 422
+    assert short_password_login.status_code == 401
