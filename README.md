@@ -102,7 +102,9 @@ If the executable is not on `PATH`, set `GRADTRACK_TESSERACT_CMD` to its absolut
 
 Send the login token in `Authorization: Bearer <access_token>` when calling `/auth/me`. Password hashes and plaintext passwords are never included in response schemas. Unknown accounts and wrong passwords use the same generic login error. A disabled account cannot log in or use a previously issued token. The shared auth module also provides server-side system-role and team-membership/leader dependencies for protected routes; no public supervisor/coordinator provisioning or role-elevation endpoint exists. Privileged-role accounts are created only by synthetic database fixtures in tests.
 
-Passwords must contain 16â€“128 Unicode characters. The API accepts passphrases of 64 or more characters, Unicode, and spaces, and preserves password input exactly without trimming or truncating it. No uppercase/lowercase/digit/symbol combination is required. No reliable offline compromised-password blocklist is present in this repository, so GT-53 does not add one or introduce another dependency.
+New registrations require exactly eight Unicode characters. A compact case-insensitive denylist rejects a small set of common eight-character passwords; it is not a comprehensive compromised-password database. Registration and login preserve password input exactly without trimming or truncating it. Login accepts 1–128 characters so existing accounts with longer passwords remain usable. Argon2id hashing is unchanged.
+
+The eight-character registration limit is a Product Owner constraint and materially reduces password entropy compared with longer passphrases. Students should choose a unique password that they do not reuse elsewhere. Failed logins are throttled at 10 attempts per client IP per rolling 60 seconds and return HTTP 429 with `Retry-After`. This limiter is process-local; production deployments with multiple workers or instances must also apply a shared rate limit at the trusted reverse proxy or gateway. The API does not trust arbitrary `X-Forwarded-For` headers for this limit.
 
 ### Team and supervisor APIs
 
@@ -521,8 +523,8 @@ $env:GRADTRACK_DATABASE_URL = "postgresql+psycopg://gradtrack:gradtrack@localhos
 .\.venv\Scripts\python.exe -m pytest -m "not postgresql"
 .\.venv\Scripts\python.exe -m pytest
 .\.venv\Scripts\python.exe -m pip check
-.\.venv\Scripts\ruff.exe check app tests migrations
-.\.venv\Scripts\ruff.exe format --check app tests migrations
+.\.venv\Scripts\ruff.exe check app tests migrations ..\..\features
+.\.venv\Scripts\ruff.exe format --check app tests migrations ..\..\features
 ```
 
 On macOS or Linux, use:
@@ -532,10 +534,39 @@ export GRADTRACK_DATABASE_URL="postgresql+psycopg://gradtrack:gradtrack@localhos
 .venv/bin/python -m pytest -m "not postgresql"
 .venv/bin/python -m pytest
 .venv/bin/python -m pip check
-.venv/bin/ruff check app tests migrations
-.venv/bin/ruff format --check app tests migrations
+.venv/bin/ruff check app tests migrations ../../features
+.venv/bin/ruff format --check app tests migrations ../../features
 ```
 
 The auth and milestone-rule unit tests run without PostgreSQL. The full suite, including registration, login, token, disabled-user, team and milestone authorization, timezone persistence, database-constraint, and migration integration tests, requires the dedicated `gradtrack_test` PostgreSQL database. CI uses a separate ephemeral PostgreSQL 16 service and a synthetic auth secret.
 
-GitHub Actions runs the backend tests and lint/format checks on pushes and pull requests targeting `develop` or `main`, using an ephemeral PostgreSQL 16 service and retaining repository structure validation.
+The repository-level executable HTTP acceptance scenarios are in `features/backend_acceptance.feature`. They use Behave and synthetic accounts against a running FastAPI instance backed by PostgreSQL. Install their tools into the backend environment from the repository root with `python -m pip install -r requirements-acceptance.txt`, start the migrated API with a synthetic auth key and private upload directory, then run from the repository root:
+
+```powershell
+python -m behave features --format progress
+```
+
+The scenarios exercise registration/login and profile edits, team creation and membership, task completion, on-time and late milestone submissions, revision and review permissions, private file downloads, focus-session lifecycle, and notification read receipts. They are automated integration tests, not user research.
+
+Frontend checks run from their respective directories:
+
+```powershell
+cd src/mobile
+flutter pub get
+dart format --output=none --set-exit-if-changed lib test
+flutter analyze
+flutter test --coverage
+python tool/check_coverage.py
+flutter build apk --debug
+```
+
+```powershell
+cd src/web
+npm ci
+npm audit --audit-level=moderate
+npm run lint
+npm test -- --run --coverage
+npm run build
+```
+
+GitHub Actions runs separate backend, Flutter, React and repository checks for pushes to and pull requests targeting `develop` or `main`. Backend CI uses an ephemeral PostgreSQL 16 service and runs the executable HTTP acceptance scenarios. Flutter and React jobs retain coverage artifacts; their coverage gates are maintained in `src/mobile/tool/check_coverage.py` and `src/web/vite.config.ts`.

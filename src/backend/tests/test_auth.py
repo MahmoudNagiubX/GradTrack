@@ -8,6 +8,7 @@ from datetime import UTC, datetime, timedelta
 from typing import Literal
 from uuid import UUID, uuid4
 
+import app.auth as auth
 import jwt
 import pytest
 from app import security
@@ -40,11 +41,16 @@ def api_client(db_session: Session) -> Generator[TestClient, None, None]:
         app.dependency_overrides.clear()
 
 
+@pytest.fixture(autouse=True)
+def isolate_login_rate_limiter(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(auth, "_login_failure_limiter", auth._LoginFailureLimiter())
+
+
 def _registration_payload(**overrides: object) -> dict[str, object]:
     return {
         "email": f"{uuid4().hex}@example.com",
         "display_name": "Synthetic Student",
-        "password": "Synthetic!Passphrase2026",
+        "password": "G7r!m2Qp",
         **overrides,
     }
 
@@ -147,9 +153,10 @@ def test_registration_rejects_weak_password(api_client: TestClient) -> None:
     assert response.status_code == 422
 
 
-def test_registration_rejects_15_character_password(api_client: TestClient) -> None:
-    password = "x" * 15
-
+@pytest.mark.parametrize("password", ("Short7!", "LongPass9"))
+def test_registration_rejects_passwords_not_exactly_eight_characters(
+    api_client: TestClient, password: str
+) -> None:
     response = api_client.post(
         "/auth/register", json=_registration_payload(password=password)
     )
@@ -158,10 +165,10 @@ def test_registration_rejects_15_character_password(api_client: TestClient) -> N
     assert password not in response.text
 
 
-def test_registration_and_login_accept_16_character_password(
+def test_registration_and_login_accept_exactly_eight_character_password(
     api_client: TestClient,
 ) -> None:
-    payload = _registration_payload(password="x" * 16)
+    payload = _registration_payload(password="S7!udent")
 
     registered = api_client.post("/auth/register", json=payload)
     login = api_client.post(
@@ -173,12 +180,24 @@ def test_registration_and_login_accept_16_character_password(
     assert login.status_code == 200
 
 
-def test_registration_and_login_preserve_long_unicode_passphrase(
+def test_registration_rejects_common_password_without_echoing_it(
     api_client: TestClient,
 ) -> None:
-    password = f"  {'あいことば ' * 11}  "
-    payload = _registration_payload(password=password)
+    password = "PASSWORD"
+    response = api_client.post(
+        "/auth/register", json=_registration_payload(password=password)
+    )
 
+    assert response.status_code == 422
+    assert password not in response.text
+    assert "less common" in response.text
+
+
+def test_registration_preserves_exact_eight_unicode_characters(
+    api_client: TestClient,
+) -> None:
+    password = "  界界界界界 "
+    payload = _registration_payload(password=password)
     registered = api_client.post("/auth/register", json=payload)
     exact_login = api_client.post(
         "/auth/login",
@@ -192,6 +211,77 @@ def test_registration_and_login_preserve_long_unicode_passphrase(
     assert registered.status_code == 201
     assert exact_login.status_code == 200
     assert trimmed_login.status_code == 401
+
+
+def test_existing_long_password_still_logs_in_without_trimming(
+    api_client: TestClient, db_session: Session
+) -> None:
+    password = f"  {'あいことば ' * 11}  "
+    user = User(
+        email="legacy.synthetic@example.com",
+        password_hash=security.hash_password(password),
+        display_name="Synthetic Legacy Student",
+        system_role="student",
+    )
+    db_session.add(user)
+    db_session.flush()
+
+    exact_login = api_client.post(
+        "/auth/login",
+        json={"email": user.email, "password": password},
+    )
+    trimmed_login = api_client.post(
+        "/auth/login",
+        json={"email": user.email, "password": password.strip()},
+    )
+
+    assert exact_login.status_code == 200
+    assert trimmed_login.status_code == 401
+
+
+def test_login_rate_limiter_returns_retry_after_after_repeated_failures(
+    api_client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(auth.security, "verify_password", lambda *_: False)
+
+    for _ in range(auth._LOGIN_FAILURE_MAX_ATTEMPTS):
+        response = api_client.post(
+            "/auth/login",
+            json={"email": "unknown.synthetic@example.com", "password": "Wrong!8x"},
+        )
+        assert response.status_code == 401
+
+    limited = api_client.post(
+        "/auth/login",
+        json={"email": "another.synthetic@example.com", "password": "Wrong!8x"},
+    )
+
+    assert limited.status_code == 429
+    assert limited.headers["retry-after"] == "60"
+    assert limited.json() == {"detail": "Too many sign-in attempts. Try again shortly."}
+
+
+def test_login_rate_limiter_expires_and_bounds_client_buckets() -> None:
+    now = [0.0]
+    limiter = auth._LoginFailureLimiter(
+        max_attempts=2,
+        window_seconds=30,
+        max_clients=1,
+        clock=lambda: now[0],
+    )
+    limiter.record_failure("client-one")
+    limiter.record_failure("client-one")
+    assert limiter.retry_after("client-one") == 30
+
+    now[0] = 29.1
+    assert limiter.retry_after("client-one") == 1
+    now[0] = 30
+    assert limiter.retry_after("client-one") == 0
+
+    limiter.record_failure("client-one")
+    limiter.record_failure("client-one")
+    limiter.record_failure("client-two")
+    assert limiter.retry_after("client-one") == 0
 
 
 def test_login_returns_bearer_token_and_me_exposes_only_public_fields(
@@ -388,23 +478,32 @@ def test_team_membership_scope_and_leader_dependency_are_team_specific(
 
 
 def test_registration_and_login_enforce_128_character_password_limit(
-    api_client: TestClient,
+    api_client: TestClient, db_session: Session
 ) -> None:
     max_password = "P" * 128
     too_long_password = "P" * 129
-    payload = _registration_payload(password=max_password)
+    payload = _registration_payload()
+    rejected_payload = _registration_payload()
+    rejected_payload["password"] = too_long_password
 
-    rejected = api_client.post(
-        "/auth/register", json=_registration_payload(password=too_long_password)
-    )
+    rejected = api_client.post("/auth/register", json=rejected_payload)
     registered = api_client.post("/auth/register", json=payload)
+
+    legacy_user = User(
+        email="legacy.max-password@example.com",
+        password_hash=security.hash_password(max_password),
+        display_name="Synthetic Legacy Student",
+        system_role="student",
+    )
+    db_session.add(legacy_user)
+    db_session.flush()
     login_ok = api_client.post(
         "/auth/login",
-        json={"email": payload["email"], "password": max_password},
+        json={"email": legacy_user.email, "password": max_password},
     )
     login_too_long = api_client.post(
         "/auth/login",
-        json={"email": payload["email"], "password": too_long_password},
+        json={"email": legacy_user.email, "password": too_long_password},
     )
 
     assert rejected.status_code == 422
@@ -424,6 +523,10 @@ def test_login_normalizes_email_and_rejects_below_minimum_length_password(
         "/auth/login",
         json={"email": "  MIXED.CASE@example.COM  ", "password": payload["password"]},
     )
+    empty_password_login = api_client.post(
+        "/auth/login",
+        json={"email": payload["email"], "password": ""},
+    )
     short_password_login = api_client.post(
         "/auth/login",
         json={"email": payload["email"], "password": "short"},
@@ -431,4 +534,5 @@ def test_login_normalizes_email_and_rejects_below_minimum_length_password(
 
     assert registered.status_code == 201
     assert normalized_login.status_code == 200
-    assert short_password_login.status_code == 422
+    assert empty_password_login.status_code == 422
+    assert short_password_login.status_code == 401

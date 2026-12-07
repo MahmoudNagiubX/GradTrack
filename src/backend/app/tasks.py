@@ -15,7 +15,11 @@ from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.orm import Session
 from starlette.background import BackgroundTask
 
-from app.auth import CurrentUser, get_current_team_membership
+from app.auth import (
+    AUTHENTICATED_ROUTE_RESPONSES,
+    CurrentUser,
+    get_current_team_membership,
+)
 from app.config import Settings
 from app.database import get_db_session
 from app.models import (
@@ -54,7 +58,11 @@ from app.submission_storage import (
 from app.teams import get_visible_team
 
 logger = logging.getLogger("gradtrack.tasks")
-router = APIRouter(prefix="/teams/{team_id}/tasks", tags=["tasks"])
+router = APIRouter(
+    prefix="/teams/{team_id}/tasks",
+    tags=["tasks"],
+    responses=AUTHENTICATED_ROUTE_RESPONSES,
+)
 
 DbSession = Annotated[Session, Depends(get_db_session)]
 

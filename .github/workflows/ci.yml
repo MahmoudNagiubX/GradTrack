@@ -22,6 +22,7 @@ jobs:
           test -d src/backend
           test -d tests
           test -d features
+          test -f features/milestone_business_rules.feature
           test -d docs/project
           test -f README.md
 
@@ -48,6 +49,7 @@ jobs:
     env:
       GRADTRACK_DATABASE_URL: postgresql+psycopg://gradtrack_test:gradtrack_test@localhost:5432/gradtrack_test
       GRADTRACK_AUTH_SECRET_KEY: synthetic-only-gradtrack-auth-test-key-32-bytes-minimum
+      GRADTRACK_PRIVATE_UPLOAD_DIR: /tmp/gradtrack-acceptance-private
     defaults:
       run:
         working-directory: src/backend
@@ -63,6 +65,9 @@ jobs:
 
       - name: Install backend dependencies
         run: python -m pip install -r requirements.txt
+
+      - name: Install acceptance and coverage test tools
+        run: python -m pip install -r ../../requirements-acceptance.txt
 
       - name: Install Tesseract English language pack
         run: |
@@ -80,9 +85,134 @@ jobs:
         run: python -m alembic upgrade head
 
       - name: Run backend tests
-        run: python -m pytest
+        run: python -m pytest --cov=app --cov-branch --cov-report=term-missing --cov-fail-under=80
 
       - name: Run backend lint and formatting checks
         run: |
-          ruff check app tests migrations
-          ruff format --check app tests migrations
+          ruff check app tests migrations ../../features
+          ruff format --check app tests migrations ../../features
+
+      - name: Start PostgreSQL-backed API for Gherkin scenarios
+        run: |
+          mkdir -p "$GRADTRACK_PRIVATE_UPLOAD_DIR"
+          chmod 700 "$GRADTRACK_PRIVATE_UPLOAD_DIR"
+          nohup python -m uvicorn app.main:app --host 127.0.0.1 --port 8000 --log-level warning >/tmp/gradtrack-acceptance-api.log 2>&1 &
+          echo $! >/tmp/gradtrack-acceptance-api.pid
+          for attempt in $(seq 1 30); do
+            if curl --fail --silent http://127.0.0.1:8000/health >/dev/null; then
+              exit 0
+            fi
+            sleep 1
+          done
+          cat /tmp/gradtrack-acceptance-api.log
+          exit 1
+
+      - name: Run executable Gherkin acceptance scenarios
+        run: python -m behave ../../features --format progress
+
+      - name: Stop acceptance API and remove synthetic private uploads
+        if: always()
+        run: |
+          if [ -f /tmp/gradtrack-acceptance-api.pid ]; then
+            kill "$(cat /tmp/gradtrack-acceptance-api.pid)" 2>/dev/null || true
+          fi
+          rm -rf "$GRADTRACK_PRIVATE_UPLOAD_DIR"
+
+  flutter-checks:
+    name: Flutter validation
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up stable Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          # Keep CI aligned with the validated project SDK. Flutter 3.50 currently
+          # marks package:flutter/material.dart deprecated across the app.
+          flutter-version: 3.47.2
+          channel: stable
+          cache: true
+          cache-key: flutter-${{ runner.os }}-${{ hashFiles('src/mobile/pubspec.lock') }}
+
+      - name: Install Flutter dependencies
+        working-directory: src/mobile
+        run: flutter pub get
+
+      - name: Verify Dart formatting
+        working-directory: src/mobile
+        run: dart format --output=none --set-exit-if-changed lib test
+
+      - name: Analyze Flutter application
+        working-directory: src/mobile
+        run: flutter analyze
+
+      - name: Run Flutter tests with coverage
+        working-directory: src/mobile
+        run: flutter test --coverage
+
+      - name: Enforce mobile coverage floors
+        working-directory: src/mobile
+        run: python tool/check_coverage.py
+
+      - name: Build Android debug APK
+        working-directory: src/mobile
+        run: flutter build apk --debug
+
+      - name: Upload Android debug APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: gradtrack-android-debug-apk
+          path: src/mobile/build/app/outputs/flutter-apk/app-debug.apk
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Upload Flutter coverage report
+        uses: actions/upload-artifact@v4
+        with:
+          name: gradtrack-flutter-coverage
+          path: src/mobile/coverage/lcov.info
+          if-no-files-found: error
+          retention-days: 14
+
+  react-checks:
+    name: React validation
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up supported Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: src/web/package-lock.json
+
+      - name: Install web dependencies
+        working-directory: src/web
+        run: npm ci
+
+      - name: Audit web dependencies
+        working-directory: src/web
+        run: npm audit --audit-level=moderate
+
+      - name: Lint React application
+        working-directory: src/web
+        run: npm run lint
+
+      - name: Run React tests with coverage
+        working-directory: src/web
+        run: npm test -- --run --coverage
+
+      - name: Build React application
+        working-directory: src/web
+        run: npm run build
+
+      - name: Upload React coverage report
+        uses: actions/upload-artifact@v4
+        with:
+          name: gradtrack-react-coverage
+          path: src/web/coverage/lcov.info
+          if-no-files-found: error
+          retention-days: 14

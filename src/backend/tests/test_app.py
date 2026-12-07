@@ -3,10 +3,12 @@ import logging
 from datetime import UTC, datetime
 from uuid import UUID
 
+import app.auth as auth
 import app.main as main
 import app.submissions as submissions
 import pytest
 from app.main import app
+from app.models import User
 from app.schemas import SubmissionVersionResponse
 from app.submissions import get_submission_writer_access
 from fastapi import HTTPException
@@ -67,6 +69,27 @@ def test_submission_url_validation_does_not_echo_embedded_credentials(
     assert "input" not in response.text
 
 
+def test_team_path_validation_does_not_echo_submitted_path_value() -> None:
+    user = User(
+        id=UUID("00000000-0000-0000-0000-000000000001"),
+        email="synthetic@example.test",
+        password_hash="synthetic-only-hash",
+        display_name="Synthetic Student",
+        system_role="student",
+        is_active=True,
+    )
+    submitted_path_value = "synthetic-private-team-value"
+    app.dependency_overrides[auth.get_current_user] = lambda: user
+    try:
+        response = client.get(f"/teams/{submitted_path_value}")
+    finally:
+        app.dependency_overrides.clear()
+
+    assert response.status_code == 422
+    assert submitted_path_value not in response.text
+    assert "input" not in response.text
+
+
 def test_submission_openapi_describes_json_and_multipart_routes() -> None:
     paths = app.openapi()["paths"]
     link_request = paths["/teams/{team_id}/milestones/{milestone_id}/submissions/link"][
@@ -85,6 +108,37 @@ def test_submission_openapi_describes_json_and_multipart_routes() -> None:
         "format": "binary",
     }
     assert not any("approve" in path or "return" in path for path in paths)
+
+
+def test_openapi_describes_avatar_ocr_health_and_meeting_error_contracts() -> None:
+    paths = app.openapi()["paths"]
+    registration = paths["/auth/register"]["post"]
+    login = paths["/auth/login"]["post"]
+    schemas = app.openapi()["components"]["schemas"]
+    registration_password = schemas["RegistrationRequest"]["properties"]["password"]
+    login_password = schemas["LoginRequest"]["properties"]["password"]
+    assert registration_password["minLength"] == registration_password["maxLength"] == 8
+    assert login_password["minLength"] == 1
+    assert login_password["maxLength"] == 128
+    assert "422" in registration["responses"]
+    assert "429" in login["responses"]
+
+    avatar = paths["/auth/me/avatar"]["post"]
+    avatar_request = avatar["requestBody"]["content"]["multipart/form-data"]["schema"]
+    assert avatar_request["required"] == ["file"]
+    assert avatar_request["properties"]["file"]["format"] == "binary"
+    assert {"401", "409", "413", "422", "500", "503"}.issubset(avatar["responses"])
+
+    ocr = paths["/auth/university-id/scan"]["post"]
+    assert {"413", "422", "503", "504"}.issubset(ocr["responses"])
+    assert "503" in paths["/health/database"]["get"]["responses"]
+    meeting_create = paths["/teams/{team_id}/meetings"]["post"]
+    assert {"401", "409", "422", "503"}.issubset(meeting_create["responses"])
+
+    documented_error = meeting_create["responses"]["409"]["content"][
+        "application/json"
+    ]["schema"]
+    assert documented_error["$ref"].endswith("/APIErrorResponse")
 
 
 def test_file_route_parses_one_multipart_file_and_rejects_extra_parts(

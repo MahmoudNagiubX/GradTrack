@@ -205,7 +205,7 @@ def test_coordinator_and_current_supervisor_can_create_and_edit_milestones(
 def test_cross_phase_auth_team_and_milestone_flow_enforces_current_scope(
     api_client: TestClient, db_session: Session
 ) -> None:
-    student_password = "synthetic-student-password"
+    student_password = "M1lead!8"
     student_email = f"{uuid4().hex}@example.com"
     registration = api_client.post(
         "/auth/register",
@@ -231,7 +231,7 @@ def test_cross_phase_auth_team_and_milestone_flow_enforces_current_scope(
     assert team_response.status_code == 201
     team_id = team_response.json()["id"]
 
-    member_password = "synthetic-member-password"
+    member_password = "M1mem!b8"
     member_email = f"{uuid4().hex}@example.com"
     member_registration = api_client.post(
         "/auth/register",

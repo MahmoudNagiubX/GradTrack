@@ -15,6 +15,54 @@ from pydantic import (
     model_validator,
 )
 
+# A compact, case-insensitive denylist for common eight-character choices. This
+# is an additional guard, not a compromised-password database.
+_COMMON_REGISTRATION_PASSWORDS = frozenset(
+    {
+        "12345678",
+        "11111111",
+        "00000000",
+        "87654321",
+        "password",
+        "passw0rd",
+        "qwerty12",
+        "qwertyui",
+        "1qaz2wsx",
+        "iloveyou",
+        "sunshine",
+        "football",
+        "trustno1",
+        "admin123",
+        "welcome1",
+        "monkey12",
+        "dragon12",
+        "abc12345",
+        "abcd1234",
+        "1234abcd",
+        "asdf1234",
+        "asdfghjk",
+        "zaq12wsx",
+        "letmein!",
+        "whatever",
+        "michael1",
+        "mustang1",
+    }
+)
+
+
+class APIValidationIssue(BaseModel):
+    """One sanitized Pydantic request-validation issue."""
+
+    loc: list[str | int]
+    msg: str
+    type: str
+
+
+class APIErrorResponse(BaseModel):
+    """Stable API error body without submitted values or internal details."""
+
+    detail: str | list[APIValidationIssue]
+
 
 class RegistrationRequest(BaseModel):
     """Validated student registration fields; role is intentionally excluded."""
@@ -22,13 +70,20 @@ class RegistrationRequest(BaseModel):
     email: EmailStr = Field(max_length=320)
     display_name: Annotated[str, StringConstraints(min_length=1, max_length=160)]
     student_number: Annotated[str, StringConstraints(max_length=40)] | None = None
-    password: Annotated[str, StringConstraints(min_length=16, max_length=128)]
+    password: Annotated[str, StringConstraints(min_length=8, max_length=8)]
 
     @field_validator("email", mode="before")
     @classmethod
     def normalize_email(cls, value: object) -> object:
         if isinstance(value, str):
             return value.strip().casefold()
+        return value
+
+    @field_validator("password")
+    @classmethod
+    def reject_common_password(cls, value: str) -> str:
+        if value.casefold() in _COMMON_REGISTRATION_PASSWORDS:
+            raise ValueError("Choose a less common 8-character password")
         return value
 
     @field_validator("display_name", mode="before")
@@ -59,7 +114,9 @@ class LoginRequest(BaseModel):
     """JSON credentials submitted to the manual login endpoint."""
 
     email: EmailStr = Field(max_length=320)
-    password: Annotated[str, StringConstraints(min_length=16, max_length=128)]
+    # Login keeps the former upper bound and accepts shorter new-account
+    # credentials while preserving existing accounts with longer passphrases.
+    password: Annotated[str, StringConstraints(min_length=1, max_length=128)]
 
     @field_validator("email", mode="before")
     @classmethod

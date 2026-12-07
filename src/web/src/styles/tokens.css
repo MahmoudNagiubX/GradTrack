@@ -1,0 +1,37 @@
+:root {
+  --gt-burgundy: #a60405;
+  --gt-red-hover: #9c0000;
+  --gt-crimson: #e01e3c;
+  --gt-deep-burgundy: #5e0a12;
+
+  --gt-off-white: #f5eceb;
+  --gt-blush: #f9e6e4;
+  --gt-divider: #f0e3e2;
+  --gt-border: #e6d8d7;
+  --gt-border-muted: #c9b4b3;
+  --gt-rose-text: #f6d9da;
+  --gt-rose-ink: #7a343a;
+  --gt-error-bg: #fbe8e8;
+
+  --gt-ink: #35161b;
+  --gt-muted-ink: #765e60;
+  --gt-outline: #8c6e72;
+  --gt-white: #ffffff;
+
+  /* Status-only blues (never used for the GradTrack logo mark). */
+  --gt-navy: #001f5b;
+  --gt-navy-deep: #043873;
+  --gt-cobalt: #0d4abc;
+  --gt-blue-bg: #e9effa;
+  --gt-cornflower: #6495ed;
+
+  --gt-font-body: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --gt-font-display: 'Manrope', 'Inter', system-ui, sans-serif;
+
+  --gt-ease-standard: cubic-bezier(0.2, 0.7, 0.2, 1);
+  --gt-ease-draw: cubic-bezier(0.65, 0, 0.35, 1);
+  --gt-ease-settle: cubic-bezier(0.3, 1.4, 0.6, 1);
+
+  --gt-shadow-card: 0 8px 24px rgba(53, 22, 27, 0.08);
+  --gt-shadow-dialog: 0 24px 60px rgba(53, 22, 27, 0.3);
+}

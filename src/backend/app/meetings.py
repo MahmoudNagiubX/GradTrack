@@ -1,14 +1,20 @@
 """Team-scoped meeting notes, decisions, and due-dated action items."""
 
+import logging
 from datetime import datetime, timezone
 from typing import Annotated
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.orm import Session
 
-from app.auth import CurrentUser, get_current_team_membership
+from app.auth import (
+    AUTHENTICATED_ROUTE_RESPONSES,
+    CurrentUser,
+    get_current_team_membership,
+)
 from app.database import get_db_session
 from app.models import (
     Meeting,
@@ -19,6 +25,7 @@ from app.models import (
     User,
 )
 from app.schemas import (
+    APIErrorResponse,
     MeetingActionItemCreateRequest,
     MeetingActionItemResponse,
     MeetingActionItemUpdateRequest,
@@ -29,10 +36,50 @@ from app.schemas import (
     MeetingUpdateRequest,
 )
 
-router = APIRouter(prefix="/teams/{team_id}/meetings", tags=["meetings"])
+router = APIRouter(
+    prefix="/teams/{team_id}/meetings",
+    tags=["meetings"],
+    responses=AUTHENTICATED_ROUTE_RESPONSES,
+)
+logger = logging.getLogger("gradtrack.meetings")
+_MEETING_WRITE_RESPONSES = {
+    409: {
+        "model": APIErrorResponse,
+        "description": "Meeting data conflicts with an existing record",
+    },
+    503: {
+        "model": APIErrorResponse,
+        "description": "Meeting data could not be persisted",
+    },
+}
 DbSession = Annotated[Session, Depends(get_db_session)]
 PageLimit = Annotated[int, Query(ge=1, le=100)]
 PageOffset = Annotated[int, Query(ge=0)]
+
+
+def _commit(
+    session: Session,
+    *,
+    refresh: Meeting | MeetingDecision | MeetingActionItem | None = None,
+) -> None:
+    """Map database write failures to stable, non-sensitive API errors."""
+    try:
+        session.commit()
+        if refresh is not None:
+            session.refresh(refresh)
+    except IntegrityError:
+        session.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Meeting data could not be saved",
+        ) from None
+    except SQLAlchemyError as error:
+        session.rollback()
+        logger.error("Meeting persistence failed: exception=%s", type(error).__name__)
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Meeting data could not be saved",
+        ) from None
 
 
 def _as_utc(value: datetime) -> datetime:
@@ -160,7 +207,12 @@ def list_meetings(
     return [_meeting_response(meeting) for meeting in meetings]
 
 
-@router.post("", response_model=MeetingResponse, status_code=status.HTTP_201_CREATED)
+@router.post(
+    "",
+    response_model=MeetingResponse,
+    status_code=status.HTTP_201_CREATED,
+    responses=_MEETING_WRITE_RESPONSES,
+)
 def create_meeting(
     team_id: UUID,
     payload: MeetingCreateRequest,
@@ -177,8 +229,7 @@ def create_meeting(
         created_by=current_user.id,
     )
     session.add(meeting)
-    session.commit()
-    session.refresh(meeting)
+    _commit(session, refresh=meeting)
     return _meeting_response(meeting)
 
 
@@ -194,7 +245,11 @@ def get_meeting(
     return _meeting_response(_get_meeting(team_id, meeting_id, session))
 
 
-@router.patch("/{meeting_id}", response_model=MeetingResponse)
+@router.patch(
+    "/{meeting_id}",
+    response_model=MeetingResponse,
+    responses=_MEETING_WRITE_RESPONSES,
+)
 def update_meeting(
     team_id: UUID,
     meeting_id: UUID,
@@ -215,12 +270,15 @@ def update_meeting(
         )
     for field_name, value in payload.model_dump(exclude_unset=True).items():
         setattr(meeting, field_name, value)
-    session.commit()
-    session.refresh(meeting)
+    _commit(session, refresh=meeting)
     return _meeting_response(meeting)
 
 
-@router.delete("/{meeting_id}", status_code=status.HTTP_204_NO_CONTENT)
+@router.delete(
+    "/{meeting_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+    responses=_MEETING_WRITE_RESPONSES,
+)
 def delete_meeting(
     team_id: UUID,
     meeting_id: UUID,
@@ -239,7 +297,7 @@ def delete_meeting(
             status_code=status.HTTP_404_NOT_FOUND, detail="Meeting not found"
         )
     session.delete(meeting)
-    session.commit()
+    _commit(session)
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
@@ -269,6 +327,7 @@ def list_meeting_decisions(
     "/{meeting_id}/decisions",
     response_model=MeetingDecisionResponse,
     status_code=status.HTTP_201_CREATED,
+    responses=_MEETING_WRITE_RESPONSES,
 )
 def create_meeting_decision(
     team_id: UUID,
@@ -286,8 +345,7 @@ def create_meeting_decision(
         created_by=current_user.id,
     )
     session.add(decision)
-    session.commit()
-    session.refresh(decision)
+    _commit(session, refresh=decision)
     return _decision_response(decision)
 
 
@@ -319,6 +377,7 @@ def list_meeting_action_items(
     "/{meeting_id}/action-items",
     response_model=MeetingActionItemResponse,
     status_code=status.HTTP_201_CREATED,
+    responses=_MEETING_WRITE_RESPONSES,
 )
 def create_meeting_action_item(
     team_id: UUID,
@@ -341,14 +400,14 @@ def create_meeting_action_item(
         created_by=current_user.id,
     )
     session.add(item)
-    session.commit()
-    session.refresh(item)
+    _commit(session, refresh=item)
     return _action_item_response(item)
 
 
 @router.patch(
     "/{meeting_id}/action-items/{action_item_id}",
     response_model=MeetingActionItemResponse,
+    responses=_MEETING_WRITE_RESPONSES,
 )
 def update_meeting_action_item(
     team_id: UUID,
@@ -385,14 +444,14 @@ def update_meeting_action_item(
         _validate_task(team_id, values["task_id"], session)
     for field_name, value in values.items():
         setattr(item, field_name, value)
-    session.commit()
-    session.refresh(item)
+    _commit(session, refresh=item)
     return _action_item_response(item)
 
 
 @router.delete(
     "/{meeting_id}/action-items/{action_item_id}",
     status_code=status.HTTP_204_NO_CONTENT,
+    responses=_MEETING_WRITE_RESPONSES,
 )
 def delete_meeting_action_item(
     team_id: UUID,
@@ -422,5 +481,5 @@ def delete_meeting_action_item(
             detail="Only the action item creator or team leader can delete it",
         )
     session.delete(item)
-    session.commit()
+    _commit(session)
     return Response(status_code=status.HTTP_204_NO_CONTENT)
