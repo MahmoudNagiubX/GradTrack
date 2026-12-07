@@ -1,5 +1,17 @@
-import { useCallback, useEffect, useState, type FormEvent } from 'react';
-import { ApiError, GradTrackApiClient, triggerBlobDownload } from '../api/client';
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
+import {
+  ALLOWED_DOCUMENT_EXTENSIONS,
+  ApiError,
+  formatBytes,
+  formatDateTime,
+  GradTrackApiClient,
+  isSafeHttpsUrl,
+  MAX_DOCUMENT_UPLOAD_BYTES,
+  toLocalInputFromIso,
+  toUtcIsoFromLocalInput,
+  triggerBlobDownload,
+  validateUploadFile,
+} from '../api/client';
 import type {
   MilestoneResponse,
   MilestoneReviewState,
@@ -13,12 +25,15 @@ import {
   ReviewStatusChip,
   StatusChip,
 } from './BrandMark';
+import { EmptyState } from './EmptyState';
 
 interface LifecycleViewProps {
   client: GradTrackApiClient;
   teams: TeamResponse[];
   selectedTeamId: string | null;
   initialMilestoneId?: string | null;
+  canSubmit?: boolean;
+  canManageMilestones?: boolean;
   onSelectTeam: (teamId: string) => void;
   onUnauthorized: () => void;
 }
@@ -27,41 +42,15 @@ interface MilestoneNodeData {
   milestone: MilestoneResponse;
   versions: SubmissionVersionResponse[];
   latest: SubmissionVersionResponse | null;
-  latestReview: SupervisorReviewResponse | null;
-}
-
-function formatDateTime(iso: string | null): string {
-  if (!iso) return 'Not set';
-  const parsed = new Date(iso);
-  if (Number.isNaN(parsed.getTime())) return iso;
-  return parsed.toLocaleString(undefined, {
-    month: 'short',
-    day: 'numeric',
-    year: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
-  });
-}
-
-function isSafeExternalUrl(url: string | null): string | null {
-  if (!url) return null;
-  try {
-    const parsed = new URL(url.trim());
-    if (parsed.protocol === 'https:' && Boolean(parsed.hostname)) {
-      return parsed.toString();
-    }
-  } catch {
-    return null;
-  }
-  return null;
+  reviewsByVersionId: Record<string, SupervisorReviewResponse | null>;
 }
 
 function nodeColors(status: MilestoneReviewState) {
   switch (status) {
     case 'approved':
       return {
-        fill: '#001F5B',
-        stroke: '#001F5B',
+        fill: '#A60405',
+        stroke: '#A60405',
         text: '#FFFFFF',
       };
     case 'pending_review':
@@ -91,6 +80,8 @@ export function LifecycleView({
   teams,
   selectedTeamId,
   initialMilestoneId,
+  canSubmit = true,
+  canManageMilestones = false,
   onSelectTeam,
   onUnauthorized,
 }: LifecycleViewProps) {
@@ -106,19 +97,36 @@ export function LifecycleView({
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
-  const [submitSuccess, setSubmitSuccess] = useState<string | null>(null);
+  const [submitReceipt, setSubmitReceipt] = useState<{
+    message: string;
+    version: SubmissionVersionResponse;
+  } | null>(null);
 
   const [downloadingVersionId, setDownloadingVersionId] = useState<string | null>(null);
   const [downloadError, setDownloadError] = useState<string | null>(null);
 
+  // Supervisor / Coordinator milestone creation & deadline edit state
+  const [newMilestoneName, setNewMilestoneName] = useState('');
+  const [newMilestoneDesc, setNewMilestoneDesc] = useState('');
+  const [newMilestoneDue, setNewMilestoneDue] = useState('');
+  const [creatingMilestone, setCreatingMilestone] = useState(false);
+  const [milestoneActionError, setMilestoneActionError] = useState<string | null>(null);
+  const [milestoneActionMsg, setMilestoneActionMsg] = useState<string | null>(null);
+  const [editDueValue, setEditDueValue] = useState('');
+  const [savingDue, setSavingDue] = useState(false);
+
+  const requestSeqRef = useRef(0);
   const selectedTeam = teams.find((team) => team.id === selectedTeamId) ?? null;
 
   const loadLifecycle = useCallback(
     async (teamId: string) => {
+      const seq = ++requestSeqRef.current;
       setLoading(true);
       setError(null);
       try {
         const milestones = await client.listMilestones(teamId);
+        if (requestSeqRef.current !== seq) return;
+
         const sortedMilestones = [...milestones].sort((a, b) =>
           a.due_at.localeCompare(b.due_at),
         );
@@ -128,18 +136,26 @@ export function LifecycleView({
             const orderedVersions = [...versions].sort(
               (a, b) => b.version_number - a.version_number,
             );
-            const latest = orderedVersions[0] ?? null;
-            const latestReview = latest
-              ? await client.getSubmissionReview(teamId, milestone.id, latest.id)
-              : null;
+            const reviewEntries = await Promise.all(
+              orderedVersions.map(async (v) => {
+                const review = await client.getSubmissionReview(
+                  teamId,
+                  milestone.id,
+                  v.id,
+                );
+                return [v.id, review] as const;
+              }),
+            );
             return {
               milestone,
               versions: orderedVersions,
-              latest,
-              latestReview,
+              latest: orderedVersions[0] ?? null,
+              reviewsByVersionId: Object.fromEntries(reviewEntries),
             };
           }),
         );
+
+        if (requestSeqRef.current !== seq) return;
 
         setNodes(loaded);
         setSelectedMilestoneId((prev) => {
@@ -152,6 +168,7 @@ export function LifecycleView({
           return loaded[0]?.milestone.id ?? null;
         });
       } catch (err) {
+        if (requestSeqRef.current !== seq) return;
         if (err instanceof ApiError && err.status === 401) {
           onUnauthorized();
           return;
@@ -162,33 +179,45 @@ export function LifecycleView({
             : 'Unable to load project lifecycle milestones.',
         );
       } finally {
-        setLoading(false);
+        if (requestSeqRef.current === seq) {
+          setLoading(false);
+        }
       }
     },
     [client, initialMilestoneId, onUnauthorized],
   );
 
   useEffect(() => {
+    setNodes([]);
+    setSelectedMilestoneId(initialMilestoneId ?? null);
+    setError(null);
+    setSubmitError(null);
+    setSubmitReceipt(null);
     if (selectedTeamId) {
       void loadLifecycle(selectedTeamId);
     } else {
-      setNodes([]);
-      setSelectedMilestoneId(null);
+      requestSeqRef.current += 1;
     }
-  }, [selectedTeamId, loadLifecycle]);
+  }, [selectedTeamId, initialMilestoneId, loadLifecycle]);
 
   const activeNode =
     nodes.find((item) => item.milestone.id === selectedMilestoneId) ?? nodes[0] ?? null;
 
+  useEffect(() => {
+    if (activeNode) {
+      setEditDueValue(toLocalInputFromIso(activeNode.milestone.due_at));
+    }
+  }, [activeNode]);
+
   async function handleSubmission(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!selectedTeam || !activeNode) return;
+    if (!selectedTeam || !activeNode || !canSubmit || submitting) return;
     setSubmitError(null);
-    setSubmitSuccess(null);
+    setSubmitReceipt(null);
 
     const isRevision = activeNode.versions.length > 0;
     if (submitMode === 'link') {
-      const safeUrl = isSafeExternalUrl(linkUrl.trim());
+      const safeUrl = isSafeHttpsUrl(linkUrl.trim());
       if (!safeUrl) {
         setSubmitError('Enter a valid https:// URL.');
         return;
@@ -202,9 +231,10 @@ export function LifecycleView({
           isRevision,
         );
         setLinkUrl('');
-        setSubmitSuccess(
-          `Saved submission v${version.version_number} in GradTrack${version.is_late ? ' (marked Late)' : ''}.`,
-        );
+        setSubmitReceipt({
+          message: `Saved submission v${version.version_number} in GradTrack${version.is_late ? ' (marked Late)' : ''}.`,
+          version,
+        });
         await loadLifecycle(selectedTeam.id);
       } catch (err) {
         if (err instanceof ApiError && err.status === 401) {
@@ -222,6 +252,15 @@ export function LifecycleView({
       setSubmitError('Choose a deliverable file to upload.');
       return;
     }
+    const fileError = validateUploadFile(selectedFile, {
+      maxBytes: MAX_DOCUMENT_UPLOAD_BYTES,
+      allowedExtensions: ALLOWED_DOCUMENT_EXTENSIONS,
+    });
+    if (fileError) {
+      setSubmitError(fileError);
+      return;
+    }
+
     setSubmitting(true);
     try {
       const version = await client.submitMilestoneFile(
@@ -231,9 +270,10 @@ export function LifecycleView({
         isRevision,
       );
       setSelectedFile(null);
-      setSubmitSuccess(
-        `Uploaded submission v${version.version_number} in GradTrack${version.is_late ? ' (marked Late)' : ''}.`,
-      );
+      setSubmitReceipt({
+        message: `Uploaded submission v${version.version_number} in GradTrack${version.is_late ? ' (marked Late)' : ''}.`,
+        version,
+      });
       await loadLifecycle(selectedTeam.id);
     } catch (err) {
       if (err instanceof ApiError && err.status === 401) {
@@ -271,17 +311,89 @@ export function LifecycleView({
     }
   }
 
+  async function handleCreateMilestone(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!selectedTeam || !canManageMilestones || creatingMilestone) return;
+    setMilestoneActionError(null);
+    setMilestoneActionMsg(null);
+    const name = newMilestoneName.trim();
+    const dueIso = toUtcIsoFromLocalInput(newMilestoneDue);
+    if (!name) {
+      setMilestoneActionError('Enter a milestone name.');
+      return;
+    }
+    if (!dueIso) {
+      setMilestoneActionError('Select a valid due date and time.');
+      return;
+    }
+    setCreatingMilestone(true);
+    try {
+      const created = await client.createMilestone(selectedTeam.id, {
+        name,
+        description: newMilestoneDesc.trim() || null,
+        due_at: dueIso,
+      });
+      setNewMilestoneName('');
+      setNewMilestoneDesc('');
+      setNewMilestoneDue('');
+      setMilestoneActionMsg(`Created milestone "${created.name}".`);
+      setSelectedMilestoneId(created.id);
+      await loadLifecycle(selectedTeam.id);
+    } catch (err) {
+      if (err instanceof ApiError && err.status === 401) {
+        onUnauthorized();
+        return;
+      }
+      setMilestoneActionError(
+        err instanceof Error ? err.message : 'Unable to create milestone.',
+      );
+    } finally {
+      setCreatingMilestone(false);
+    }
+  }
+
+  async function handleUpdateDue(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!selectedTeam || !activeNode || !canManageMilestones || savingDue) return;
+    setMilestoneActionError(null);
+    setMilestoneActionMsg(null);
+    const dueIso = toUtcIsoFromLocalInput(editDueValue);
+    if (!dueIso) {
+      setMilestoneActionError('Select a valid deadline date and time.');
+      return;
+    }
+    setSavingDue(true);
+    try {
+      await client.updateMilestoneDeadline(
+        selectedTeam.id,
+        activeNode.milestone.id,
+        dueIso,
+      );
+      setMilestoneActionMsg(`Updated deadline for "${activeNode.milestone.name}".`);
+      await loadLifecycle(selectedTeam.id);
+    } catch (err) {
+      if (err instanceof ApiError && err.status === 401) {
+        onUnauthorized();
+        return;
+      }
+      setMilestoneActionError(
+        err instanceof Error ? err.message : 'Unable to update deadline.',
+      );
+    } finally {
+      setSavingDue(false);
+    }
+  }
+
   if (!selectedTeam) {
     return (
-      <div className="gt-card">
-        <div className="gt-eyebrow">Project Lifecycle</div>
-        <h1 className="gt-h1" style={{ fontSize: 24, marginTop: 6 }}>
-          No team selected
-        </h1>
-        <p style={{ margin: '8px 0 0', color: 'var(--gt-muted-ink)' }}>
-          Join or create a team from the Student Overview to track milestones.
-        </p>
-      </div>
+      <EmptyState
+        variant="team"
+        headingLevel="h1"
+        eyebrow="Project Lifecycle"
+        title="No team selected"
+        description="Join or create a team from the Student Overview to track milestones."
+        minHeight={260}
+      />
     );
   }
 
@@ -337,10 +449,15 @@ export function LifecycleView({
   const approvedCount = nodes.filter(
     (node) => node.latest?.review_status === 'approved',
   ).length;
+  const progressPct = count === 0 ? 0 : Math.round((approvedCount / count) * 100);
+  const activeIdx = activeNode
+    ? nodes.findIndex((n) => n.milestone.id === activeNode.milestone.id)
+    : -1;
 
   return (
     <div style={{ display: 'grid', gap: 22 }}>
       <header
+        className="gt-rise"
         style={{
           display: 'flex',
           flexWrap: 'wrap',
@@ -355,18 +472,32 @@ export function LifecycleView({
             {selectedTeam.name} Milestone Track
           </h1>
           <p style={{ margin: '6px 0 0', fontSize: 14, color: 'var(--gt-muted-ink)' }}>
-            {approvedCount} of {nodes.length} milestone{nodes.length === 1 ? '' : 's'} approved · Derived directly from backend milestone & submission records
+            {approvedCount} of {nodes.length} milestone{nodes.length === 1 ? '' : 's'} approved · Derived directly from backend milestone &amp; submission records
           </p>
         </div>
 
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 14, alignItems: 'center' }}>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12, fontSize: 12, color: 'var(--gt-muted-ink)' }}>
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+              <i style={{ width: 10, height: 10, borderRadius: '50%', background: 'var(--gt-burgundy)' }} />
+              Approved
+            </span>
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+              <i style={{ width: 10, height: 10, borderRadius: '50%', background: '#E9EFFA', border: '2px solid #0D4ABC' }} />
+              Pending review
+            </span>
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+              <i style={{ width: 10, height: 10, borderRadius: '50%', background: '#FBE8E8', border: '2px solid #9C0000' }} />
+              Returned
+            </span>
+          </div>
           {teams.length > 1 && (
             <select
               aria-label="Select team"
               className="gt-select"
               value={selectedTeam.id}
               onChange={(e) => onSelectTeam(e.target.value)}
-              style={{ width: 'auto', minWidth: 200 }}
+              style={{ width: 'auto', minWidth: 190 }}
             >
               {teams.map((team) => (
                 <option key={team.id} value={team.id}>
@@ -386,16 +517,29 @@ export function LifecycleView({
         </div>
       </header>
 
-      {nodes.length === 0 ? (
-        <div className="gt-card">
-          <div className="gt-eyebrow">Empty Lifecycle</div>
-          <h2 className="gt-h2" style={{ fontSize: 20, marginTop: 6 }}>
-            No milestones scheduled yet
-          </h2>
-          <p style={{ margin: '8px 0 0', color: 'var(--gt-muted-ink)' }}>
-            This team has no milestone records in the backend yet.
-          </p>
+      {milestoneActionMsg && (
+        <div role="status" className="gt-alert-success">
+          {milestoneActionMsg}
         </div>
+      )}
+      {milestoneActionError && (
+        <div role="alert" className="gt-alert-error">
+          {milestoneActionError}
+        </div>
+      )}
+
+      {nodes.length === 0 ? (
+        <EmptyState
+          variant="milestones"
+          eyebrow="Empty Lifecycle"
+          title="No milestones scheduled yet"
+          description={
+            canManageMilestones
+              ? 'This team has no milestone records in the backend yet. Add the first milestone below to begin tracking deliverables.'
+              : 'This team has no milestone records in the backend yet.'
+          }
+          minHeight={250}
+        />
       ) : (
         <>
           {/* Winding SVG Road matching w_lifecycle.dc.html */}
@@ -411,34 +555,69 @@ export function LifecycleView({
               style={{ display: 'block', minWidth: roadWidth }}
             >
               {roadPath && (
-                <path
-                  d={roadPath}
-                  fill="none"
-                  stroke="#E6D8D7"
-                  strokeWidth="12"
-                  strokeLinecap="round"
-                />
+                <>
+                  <path
+                    d={roadPath}
+                    fill="none"
+                    stroke="#F0E3E2"
+                    strokeWidth="20"
+                    strokeLinecap="round"
+                  />
+                  <path
+                    d={roadPath}
+                    fill="none"
+                    stroke="#FFFFFF"
+                    strokeWidth="2"
+                    strokeDasharray="6 10"
+                    strokeLinecap="round"
+                  />
+                  {progressPct > 0 && (
+                    <path
+                      className="gt-ring"
+                      d={roadPath}
+                      pathLength={100}
+                      fill="none"
+                      stroke="#A60405"
+                      strokeWidth="6"
+                      strokeLinecap="round"
+                      strokeDasharray={`${progressPct} 100`}
+                    />
+                  )}
+                </>
               )}
               {nodes.map((node, index) => {
                 const pos = points[index];
                 const reviewStatus = node.latest?.review_status ?? 'not_submitted';
                 const palette = nodeColors(reviewStatus);
                 const isSelected = activeNode?.milestone.id === node.milestone.id;
+                const isDone = reviewStatus === 'approved';
                 return (
                   <g
                     key={node.milestone.id}
                     transform={`translate(${pos.x}, ${pos.y})`}
+                    role="button"
+                    tabIndex={0}
+                    aria-pressed={isSelected}
+                    aria-label={`Milestone ${index + 1}: ${node.milestone.name}`}
                     style={{ cursor: 'pointer' }}
                     onClick={() => {
                       setSelectedMilestoneId(node.milestone.id);
                       setSubmitError(null);
-                      setSubmitSuccess(null);
+                      setSubmitReceipt(null);
+                    }}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        setSelectedMilestoneId(node.milestone.id);
+                        setSubmitError(null);
+                        setSubmitReceipt(null);
+                      }
                     }}
                   >
                     {isSelected && (
                       <circle
                         className="gt-pulse"
-                        r="26"
+                        r="27"
                         fill="rgba(166, 4, 5, 0.24)"
                       />
                     )}
@@ -448,23 +627,34 @@ export function LifecycleView({
                       stroke={isSelected ? '#A60405' : palette.stroke}
                       strokeWidth={isSelected ? 4 : 3}
                     />
+                    {isDone ? (
+                      <path
+                        d="M-6 0l4 4 8-8"
+                        stroke="#FFFFFF"
+                        strokeWidth="2.8"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        fill="none"
+                      />
+                    ) : (
+                      <text
+                        y="5"
+                        textAnchor="middle"
+                        fill={palette.text}
+                        style={{
+                          fontFamily: 'var(--gt-font-display)',
+                          fontWeight: 800,
+                          fontSize: 13,
+                        }}
+                      >
+                        {index + 1}
+                      </text>
+                    )}
                     <text
-                      y="5"
+                      y={pos.y > 110 ? 40 : -32}
                       textAnchor="middle"
-                      fill={palette.text}
-                      style={{
-                        fontFamily: 'var(--gt-font-display)',
-                        fontWeight: 800,
-                        fontSize: 13,
-                      }}
-                    >
-                      {index + 1}
-                    </text>
-                    <text
-                      y="38"
-                      textAnchor="middle"
-                      fill="#35161B"
-                      style={{ fontSize: 12, fontWeight: 700 }}
+                      fill={isSelected ? '#A60405' : '#35161B'}
+                      style={{ fontSize: 12, fontWeight: isSelected ? 800 : 600 }}
                     >
                       {node.milestone.name.length > 22
                         ? `${node.milestone.name.slice(0, 20)}...`
@@ -483,12 +673,11 @@ export function LifecycleView({
                   <button
                     key={node.milestone.id}
                     type="button"
-                    className={isSelected ? 'gt-btn-primary' : 'gt-btn-outline'}
-                    style={{ height: 38, padding: '0 14px', fontSize: 13 }}
+                    className={isSelected ? 'gt-btn-primary gt-btn-sm' : 'gt-btn-outline gt-btn-sm'}
                     onClick={() => {
                       setSelectedMilestoneId(node.milestone.id);
                       setSubmitError(null);
-                      setSubmitSuccess(null);
+                      setSubmitReceipt(null);
                     }}
                   >
                     {index + 1}. {node.milestone.name}
@@ -501,9 +690,30 @@ export function LifecycleView({
           {activeNode && (
             <div className="gt-review-layout">
               <div className="gt-review-main">
-                <section className="gt-card">
+                {/* Burgundy Selected Milestone Card matching w_lifecycle.dc.html */}
+                <section
+                  className="gt-card"
+                  style={{
+                    position: 'relative',
+                    overflow: 'hidden',
+                    background: 'var(--gt-burgundy)',
+                    borderColor: 'var(--gt-burgundy)',
+                    color: '#FFFFFF',
+                  }}
+                >
+                  <svg
+                    aria-hidden="true"
+                    viewBox="0 0 300 220"
+                    style={{ position: 'absolute', right: -20, bottom: -30, width: 200 }}
+                    fill="none"
+                  >
+                    <circle cx="200" cy="160" r="90" stroke="#F5ECEB" strokeOpacity="0.12" strokeWidth="2" />
+                    <circle cx="200" cy="160" r="60" stroke="#F5ECEB" strokeOpacity="0.1" strokeWidth="2" />
+                  </svg>
+
                   <div
                     style={{
+                      position: 'relative',
                       display: 'flex',
                       flexWrap: 'wrap',
                       justifyContent: 'space-between',
@@ -512,8 +722,10 @@ export function LifecycleView({
                     }}
                   >
                     <div>
-                      <div className="gt-eyebrow">Selected Milestone</div>
-                      <h2 className="gt-h2" style={{ fontSize: 24, marginTop: 4 }}>
+                      <div className="gt-eyebrow" style={{ color: 'var(--gt-rose-text)' }}>
+                        Milestone {activeIdx + 1} of {nodes.length}
+                      </div>
+                      <h2 className="gt-h2" style={{ fontSize: 26, color: '#FFFFFF', marginTop: 6 }}>
                         {activeNode.milestone.name}
                       </h2>
                     </div>
@@ -525,14 +737,15 @@ export function LifecycleView({
                     </div>
                   </div>
 
-                  <p style={{ margin: '12px 0 0', color: 'var(--gt-ink)', lineHeight: 1.55 }}>
+                  <p style={{ position: 'relative', margin: '12px 0 0', color: 'var(--gt-rose-text)', lineHeight: 1.55, fontSize: 14 }}>
                     {activeNode.milestone.description || 'No description provided for this milestone.'}
                   </p>
-                  <div style={{ marginTop: 12, fontSize: 13, color: 'var(--gt-muted-ink)' }}>
-                    Due at: <strong>{formatDateTime(activeNode.milestone.due_at)}</strong>
+                  <div style={{ position: 'relative', marginTop: 12, fontSize: 13, color: '#FFFFFF' }}>
+                    Deadline: <strong>{formatDateTime(activeNode.milestone.due_at)}</strong>
                   </div>
                 </section>
 
+                {/* Complete Version History & Per-Version Reviews */}
                 <section className="gt-card">
                   <div className="gt-eyebrow">Submission Versions</div>
                   <h3 className="gt-h2" style={{ fontSize: 19, marginTop: 4 }}>
@@ -540,26 +753,23 @@ export function LifecycleView({
                   </h3>
 
                   {downloadError && (
-                    <div
-                      role="alert"
-                      style={{
-                        marginTop: 10,
-                        padding: '10px 12px',
-                        borderRadius: 12,
-                        background: 'var(--gt-error-bg)',
-                        color: 'var(--gt-red-hover)',
-                        fontSize: 13,
-                        fontWeight: 600,
-                      }}
-                    >
+                    <div role="alert" className="gt-alert-error" style={{ marginTop: 10 }}>
                       {downloadError}
                     </div>
                   )}
 
                   {activeNode.versions.length === 0 ? (
-                    <p style={{ margin: '12px 0 0', color: 'var(--gt-muted-ink)', fontSize: 14 }}>
-                      No submissions uploaded for this milestone yet.
-                    </p>
+                    <EmptyState
+                      compact
+                      variant="submissions"
+                      headingLevel="h4"
+                      title="No submissions yet"
+                      description={
+                        canSubmit
+                          ? 'No submissions uploaded for this milestone yet. Submit a link or file from the panel on the right.'
+                          : 'No submissions uploaded for this milestone yet.'
+                      }
+                    />
                   ) : (
                     <ul
                       style={{
@@ -571,8 +781,8 @@ export function LifecycleView({
                       }}
                     >
                       {activeNode.versions.map((version, idx) => {
-                        const safeLink = isSafeExternalUrl(version.url);
-                        const review = idx === 0 ? activeNode.latestReview : null;
+                        const safeLink = isSafeHttpsUrl(version.url);
+                        const review = activeNode.reviewsByVersionId[version.id] ?? null;
                         return (
                           <li
                             key={version.id}
@@ -592,7 +802,7 @@ export function LifecycleView({
                                 gap: 10,
                               }}
                             >
-                              <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                              <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
                                 <strong className="gt-tabular">v{version.version_number}</strong>
                                 <ReviewStatusChip status={version.review_status} />
                                 <StatusChip
@@ -617,7 +827,7 @@ export function LifecycleView({
                             >
                               {version.source_type === 'link' ? (
                                 safeLink ? (
-                                  <a href={safeLink} target="_blank" rel="noreferrer">
+                                  <a href={safeLink} target="_blank" rel="noreferrer" style={{ fontWeight: 600 }}>
                                     Open submitted link
                                   </a>
                                 ) : (
@@ -633,13 +843,12 @@ export function LifecycleView({
                                       {version.original_filename ?? 'Deliverable file'}
                                     </strong>
                                     {version.file_size_bytes !== null
-                                      ? ` (${Math.max(1, Math.round(version.file_size_bytes / 1024))} KB)`
+                                      ? ` (${formatBytes(version.file_size_bytes)})`
                                       : ''}
                                   </span>
                                   <button
                                     type="button"
-                                    className="gt-btn-outline"
-                                    style={{ height: 34, padding: '0 12px', fontSize: 13 }}
+                                    className="gt-btn-outline gt-btn-sm"
                                     onClick={() => void handleDownload(version)}
                                     disabled={downloadingVersionId === version.id}
                                   >
@@ -683,134 +892,237 @@ export function LifecycleView({
               </div>
 
               <aside className="gt-review-aside">
-                <section className="gt-card">
-                  <div className="gt-eyebrow">Deliverable Action</div>
-                  <h3 className="gt-h2" style={{ fontSize: 19, marginTop: 4 }}>
-                    {activeNode.latest?.review_status === 'approved'
-                      ? 'Milestone Approved'
-                      : activeNode.versions.length > 0
-                        ? 'Submit New Revision'
-                        : 'Submit Deliverable'}
-                  </h3>
+                {canSubmit && (
+                  <section className="gt-card">
+                    <div className="gt-eyebrow">Deliverable Action</div>
+                    <h3 className="gt-h2" style={{ fontSize: 19, marginTop: 4 }}>
+                      {activeNode.latest?.review_status === 'approved'
+                        ? 'Milestone Approved'
+                        : activeNode.latest?.review_status === 'pending_review'
+                          ? 'Awaiting Supervisor Review'
+                          : activeNode.versions.length > 0
+                            ? 'Submit New Revision'
+                            : 'Submit Deliverable'}
+                    </h3>
 
-                  {activeNode.latest?.review_status === 'approved' ? (
-                    <p style={{ margin: '10px 0 0', fontSize: 14, color: 'var(--gt-muted-ink)' }}>
-                      This milestone has been approved by the assigned supervisor. Further revisions are locked.
-                    </p>
-                  ) : (
-                    <form onSubmit={handleSubmission} style={{ display: 'grid', gap: 14, marginTop: 14 }}>
-                      <div style={{ display: 'flex', gap: 8 }}>
-                        <button
-                          type="button"
-                          className={
-                            submitMode === 'link' ? 'gt-btn-primary' : 'gt-btn-outline'
-                          }
-                          style={{ flex: 1, height: 38 }}
-                          onClick={() => {
-                            setSubmitMode('link');
-                            setSubmitError(null);
-                          }}
-                        >
-                          External Link
-                        </button>
-                        <button
-                          type="button"
-                          className={
-                            submitMode === 'file' ? 'gt-btn-primary' : 'gt-btn-outline'
-                          }
-                          style={{ flex: 1, height: 38 }}
-                          onClick={() => {
-                            setSubmitMode('file');
-                            setSubmitError(null);
-                          }}
-                        >
-                          Upload File
-                        </button>
+                    {activeNode.latest?.review_status === 'approved' ? (
+                      <p style={{ margin: '10px 0 0', fontSize: 14, color: 'var(--gt-muted-ink)' }}>
+                        This milestone has been approved by the assigned supervisor. Further revisions are locked.
+                      </p>
+                    ) : activeNode.latest?.review_status === 'pending_review' ? (
+                      <div style={{ marginTop: 10, display: 'grid', gap: 10 }}>
+                        <p style={{ margin: 0, fontSize: 14, color: 'var(--gt-muted-ink)' }}>
+                          Version v{activeNode.latest.version_number} is currently pending review. New revisions open only if the supervisor returns this submission.
+                        </p>
                       </div>
-
-                      {submitMode === 'link' ? (
-                        <div>
-                          <label
-                            htmlFor="gt-submission-url"
-                            style={{ display: 'block', fontSize: 13, fontWeight: 700, marginBottom: 6 }}
+                    ) : (
+                      <form onSubmit={handleSubmission} style={{ display: 'grid', gap: 14, marginTop: 14 }}>
+                        <div style={{ display: 'flex', gap: 8 }}>
+                          <button
+                            type="button"
+                            className={
+                              submitMode === 'link' ? 'gt-btn-primary' : 'gt-btn-outline'
+                            }
+                            style={{ flex: 1, height: 38 }}
+                            onClick={() => {
+                              setSubmitMode('link');
+                              setSubmitError(null);
+                            }}
                           >
-                            Deliverable URL
-                          </label>
-                          <input
-                            id="gt-submission-url"
-                            type="url"
-                            className="gt-input"
-                            placeholder="https://github.com/..."
-                            value={linkUrl}
-                            onChange={(e) => setLinkUrl(e.target.value)}
-                            disabled={submitting}
-                          />
-                        </div>
-                      ) : (
-                        <div>
-                          <label
-                            htmlFor="gt-submission-file"
-                            style={{ display: 'block', fontSize: 13, fontWeight: 700, marginBottom: 6 }}
+                            External Link
+                          </button>
+                          <button
+                            type="button"
+                            className={
+                              submitMode === 'file' ? 'gt-btn-primary' : 'gt-btn-outline'
+                            }
+                            style={{ flex: 1, height: 38 }}
+                            onClick={() => {
+                              setSubmitMode('file');
+                              setSubmitError(null);
+                            }}
                           >
-                            Select File
-                          </label>
-                          <input
-                            id="gt-submission-file"
-                            type="file"
-                            onChange={(e) => setSelectedFile(e.target.files?.[0] ?? null)}
-                            disabled={submitting}
-                          />
+                            Upload File
+                          </button>
                         </div>
-                      )}
 
-                      {submitError && (
-                        <div
-                          role="alert"
-                          style={{
-                            padding: '10px 12px',
-                            borderRadius: 12,
-                            background: 'var(--gt-error-bg)',
-                            color: 'var(--gt-red-hover)',
-                            fontSize: 13,
-                            fontWeight: 600,
-                          }}
-                        >
-                          {submitError}
-                        </div>
-                      )}
-
-                      {submitSuccess && (
-                        <div
-                          role="status"
-                          style={{
-                            padding: '10px 12px',
-                            borderRadius: 12,
-                            background: 'var(--gt-blue-bg)',
-                            color: 'var(--gt-navy)',
-                            fontSize: 13,
-                            fontWeight: 600,
-                          }}
-                        >
-                          {submitSuccess}
-                        </div>
-                      )}
-
-                      <button type="submit" className="gt-btn-primary" disabled={submitting}>
-                        {submitting ? (
-                          <GRingSpinner inverse label="Submitting..." />
-                        ) : activeNode.versions.length > 0 ? (
-                          'Submit revision'
+                        {submitMode === 'link' ? (
+                          <div>
+                            <label
+                              htmlFor="gt-submission-url"
+                              style={{ display: 'block', fontSize: 13, fontWeight: 700, marginBottom: 6 }}
+                            >
+                              Deliverable URL
+                            </label>
+                            <input
+                              id="gt-submission-url"
+                              type="url"
+                              className="gt-input"
+                              placeholder="https://github.com/..."
+                              value={linkUrl}
+                              onChange={(e) => setLinkUrl(e.target.value)}
+                              disabled={submitting}
+                            />
+                          </div>
                         ) : (
-                          'Submit deliverable'
+                          <div>
+                            <label
+                              htmlFor="gt-submission-file"
+                              style={{ display: 'block', fontSize: 13, fontWeight: 700, marginBottom: 6 }}
+                            >
+                              Select File (max 20 MiB)
+                            </label>
+                            <input
+                              id="gt-submission-file"
+                              type="file"
+                              accept={ALLOWED_DOCUMENT_EXTENSIONS.join(',')}
+                              onChange={(e) => setSelectedFile(e.target.files?.[0] ?? null)}
+                              disabled={submitting}
+                            />
+                          </div>
                         )}
+
+                        {submitError && (
+                          <div role="alert" className="gt-alert-error">
+                            {submitError}
+                          </div>
+                        )}
+
+                        {submitReceipt && (
+                          <div
+                            role="status"
+                            className="gt-alert-success gt-rise"
+                            style={{ display: 'grid', gap: 6 }}
+                          >
+                            <div>{submitReceipt.message}</div>
+                            <div style={{ fontSize: 12 }}>
+                              Version v{submitReceipt.version.version_number} ·{' '}
+                              {submitReceipt.version.is_late ? 'Late' : 'On Time'} ·{' '}
+                              {formatDateTime(submitReceipt.version.submitted_at)}
+                            </div>
+                          </div>
+                        )}
+
+                        <button type="submit" className="gt-btn-primary" disabled={submitting}>
+                          {submitting ? (
+                            <GRingSpinner inverse label="Submitting..." />
+                          ) : activeNode.versions.length > 0 ? (
+                            'Submit revision'
+                          ) : (
+                            'Submit deliverable'
+                          )}
+                        </button>
+                      </form>
+                    )}
+
+                    {submitReceipt && activeNode.latest?.review_status === 'pending_review' && (
+                      <div
+                        role="status"
+                        className="gt-alert-success gt-rise"
+                        style={{ marginTop: 12, display: 'grid', gap: 4 }}
+                      >
+                        <div>{submitReceipt.message}</div>
+                        <div style={{ fontSize: 12 }}>
+                          Sent {formatDateTime(submitReceipt.version.submitted_at)} ·{' '}
+                          {submitReceipt.version.is_late ? 'Marked Late' : 'On Time'}
+                        </div>
+                      </div>
+                    )}
+                  </section>
+                )}
+
+                {canManageMilestones && (
+                  <section className="gt-card">
+                    <div className="gt-eyebrow">Deadline Control</div>
+                    <h3 className="gt-h2" style={{ fontSize: 18, marginTop: 4 }}>
+                      Adjust Milestone Deadline
+                    </h3>
+                    <form onSubmit={handleUpdateDue} style={{ display: 'grid', gap: 10, marginTop: 12 }}>
+                      <label htmlFor="gt-edit-milestone-due" style={{ fontSize: 13, fontWeight: 700 }}>
+                        Due date &amp; time
+                      </label>
+                      <input
+                        id="gt-edit-milestone-due"
+                        type="datetime-local"
+                        className="gt-input"
+                        value={editDueValue}
+                        onChange={(e) => setEditDueValue(e.target.value)}
+                        disabled={savingDue}
+                      />
+                      <button type="submit" className="gt-btn-outline" disabled={savingDue}>
+                        {savingDue ? <GRingSpinner label="Saving..." /> : 'Update deadline'}
                       </button>
                     </form>
-                  )}
-                </section>
+                  </section>
+                )}
               </aside>
             </div>
           )}
         </>
+      )}
+
+      {canManageMilestones && (
+        <section className="gt-card">
+          <div className="gt-eyebrow">Milestone Setup</div>
+          <h2 className="gt-h2" style={{ fontSize: 19, marginTop: 4 }}>
+            Add Milestone for {selectedTeam.name}
+          </h2>
+          <form
+            onSubmit={handleCreateMilestone}
+            style={{
+              marginTop: 14,
+              display: 'grid',
+              gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))',
+              gap: 12,
+              alignItems: 'end',
+            }}
+          >
+            <div>
+              <label htmlFor="gt-new-ms-name" style={{ display: 'block', fontSize: 13, fontWeight: 700, marginBottom: 6 }}>
+                Milestone title
+              </label>
+              <input
+                id="gt-new-ms-name"
+                type="text"
+                className="gt-input"
+                placeholder="e.g., System Design Document"
+                value={newMilestoneName}
+                onChange={(e) => setNewMilestoneName(e.target.value)}
+                disabled={creatingMilestone}
+              />
+            </div>
+            <div>
+              <label htmlFor="gt-new-ms-due" style={{ display: 'block', fontSize: 13, fontWeight: 700, marginBottom: 6 }}>
+                New milestone due date &amp; time
+              </label>
+              <input
+                id="gt-new-ms-due"
+                type="datetime-local"
+                className="gt-input"
+                value={newMilestoneDue}
+                onChange={(e) => setNewMilestoneDue(e.target.value)}
+                disabled={creatingMilestone}
+              />
+            </div>
+            <div>
+              <label htmlFor="gt-new-ms-desc" style={{ display: 'block', fontSize: 13, fontWeight: 700, marginBottom: 6 }}>
+                Description (optional)
+              </label>
+              <input
+                id="gt-new-ms-desc"
+                type="text"
+                className="gt-input"
+                placeholder="Scope and deliverable expectations"
+                value={newMilestoneDesc}
+                onChange={(e) => setNewMilestoneDesc(e.target.value)}
+                disabled={creatingMilestone}
+              />
+            </div>
+            <button type="submit" className="gt-btn-primary" disabled={creatingMilestone}>
+              {creatingMilestone ? <GRingSpinner inverse label="Creating..." /> : 'Add milestone'}
+            </button>
+          </form>
+        </section>
       )}
     </div>
   );

@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useState, type FormEvent } from 'react';
-import { ApiError, GradTrackApiClient } from '../api/client';
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
+import { ApiError, formatDate, formatDateTime, GradTrackApiClient } from '../api/client';
 import type {
   CalendarItemResponse,
   MilestoneResponse,
@@ -14,6 +14,7 @@ import {
   DeadlineStatusChip,
   GRingSpinner,
   InitialsAvatar,
+  NavIcon,
   ProgressRing,
   ReviewStatusChip,
   StatusChip,
@@ -30,6 +31,12 @@ interface StudentOverviewViewProps {
   onSelectTeam: (teamId: string) => void;
   onReloadTeams: () => Promise<void>;
   onOpenLifecycle: (milestoneId?: string) => void;
+  onOpenTasks?: () => void;
+  onOpenCalendar?: () => void;
+  onOpenFocus?: () => void;
+  onOpenTeam?: () => void;
+  onOpenNotifications?: () => void;
+  onNotificationsChanged?: () => void;
   onUnauthorized: () => void;
 }
 
@@ -40,17 +47,6 @@ interface OverviewBundle {
   tasks: TaskResponse[];
   calendar: CalendarItemResponse[];
   notifications: ReminderItemResponse[];
-}
-
-function formatDate(iso: string | null): string {
-  if (!iso) return 'No due date';
-  const parsed = new Date(iso);
-  if (Number.isNaN(parsed.getTime())) return iso;
-  return parsed.toLocaleDateString(undefined, {
-    month: 'short',
-    day: 'numeric',
-    year: 'numeric',
-  });
 }
 
 function deriveMilestoneStatus(
@@ -72,6 +68,17 @@ function formatReminderKind(kind: ReminderItemResponse['kind']): string {
   }
 }
 
+function dateTileParts(iso: string): { day: string; month: string } {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) {
+    return { day: '--', month: '' };
+  }
+  return {
+    day: String(d.getDate()),
+    month: d.toLocaleDateString(undefined, { month: 'short' }).toUpperCase(),
+  };
+}
+
 export function StudentOverviewView({
   client,
   user,
@@ -82,6 +89,12 @@ export function StudentOverviewView({
   onSelectTeam,
   onReloadTeams,
   onOpenLifecycle,
+  onOpenTasks,
+  onOpenCalendar,
+  onOpenFocus,
+  onOpenTeam,
+  onOpenNotifications,
+  onNotificationsChanged,
   onUnauthorized,
 }: StudentOverviewViewProps) {
   const [bundle, setBundle] = useState<OverviewBundle | null>(null);
@@ -94,10 +107,12 @@ export function StudentOverviewView({
   const [markingId, setMarkingId] = useState<string | null>(null);
   const [notificationError, setNotificationError] = useState<string | null>(null);
 
+  const requestSeqRef = useRef(0);
   const selectedTeam = teams.find((team) => team.id === selectedTeamId) ?? null;
 
   const loadDashboard = useCallback(
     async (teamId: string) => {
+      const seq = ++requestSeqRef.current;
       setLoading(true);
       setError(null);
       try {
@@ -112,26 +127,37 @@ export function StudentOverviewView({
             client.listNotifications(false),
           ]);
 
+        if (requestSeqRef.current !== seq) return;
+
+        const sortedMilestones = [...milestones].sort((a, b) =>
+          a.due_at.localeCompare(b.due_at),
+        );
+
         const submissionsEntries = await Promise.all(
-          milestones.map(async (milestone) => {
+          sortedMilestones.map(async (milestone) => {
             const versions = await client.listSubmissions(teamId, milestone.id);
             const latest =
               versions.length === 0
                 ? null
-                : [...versions].sort((a, b) => b.version_number - a.version_number)[0];
+                : [...versions].sort(
+                    (a, b) => b.version_number - a.version_number,
+                  )[0];
             return [milestone.id, latest] as const;
           }),
         );
 
+        if (requestSeqRef.current !== seq) return;
+
         setBundle({
           progress,
-          milestones,
+          milestones: sortedMilestones,
           latestByMilestone: Object.fromEntries(submissionsEntries),
           tasks,
           calendar,
           notifications,
         });
       } catch (err) {
+        if (requestSeqRef.current !== seq) return;
         if (err instanceof ApiError && err.status === 401) {
           onUnauthorized();
           return;
@@ -142,18 +168,21 @@ export function StudentOverviewView({
             : 'Unable to load dashboard data.',
         );
       } finally {
-        setLoading(false);
+        if (requestSeqRef.current === seq) {
+          setLoading(false);
+        }
       }
     },
     [client, onUnauthorized],
   );
 
   useEffect(() => {
+    setBundle(null);
+    setError(null);
     if (selectedTeamId) {
       void loadDashboard(selectedTeamId);
     } else {
-      setBundle(null);
-      setError(null);
+      requestSeqRef.current += 1;
     }
   }, [selectedTeamId, loadDashboard]);
 
@@ -188,19 +217,20 @@ export function StudentOverviewView({
     setMarkingId(reminderId);
     setNotificationError(null);
     try {
-      await client.markNotificationRead(reminderId);
+      const receipt = await client.markNotificationRead(reminderId);
       setBundle((prev) =>
         prev
           ? {
               ...prev,
               notifications: prev.notifications.map((item) =>
                 item.id === reminderId
-                  ? { ...item, is_read: true, read_at: new Date().toISOString() }
+                  ? { ...item, is_read: true, read_at: receipt.read_at }
                   : item,
               ),
             }
           : prev,
       );
+      onNotificationsChanged?.();
     } catch (err) {
       if (err instanceof ApiError && err.status === 401) {
         onUnauthorized();
@@ -241,13 +271,13 @@ export function StudentOverviewView({
 
   if (teams.length === 0 || !selectedTeam) {
     return (
-      <div className="gt-card gt-rise" style={{ maxWidth: 560 }}>
+      <div className="gt-card gt-rise" style={{ maxWidth: 580 }}>
         <div className="gt-eyebrow">No Team Assigned</div>
-        <h1 className="gt-h1" style={{ fontSize: 26, marginTop: 6 }}>
+        <h1 className="gt-h1" style={{ fontSize: 28, marginTop: 6 }}>
           Welcome, {user.display_name}
         </h1>
-        <p style={{ margin: '10px 0 18px', color: 'var(--gt-muted-ink)', lineHeight: 1.5 }}>
-          You are not part of a graduation project team yet. Create a team below or wait for a team leader to add you.
+        <p style={{ margin: '10px 0 14px', color: 'var(--gt-muted-ink)', lineHeight: 1.5 }}>
+          You are not part of a graduation project team yet. Create a new team below, or share your account ID (<code style={{ fontSize: 12 }}>{user.id}</code>) with a team leader so they can add you.
         </p>
 
         <form onSubmit={handleCreateTeam} style={{ display: 'grid', gap: 12 }}>
@@ -273,7 +303,7 @@ export function StudentOverviewView({
             </button>
           </div>
           {createTeamError && (
-            <div role="alert" style={{ color: 'var(--gt-red-hover)', fontSize: 13, fontWeight: 600 }}>
+            <div role="alert" className="gt-alert-error">
               {createTeamError}
             </div>
           )}
@@ -323,9 +353,36 @@ export function StudentOverviewView({
       ? 0
       : Math.round((progress.tasks.done / progress.tasks.total) * 100);
 
+  const actionableMilestone =
+    milestones.find(
+      (m) => deriveMilestoneStatus(latestByMilestone[m.id]) === 'returned',
+    ) ??
+    milestones.find(
+      (m) => deriveMilestoneStatus(latestByMilestone[m.id]) === 'not_submitted',
+    ) ??
+    milestones[0] ??
+    null;
+
+  const pendingMilestone =
+    milestones.find(
+      (m) => deriveMilestoneStatus(latestByMilestone[m.id]) === 'pending_review',
+    ) ?? null;
+  const pendingSubmission = pendingMilestone
+    ? latestByMilestone[pendingMilestone.id]
+    : null;
+
+  const activeStageIndex = milestones.findIndex(
+    (m) => deriveMilestoneStatus(latestByMilestone[m.id]) !== 'approved',
+  );
+
+  const unreadNotifications = notifications.filter(
+    (n) => !n.is_read && !n.read_at,
+  );
+
   return (
     <div style={{ display: 'grid', gap: 22 }}>
       <header
+        className="gt-rise"
         style={{
           display: 'flex',
           flexWrap: 'wrap',
@@ -335,12 +392,17 @@ export function StudentOverviewView({
         }}
       >
         <div>
-          <div className="gt-eyebrow">Student Workspace</div>
+          <div className="gt-eyebrow">
+            Student Workspace · {formatDate(progress.as_of)}
+          </div>
           <h1 className="gt-h1" style={{ fontSize: 'clamp(26px, 3vw, 34px)', marginTop: 6 }}>
             {selectedTeam.name}
           </h1>
           <p style={{ margin: '6px 0 0', fontSize: 14, color: 'var(--gt-muted-ink)' }}>
-            Live progress snapshot as of {formatDate(progress.as_of)}
+            {progress.milestones.returned > 0
+              ? `${progress.milestones.returned} milestone needs revisions`
+              : `${progress.milestones.approved} of ${progress.milestones.total} milestones approved`}{' '}
+            · {progress.milestones.pending_review} waiting for review
           </p>
         </div>
 
@@ -351,7 +413,7 @@ export function StudentOverviewView({
               className="gt-select"
               value={selectedTeam.id}
               onChange={(e) => onSelectTeam(e.target.value)}
-              style={{ width: 'auto', minWidth: 200 }}
+              style={{ width: 'auto', minWidth: 190 }}
             >
               {teams.map((team) => (
                 <option key={team.id} value={team.id}>
@@ -368,78 +430,121 @@ export function StudentOverviewView({
           >
             {loading ? <GRingSpinner label="Refreshing..." /> : 'Refresh'}
           </button>
+          {onOpenFocus && (
+            <button
+              type="button"
+              className="gt-btn-outline"
+              onClick={onOpenFocus}
+            >
+              <NavIcon name="focus" />
+              Start focus
+            </button>
+          )}
           <button
             type="button"
             className="gt-btn-primary"
-            onClick={() => onOpenLifecycle(milestones[0]?.id)}
+            onClick={() => onOpenLifecycle(actionableMilestone?.id)}
           >
             Open Project Lifecycle
           </button>
         </div>
       </header>
 
-      {/* Hero progress card */}
-      <section
-        className="gt-card gt-rise"
-        style={{
-          background: 'var(--gt-burgundy)',
-          borderColor: 'transparent',
-          color: '#FFFFFF',
-          padding: 26,
-          display: 'flex',
-          flexWrap: 'wrap',
-          alignItems: 'center',
-          gap: 28,
-        }}
-      >
-        <ProgressRing percent={milestonePercent} inverse size={120} />
+      {/* Burgundy Hero Card matching w_overview.dc.html */}
+      <section className="gt-card gt-rise gt-overview-hero">
+        <svg
+          aria-hidden="true"
+          viewBox="0 0 1000 240"
+          preserveAspectRatio="none"
+          style={{ position: 'absolute', inset: 0, width: '100%', height: '100%' }}
+          fill="none"
+        >
+          <path
+            d="M0 200C160 140 260 250 420 190S700 110 1000 160"
+            stroke="#F5ECEB"
+            strokeOpacity="0.12"
+            strokeWidth="2"
+          />
+        </svg>
 
-        <div style={{ flex: '1 1 320px', minWidth: 0 }}>
-          <div
-            className="gt-eyebrow"
-            style={{ color: 'var(--gt-rose-text)' }}
-          >
-            Milestone Completion
+        <div className="gt-overview-hero-summary">
+          <ProgressRing
+            percent={milestonePercent}
+            inverse
+            size={124}
+            subLabel="OVERALL"
+          />
+          <div className="gt-overview-hero-copy">
+            <div className="gt-eyebrow" style={{ color: 'var(--gt-rose-text)' }}>
+              Milestone Completion
+            </div>
+            <h2 className="gt-h2 gt-overview-hero-title">
+              {progress.milestones.approved} of {progress.milestones.total} milestones approved
+            </h2>
+            <p className="gt-overview-hero-meta">
+              Tasks done: {progress.tasks.done}/{progress.tasks.total} ({taskPercent}%) · Late submissions: {progress.late_submissions}
+            </p>
           </div>
-          <h2 className="gt-h2" style={{ fontSize: 24, color: '#FFFFFF', marginTop: 6 }}>
-            {progress.milestones.approved} of {progress.milestones.total} milestones approved
-          </h2>
-          <p style={{ margin: '6px 0 16px', color: 'var(--gt-rose-text)', fontSize: 14 }}>
-            Tasks done: {progress.tasks.done}/{progress.tasks.total} ({taskPercent}%) · Late submissions: {progress.late_submissions}
-          </p>
+        </div>
 
+        <div className="gt-overview-milestones">
           {milestones.length === 0 ? (
             <div style={{ fontSize: 13, color: 'var(--gt-rose-text)' }}>
               No milestones have been created for this team yet.
             </div>
           ) : (
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-              {milestones.map((milestone) => {
+            <div className="gt-overview-milestones-list">
+              {milestones.map((milestone, idx) => {
                 const status = deriveMilestoneStatus(latestByMilestone[milestone.id]);
+                const isDone = status === 'approved';
+                const isCurrent = idx === activeStageIndex;
                 return (
                   <button
                     key={milestone.id}
                     type="button"
+                    className="gt-overview-milestone-chip"
                     onClick={() => onOpenLifecycle(milestone.id)}
                     style={{
-                      border: '1px solid rgba(255,255,255,0.28)',
-                      background:
-                        status === 'approved'
-                          ? 'rgba(255,255,255,0.22)'
-                          : 'rgba(53,22,27,0.28)',
-                      color: '#FFFFFF',
-                      borderRadius: 12,
-                      padding: '8px 12px',
-                      cursor: 'pointer',
-                      textAlign: 'left',
-                      fontSize: 13,
-                      fontWeight: 600,
+                      border: isCurrent
+                        ? '1.5px solid #FFFFFF'
+                        : '1px solid rgba(245, 236, 235, 0.34)',
+                      background: isDone
+                        ? 'rgba(255, 255, 255, 0.2)'
+                        : 'rgba(53, 22, 27, 0.28)',
                     }}
                   >
-                    <div>{milestone.name}</div>
-                    <div style={{ fontSize: 11, color: 'var(--gt-rose-text)', marginTop: 2 }}>
-                      {status.replace('_', ' ')}
-                    </div>
+                    <span
+                      aria-hidden="true"
+                      style={{
+                        width: 20,
+                        height: 20,
+                        borderRadius: '50%',
+                        background: isDone || isCurrent ? '#F5ECEB' : 'transparent',
+                        border: '2px solid #F5ECEB',
+                        color: isDone || isCurrent ? 'var(--gt-burgundy)' : '#F5ECEB',
+                        display: 'inline-grid',
+                        placeItems: 'center',
+                        fontSize: 11,
+                        fontWeight: 800,
+                        flexShrink: 0,
+                      }}
+                    >
+                      {isDone ? '✓' : idx + 1}
+                    </span>
+                    <span style={{ minWidth: 0 }}>
+                      <span style={{ display: 'block', fontSize: 13, fontWeight: 700 }}>
+                        {milestone.name}
+                      </span>
+                      <span
+                        style={{
+                          display: 'block',
+                          fontSize: 11,
+                          color: 'var(--gt-rose-text)',
+                        }}
+                      >
+                        {status.replace('_', ' ')}
+                      </span>
+                    </span>
                   </button>
                 );
               })}
@@ -448,175 +553,278 @@ export function StudentOverviewView({
         </div>
       </section>
 
-      {/* Summary 3-column row */}
+      {/* Summary 3-column row matching w_overview.dc.html */}
       <section className="gt-grid-3">
-        <article className="gt-card">
-          <div className="gt-eyebrow">Milestones</div>
-          <h3 className="gt-h2" style={{ fontSize: 19, marginTop: 6 }}>
-            Review & Deadline Status
-          </h3>
-          <dl
-            className="gt-tabular"
-            style={{
-              margin: '14px 0 0',
-              display: 'grid',
-              gridTemplateColumns: '1fr auto',
-              rowGap: 8,
-              columnGap: 12,
-              fontSize: 14,
-            }}
-          >
-            <dt style={{ color: 'var(--gt-muted-ink)' }}>Approved</dt>
-            <dd style={{ margin: 0, fontWeight: 700 }}>{progress.milestones.approved}</dd>
-            <dt style={{ color: 'var(--gt-muted-ink)' }}>Pending review</dt>
-            <dd style={{ margin: 0, fontWeight: 700 }}>{progress.milestones.pending_review}</dd>
-            <dt style={{ color: 'var(--gt-muted-ink)' }}>Returned</dt>
-            <dd style={{ margin: 0, fontWeight: 700 }}>{progress.milestones.returned}</dd>
-            <dt style={{ color: 'var(--gt-muted-ink)' }}>Not submitted</dt>
-            <dd style={{ margin: 0, fontWeight: 700 }}>{progress.milestones.not_submitted}</dd>
-            <dt style={{ color: 'var(--gt-muted-ink)' }}>Overdue</dt>
-            <dd style={{ margin: 0, fontWeight: 700, color: 'var(--gt-red-hover)' }}>
-              {progress.milestones.overdue}
-            </dd>
-          </dl>
-        </article>
-
-        <article className="gt-card">
-          <div className="gt-eyebrow">Tasks</div>
-          <h3 className="gt-h2" style={{ fontSize: 19, marginTop: 6 }}>
-            Work Breakdown
-          </h3>
-          <dl
-            className="gt-tabular"
-            style={{
-              margin: '14px 0 0',
-              display: 'grid',
-              gridTemplateColumns: '1fr auto',
-              rowGap: 8,
-              columnGap: 12,
-              fontSize: 14,
-            }}
-          >
-            <dt style={{ color: 'var(--gt-muted-ink)' }}>To do</dt>
-            <dd style={{ margin: 0, fontWeight: 700 }}>{progress.tasks.todo}</dd>
-            <dt style={{ color: 'var(--gt-muted-ink)' }}>In progress</dt>
-            <dd style={{ margin: 0, fontWeight: 700 }}>{progress.tasks.in_progress}</dd>
-            <dt style={{ color: 'var(--gt-muted-ink)' }}>Done</dt>
-            <dd style={{ margin: 0, fontWeight: 700 }}>{progress.tasks.done}</dd>
-            <dt style={{ color: 'var(--gt-muted-ink)' }}>Overdue</dt>
-            <dd style={{ margin: 0, fontWeight: 700, color: 'var(--gt-red-hover)' }}>
-              {progress.tasks.overdue}
-            </dd>
-          </dl>
-        </article>
-
-        <article className="gt-card">
-          <div className="gt-eyebrow">Team Roster</div>
-          <h3 className="gt-h2" style={{ fontSize: 19, marginTop: 6 }}>
-            {selectedTeam.members.length} Member{selectedTeam.members.length === 1 ? '' : 's'}
-          </h3>
-          <div style={{ marginTop: 10, fontSize: 13, color: 'var(--gt-muted-ink)' }}>
-            {selectedTeam.supervisor_id
-              ? 'Assigned supervisor linked'
-              : 'No supervisor assigned yet'}
+        {/* Card 1: Next milestone */}
+        <article className="gt-card gt-card-interactive">
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+            <span className="gt-eyebrow">Next milestone</span>
+            {actionableMilestone && (
+              <DeadlineStatusChip status={actionableMilestone.deadline_status} />
+            )}
           </div>
-          <ul style={{ listStyle: 'none', padding: 0, margin: '14px 0 0', display: 'grid', gap: 10 }}>
-            {selectedTeam.members.map((member) => (
-              <li
-                key={member.user_id}
-                style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}
-              >
-                <span style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}>
-                  <InitialsAvatar
-                    name={member.display_name}
-                    size={32}
-                    highlighted={member.user_id === user.id}
-                  />
-                  <span style={{ fontSize: 14, fontWeight: 600 }}>{member.display_name}</span>
-                </span>
-                <StatusChip
-                  label={member.role === 'leader' ? 'Leader' : 'Member'}
-                  tone={member.role === 'leader' ? 'burgundy' : 'neutral'}
+          {actionableMilestone ? (
+            <>
+              <h3 className="gt-h2" style={{ fontSize: 20, marginTop: 12 }}>
+                {actionableMilestone.name}
+              </h3>
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center', marginTop: 8 }}>
+                <ReviewStatusChip
+                  status={deriveMilestoneStatus(latestByMilestone[actionableMilestone.id])}
                 />
-              </li>
-            ))}
-          </ul>
+                <span style={{ fontSize: 13, color: 'var(--gt-muted-ink)' }}>
+                  Due {formatDate(actionableMilestone.due_at)}
+                </span>
+              </div>
+              <button
+                type="button"
+                className="gt-btn-outline gt-btn-sm"
+                style={{ marginTop: 14 }}
+                onClick={() => onOpenLifecycle(actionableMilestone.id)}
+              >
+                {deriveMilestoneStatus(latestByMilestone[actionableMilestone.id]) ===
+                'returned'
+                  ? 'Read feedback & revise →'
+                  : 'Open milestone →'}
+              </button>
+            </>
+          ) : (
+            <p style={{ margin: '12px 0 0', color: 'var(--gt-muted-ink)', fontSize: 14 }}>
+              No milestones scheduled yet.
+            </p>
+          )}
+        </article>
+
+        {/* Card 2: Waiting on supervisor or Milestone summary */}
+        <article className="gt-card">
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+            <span className="gt-eyebrow">
+              {pendingMilestone ? 'Waiting on supervisor' : 'Milestones summary'}
+            </span>
+            {pendingSubmission && (
+              <StatusChip
+                label={pendingSubmission.is_late ? 'Late' : 'On Time'}
+                tone={pendingSubmission.is_late ? 'error' : 'navy'}
+              />
+            )}
+          </div>
+          {pendingMilestone && pendingSubmission ? (
+            <>
+              <h3 className="gt-h2" style={{ fontSize: 20, marginTop: 12 }}>
+                {pendingMilestone.name} · v{pendingSubmission.version_number}
+              </h3>
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center', marginTop: 8 }}>
+                <ReviewStatusChip status={pendingSubmission.review_status} />
+                <span style={{ fontSize: 13, color: 'var(--gt-muted-ink)' }}>
+                  Sent {formatDateTime(pendingSubmission.submitted_at)}
+                </span>
+              </div>
+              <button
+                type="button"
+                className="gt-btn-outline gt-btn-sm"
+                style={{ marginTop: 14 }}
+                onClick={() => onOpenLifecycle(pendingMilestone.id)}
+              >
+                Inspect submission →
+              </button>
+            </>
+          ) : (
+            <dl
+              className="gt-tabular"
+              style={{
+                margin: '14px 0 0',
+                display: 'grid',
+                gridTemplateColumns: '1fr auto',
+                rowGap: 7,
+                columnGap: 12,
+                fontSize: 14,
+              }}
+            >
+              <dt style={{ color: 'var(--gt-muted-ink)' }}>Approved</dt>
+              <dd style={{ margin: 0, fontWeight: 700 }}>{progress.milestones.approved}</dd>
+              <dt style={{ color: 'var(--gt-muted-ink)' }}>Returned</dt>
+              <dd style={{ margin: 0, fontWeight: 700 }}>{progress.milestones.returned}</dd>
+              <dt style={{ color: 'var(--gt-muted-ink)' }}>Not submitted</dt>
+              <dd style={{ margin: 0, fontWeight: 700 }}>{progress.milestones.not_submitted}</dd>
+              <dt style={{ color: 'var(--gt-muted-ink)' }}>Overdue</dt>
+              <dd style={{ margin: 0, fontWeight: 700, color: 'var(--gt-red-hover)' }}>
+                {progress.milestones.overdue}
+              </dd>
+            </dl>
+          )}
+        </article>
+
+        {/* Card 3: Team tasks stacked bar (w_overview.dc.html) */}
+        <article className="gt-card">
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+            <span className="gt-eyebrow">Team tasks</span>
+            <span className="gt-tabular" style={{ fontSize: 14, fontWeight: 700 }}>
+              {progress.tasks.done} / {progress.tasks.total} done
+            </span>
+          </div>
+
+          <div
+            style={{
+              display: 'flex',
+              height: 12,
+              borderRadius: 12,
+              overflow: 'hidden',
+              marginTop: 16,
+              gap: 3,
+              background: 'var(--gt-divider)',
+            }}
+          >
+            {progress.tasks.done > 0 && (
+              <span
+                className="gt-grow"
+                style={{ flex: progress.tasks.done, background: 'var(--gt-navy-deep)' }}
+              />
+            )}
+            {progress.tasks.in_progress > 0 && (
+              <span
+                className="gt-grow"
+                style={{ flex: progress.tasks.in_progress, background: 'var(--gt-burgundy)' }}
+              />
+            )}
+            {progress.tasks.todo > 0 && (
+              <span
+                style={{ flex: progress.tasks.todo, background: 'var(--gt-border-muted)' }}
+              />
+            )}
+          </div>
+
+          <div
+            className="gt-tabular"
+            style={{
+              display: 'grid',
+              gridTemplateColumns: 'repeat(2, minmax(0, 1fr))',
+              gap: '8px 12px',
+              marginTop: 14,
+              fontSize: 13,
+            }}
+          >
+            <span style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+              <i style={{ width: 10, height: 10, borderRadius: 3, background: 'var(--gt-navy-deep)' }} />
+              Done {progress.tasks.done}
+            </span>
+            <span style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+              <i style={{ width: 10, height: 10, borderRadius: 3, background: 'var(--gt-burgundy)' }} />
+              In progress {progress.tasks.in_progress}
+            </span>
+            <span style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+              <i style={{ width: 10, height: 10, borderRadius: 3, background: 'var(--gt-border-muted)' }} />
+              To do {progress.tasks.todo}
+            </span>
+            <span style={{ display: 'flex', alignItems: 'center', gap: 6, color: progress.tasks.overdue > 0 ? 'var(--gt-red-hover)' : 'inherit' }}>
+              <i style={{ width: 10, height: 10, borderRadius: 3, background: 'var(--gt-red-hover)' }} />
+              Overdue {progress.tasks.overdue}
+            </span>
+          </div>
+
+          {onOpenTasks && (
+            <button
+              type="button"
+              className="gt-btn-outline gt-btn-sm"
+              style={{ marginTop: 14 }}
+              onClick={onOpenTasks}
+            >
+              Open task board →
+            </button>
+          )}
         </article>
       </section>
 
-      {/* Milestones & Tasks / Calendar / Notifications */}
+      {/* Team Contributions, Active Tasks, & Upcoming Schedule */}
       <section className="gt-grid-2">
         <article className="gt-card">
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12 }}>
             <div>
-              <div className="gt-eyebrow">Milestones</div>
+              <div className="gt-eyebrow">Team Roster &amp; Workload</div>
               <h3 className="gt-h2" style={{ fontSize: 19, marginTop: 4 }}>
-                Deliverables Overview
+                {selectedTeam.members.length} Member{selectedTeam.members.length === 1 ? '' : 's'}
               </h3>
             </div>
-            <button
-              type="button"
-              className="gt-btn-outline"
-              onClick={() => onOpenLifecycle(milestones[0]?.id)}
-            >
-              View lifecycle
-            </button>
+            {onOpenTeam && (
+              <button
+                type="button"
+                className="gt-btn-outline gt-btn-sm"
+                onClick={onOpenTeam}
+              >
+                Manage team
+              </button>
+            )}
           </div>
 
-          {milestones.length === 0 ? (
-            <p style={{ margin: '16px 0 0', color: 'var(--gt-muted-ink)', fontSize: 14 }}>
-              No milestones defined for this team yet.
-            </p>
-          ) : (
-            <ul style={{ listStyle: 'none', padding: 0, margin: '16px 0 0', display: 'grid', gap: 12 }}>
-              {milestones.map((milestone) => {
-                const latest = latestByMilestone[milestone.id];
-                const reviewStatus = deriveMilestoneStatus(latest);
-                return (
-                  <li
-                    key={milestone.id}
-                    style={{
-                      padding: 14,
-                      borderRadius: 16,
-                      border: '1px solid var(--gt-border)',
-                      display: 'flex',
-                      flexWrap: 'wrap',
-                      justifyContent: 'space-between',
-                      alignItems: 'center',
-                      gap: 10,
-                    }}
-                  >
-                    <div>
-                      <div style={{ fontWeight: 700, fontSize: 15 }}>{milestone.name}</div>
-                      <div style={{ fontSize: 13, color: 'var(--gt-muted-ink)', marginTop: 2 }}>
-                        Due {formatDate(milestone.due_at)}
-                        {latest ? ` · Version v${latest.version_number}` : ''}
-                      </div>
-                    </div>
-                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, alignItems: 'center' }}>
-                      <DeadlineStatusChip status={milestone.deadline_status} />
-                      <ReviewStatusChip status={reviewStatus} />
-                      <button
-                        type="button"
-                        className="gt-btn-outline"
-                        style={{ height: 34, padding: '0 12px', fontSize: 13 }}
-                        onClick={() => onOpenLifecycle(milestone.id)}
-                      >
-                        Inspect
-                      </button>
-                    </div>
-                  </li>
-                );
-              })}
-            </ul>
-          )}
+          <div style={{ marginTop: 8, fontSize: 13, color: 'var(--gt-muted-ink)' }}>
+            {selectedTeam.supervisor_id
+              ? 'Assigned supervisor linked'
+              : 'No supervisor assigned yet'}
+          </div>
+
+          <ul style={{ listStyle: 'none', padding: 0, margin: '14px 0 0', display: 'grid', gap: 10 }}>
+            {selectedTeam.members.map((member) => {
+              const memberProgress = progress.tasks_by_assignee.find(
+                (a) => a.assignee_id === member.user_id,
+              );
+              return (
+                <li
+                  key={member.user_id}
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    gap: 10,
+                    padding: '8px 10px',
+                    borderRadius: 12,
+                    background: 'var(--gt-off-white)',
+                  }}
+                >
+                  <span style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}>
+                    <InitialsAvatar
+                      name={member.display_name}
+                      size={32}
+                      highlighted={member.user_id === user.id}
+                    />
+                    <span style={{ minWidth: 0 }}>
+                      <span style={{ display: 'block', fontSize: 14, fontWeight: 600 }}>
+                        {member.display_name}
+                      </span>
+                      {memberProgress && (
+                        <span className="gt-tabular" style={{ display: 'block', fontSize: 12, color: 'var(--gt-muted-ink)' }}>
+                          {memberProgress.done}/{memberProgress.total} tasks done
+                          {memberProgress.overdue > 0 ? ` · ${memberProgress.overdue} overdue` : ''}
+                        </span>
+                      )}
+                    </span>
+                  </span>
+                  <StatusChip
+                    label={member.role === 'leader' ? 'Leader' : 'Member'}
+                    tone={member.role === 'leader' ? 'burgundy' : 'neutral'}
+                  />
+                </li>
+              );
+            })}
+          </ul>
         </article>
 
         <article className="gt-card">
-          <div className="gt-eyebrow">Tasks & Upcoming Window</div>
-          <h3 className="gt-h2" style={{ fontSize: 19, marginTop: 4 }}>
-            Active Tasks & Calendar (Next 30 Days)
-          </h3>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12 }}>
+            <div>
+              <div className="gt-eyebrow">Active Tasks &amp; Upcoming</div>
+              <h3 className="gt-h2" style={{ fontSize: 19, marginTop: 4 }}>
+                Schedule (Next 30 Days)
+              </h3>
+            </div>
+            {onOpenCalendar && (
+              <button
+                type="button"
+                className="gt-btn-outline gt-btn-sm"
+                onClick={onOpenCalendar}
+              >
+                Calendar
+              </button>
+            )}
+          </div>
 
           {tasks.length === 0 ? (
             <p style={{ margin: '14px 0 0', color: 'var(--gt-muted-ink)', fontSize: 14 }}>
@@ -624,7 +832,7 @@ export function StudentOverviewView({
             </p>
           ) : (
             <ul style={{ listStyle: 'none', padding: 0, margin: '14px 0 0', display: 'grid', gap: 10 }}>
-              {tasks.slice(0, 5).map((task) => (
+              {tasks.slice(0, 4).map((task) => (
                 <li
                   key={task.id}
                   style={{
@@ -636,7 +844,7 @@ export function StudentOverviewView({
                     borderBottom: '1px solid var(--gt-divider)',
                   }}
                 >
-                  <div>
+                  <div style={{ minWidth: 0 }}>
                     <div style={{ fontWeight: 600, fontSize: 14 }}>{task.title}</div>
                     <div style={{ fontSize: 12, color: 'var(--gt-muted-ink)' }}>
                       Due {formatDate(task.due_at)}
@@ -648,44 +856,156 @@ export function StudentOverviewView({
             </ul>
           )}
 
-          <div style={{ marginTop: 18 }}>
-            <div className="gt-eyebrow">Upcoming Schedule</div>
+          <div style={{ marginTop: 16 }}>
+            <div className="gt-eyebrow">Calendar Highlights</div>
             {calendar.length === 0 ? (
               <p style={{ margin: '8px 0 0', color: 'var(--gt-muted-ink)', fontSize: 13 }}>
                 No upcoming tasks or milestones in the next 30 days.
               </p>
             ) : (
-              <ul style={{ listStyle: 'none', padding: 0, margin: '8px 0 0', display: 'grid', gap: 8 }}>
-                {calendar.slice(0, 5).map((item) => (
-                  <li
-                    key={`${item.kind}-${item.id}`}
-                    style={{
-                      display: 'flex',
-                      justifyContent: 'space-between',
-                      gap: 10,
-                      fontSize: 13,
-                    }}
-                  >
-                    <span>
-                      <strong>{item.kind === 'milestone' ? 'Milestone' : 'Task'}:</strong> {item.title}
-                    </span>
-                    <span style={{ color: 'var(--gt-muted-ink)' }}>{formatDate(item.due_at)}</span>
-                  </li>
-                ))}
+              <ul style={{ listStyle: 'none', padding: 0, margin: '10px 0 0', display: 'grid', gap: 10 }}>
+                {calendar.slice(0, 4).map((item) => {
+                  const tile = dateTileParts(item.due_at);
+                  const urgent =
+                    item.kind === 'milestone' &&
+                    (item.deadline_status === 'due_soon' ||
+                      item.deadline_status === 'overdue');
+                  return (
+                    <li
+                      key={`${item.kind}-${item.id}`}
+                      style={{ display: 'flex', gap: 12, alignItems: 'center' }}
+                    >
+                      <span
+                        className="gt-tabular"
+                        style={{
+                          width: 44,
+                          flex: 'none',
+                          textAlign: 'center',
+                          borderRadius: 12,
+                          background: urgent ? 'var(--gt-error-bg)' : 'var(--gt-off-white)',
+                          color: urgent ? 'var(--gt-red-hover)' : 'var(--gt-ink)',
+                          padding: '6px 0',
+                          fontFamily: 'var(--gt-font-display)',
+                          fontWeight: 800,
+                          fontSize: 16,
+                          lineHeight: 1,
+                        }}
+                      >
+                        {tile.day}
+                        <span
+                          style={{
+                            display: 'block',
+                            fontSize: 9,
+                            letterSpacing: '0.1em',
+                            color: urgent ? 'var(--gt-red-hover)' : 'var(--gt-muted-ink)',
+                            marginTop: 3,
+                          }}
+                        >
+                          {tile.month}
+                        </span>
+                      </span>
+                      <div style={{ minWidth: 0, flex: 1 }}>
+                        <div style={{ fontWeight: 700, fontSize: 14 }}>{item.title}</div>
+                        <div style={{ fontSize: 12, color: 'var(--gt-muted-ink)' }}>
+                          {item.kind === 'milestone' ? 'Milestone deadline' : 'Task due'}
+                        </div>
+                      </div>
+                    </li>
+                  );
+                })}
               </ul>
             )}
           </div>
         </article>
       </section>
 
-      {/* Notifications / Reminders */}
+      {/* Milestones overview list */}
       <section className="gt-card">
-        <div className="gt-eyebrow">In-App Reminders</div>
-        <h3 className="gt-h2" style={{ fontSize: 19, marginTop: 4 }}>
-          Deadline Notifications
-        </h3>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12 }}>
+          <div>
+            <div className="gt-eyebrow">Milestones</div>
+            <h3 className="gt-h2" style={{ fontSize: 19, marginTop: 4 }}>
+              Deliverables Overview
+            </h3>
+          </div>
+          <button
+            type="button"
+            className="gt-btn-outline"
+            onClick={() => onOpenLifecycle(milestones[0]?.id)}
+          >
+            View lifecycle
+          </button>
+        </div>
+
+        {milestones.length === 0 ? (
+          <p style={{ margin: '16px 0 0', color: 'var(--gt-muted-ink)', fontSize: 14 }}>
+            No milestones defined for this team yet.
+          </p>
+        ) : (
+          <ul style={{ listStyle: 'none', padding: 0, margin: '16px 0 0', display: 'grid', gap: 10 }}>
+            {milestones.map((milestone) => {
+              const latest = latestByMilestone[milestone.id];
+              const reviewStatus = deriveMilestoneStatus(latest);
+              return (
+                <li
+                  key={milestone.id}
+                  style={{
+                    padding: 14,
+                    borderRadius: 16,
+                    border: '1px solid var(--gt-border)',
+                    display: 'flex',
+                    flexWrap: 'wrap',
+                    justifyContent: 'space-between',
+                    alignItems: 'center',
+                    gap: 10,
+                  }}
+                >
+                  <div>
+                    <div style={{ fontWeight: 700, fontSize: 15 }}>{milestone.name}</div>
+                    <div style={{ fontSize: 13, color: 'var(--gt-muted-ink)', marginTop: 2 }}>
+                      Due {formatDate(milestone.due_at)}
+                      {latest ? ` · Version v${latest.version_number}` : ''}
+                    </div>
+                  </div>
+                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, alignItems: 'center' }}>
+                    <DeadlineStatusChip status={milestone.deadline_status} />
+                    <ReviewStatusChip status={reviewStatus} />
+                    <button
+                      type="button"
+                      className="gt-btn-outline gt-btn-sm"
+                      onClick={() => onOpenLifecycle(milestone.id)}
+                    >
+                      Inspect
+                    </button>
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </section>
+
+      {/* In-App Reminders */}
+      <section className="gt-card">
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12 }}>
+          <div>
+            <div className="gt-eyebrow">In-App Reminders</div>
+            <h3 className="gt-h2" style={{ fontSize: 19, marginTop: 4 }}>
+              Deadline Notifications ({unreadNotifications.length} unread)
+            </h3>
+          </div>
+          {onOpenNotifications && (
+            <button
+              type="button"
+              className="gt-btn-outline gt-btn-sm"
+              onClick={onOpenNotifications}
+            >
+              All notifications
+            </button>
+          )}
+        </div>
         {notificationError && (
-          <div role="alert" style={{ marginTop: 8, color: 'var(--gt-red-hover)', fontSize: 13 }}>
+          <div role="alert" className="gt-alert-error" style={{ marginTop: 10 }}>
             {notificationError}
           </div>
         )}
@@ -695,7 +1015,7 @@ export function StudentOverviewView({
           </p>
         ) : (
           <ul style={{ listStyle: 'none', padding: 0, margin: '14px 0 0', display: 'grid', gap: 10 }}>
-            {notifications.map((item) => (
+            {notifications.slice(0, 5).map((item) => (
               <li
                 key={item.id}
                 style={{
@@ -722,8 +1042,7 @@ export function StudentOverviewView({
                 ) : (
                   <button
                     type="button"
-                    className="gt-btn-outline"
-                    style={{ height: 34, padding: '0 12px', fontSize: 13 }}
+                    className="gt-btn-outline gt-btn-sm"
                     onClick={() => void handleMarkRead(item.id)}
                     disabled={markingId === item.id}
                   >
