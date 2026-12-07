@@ -1071,11 +1071,15 @@ class _TasksCompactEmptyCard extends StatelessWidget {
             ),
           ],
         ),
+        constraints: BoxConstraints(minHeight: useIllustration ? 380 : 0),
         child: Column(
           mainAxisSize: MainAxisSize.min,
+          mainAxisAlignment: useIllustration
+              ? MainAxisAlignment.center
+              : MainAxisAlignment.start,
           children: [
             if (useIllustration)
-              const GtEmptyIllustration(kind: GtEmptyArtKind.tasks, size: 78)
+              const GtEmptyIllustration(kind: GtEmptyArtKind.tasks, size: 148)
             else
               Container(
                 width: 44,

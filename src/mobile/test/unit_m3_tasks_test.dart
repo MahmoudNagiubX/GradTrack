@@ -1252,10 +1252,9 @@ void main() {
         final viewport = tester.getRect(
           find.byKey(const Key('tasks_empty_viewport')),
         );
-        expect(
-          emptyCard.center.dy,
-          closeTo((tabs.bottom + 10 + viewport.bottom - 24) / 2, 24),
-        );
+        expect(emptyCard.height, greaterThanOrEqualTo(360));
+        expect(emptyCard.top - tabs.bottom, lessThan(220));
+        expect(viewport.bottom - emptyCard.bottom, lessThan(220));
         expect(tester.takeException(), isNull);
       },
     );

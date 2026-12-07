@@ -844,10 +844,9 @@ void main() {
           find.byKey(const Key('project_empty_viewport')),
         );
         expect(emptyCard.width, greaterThan(300));
-        expect(
-          emptyCard.center.dy,
-          closeTo((projectHeader.bottom + projectViewport.bottom) / 2, 24),
-        );
+        expect(emptyCard.height, greaterThanOrEqualTo(360));
+        expect(emptyCard.top - projectHeader.bottom, lessThan(220));
+        expect(projectViewport.bottom - emptyCard.bottom, lessThan(220));
 
         await tester.pumpWidget(
           MediaQuery(

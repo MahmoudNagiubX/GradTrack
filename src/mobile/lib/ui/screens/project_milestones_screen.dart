@@ -346,6 +346,8 @@ class _ProjectMilestonesScreenState extends State<ProjectMilestonesScreen> {
                             padding: EdgeInsets.fromLTRB(18, 0, 18, 24),
                             child: GtEmptyState(
                               artKind: GtEmptyArtKind.milestones,
+                              artSize: 174,
+                              minCardHeight: 360,
                               title: 'No milestones yet',
                               message: 'Milestones will appear here.',
                             ),
