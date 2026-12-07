@@ -1,5 +1,12 @@
 import { useCallback, useEffect, useState } from 'react';
-import { ApiError, GradTrackApiClient, triggerBlobDownload } from '../api/client';
+import {
+  ApiError,
+  formatBytes,
+  formatDateTime,
+  GradTrackApiClient,
+  isSafeHttpsUrl,
+  triggerBlobDownload,
+} from '../api/client';
 import type {
   PendingSubmissionResponse,
   ReviewDecision,
@@ -16,6 +23,7 @@ import {
 interface SupervisorReviewViewProps {
   client: GradTrackApiClient;
   onUnauthorized: () => void;
+  onInspectTeamMilestones?: (teamId: string) => void;
 }
 
 interface CompletedSessionReview {
@@ -23,35 +31,10 @@ interface CompletedSessionReview {
   review: SupervisorReviewResponse;
 }
 
-function formatDateTime(iso: string | null): string {
-  if (!iso) return 'Not set';
-  const parsed = new Date(iso);
-  if (Number.isNaN(parsed.getTime())) return iso;
-  return parsed.toLocaleString(undefined, {
-    month: 'short',
-    day: 'numeric',
-    year: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
-  });
-}
-
-function isSafeExternalUrl(url: string | null): string | null {
-  if (!url) return null;
-  try {
-    const parsed = new URL(url);
-    if (parsed.protocol === 'http:' || parsed.protocol === 'https:') {
-      return parsed.toString();
-    }
-  } catch {
-    return null;
-  }
-  return null;
-}
-
 export function SupervisorReviewView({
   client,
   onUnauthorized,
+  onInspectTeamMilestones,
 }: SupervisorReviewViewProps) {
   const [pending, setPending] = useState<PendingSubmissionResponse[]>([]);
   const [teamsProgress, setTeamsProgress] = useState<TeamProgressSummaryResponse[]>([]);
@@ -106,6 +89,17 @@ export function SupervisorReviewView({
     void loadQueue();
   }, [loadQueue]);
 
+  useEffect(() => {
+    if (!confirmApproveOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && submittingDecision === null) {
+        setConfirmApproveOpen(false);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [confirmApproveOpen, submittingDecision]);
+
   const activeItem =
     pending.find((item) => item.id === selectedVersionId) ?? pending[0] ?? null;
   const activeTeamProgress = activeItem
@@ -113,7 +107,7 @@ export function SupervisorReviewView({
     : null;
 
   async function submitDecision(decision: ReviewDecision) {
-    if (!activeItem) return;
+    if (!activeItem || submittingDecision !== null) return;
     const trimmedFeedback = feedback.trim();
     if (decision === 'returned' && trimmedFeedback.length === 0) {
       setValidationError(
@@ -211,11 +205,12 @@ export function SupervisorReviewView({
     );
   }
 
-  const safeLink = activeItem ? isSafeExternalUrl(activeItem.url) : null;
+  const safeLink = activeItem ? isSafeHttpsUrl(activeItem.url) : null;
 
   return (
     <div style={{ display: 'grid', gap: 22 }}>
       <header
+        className="gt-rise"
         style={{
           display: 'flex',
           flexWrap: 'wrap',
@@ -282,7 +277,7 @@ export function SupervisorReviewView({
         </section>
       ) : (
         <>
-          {/* Pending queue pills */}
+          {/* Pending queue selector */}
           <section className="gt-card" aria-label="Pending submissions queue">
             <div className="gt-eyebrow">Pending Submissions ({pending.length})</div>
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, marginTop: 12 }}>
@@ -323,131 +318,149 @@ export function SupervisorReviewView({
           {activeItem && (
             <div className="gt-review-layout">
               <div className="gt-review-main">
-                <section className="gt-card gt-rise">
-                  <div
-                    style={{
-                      display: 'flex',
-                      flexWrap: 'wrap',
-                      justifyContent: 'space-between',
-                      alignItems: 'flex-start',
-                      gap: 12,
-                    }}
-                  >
-                    <div>
-                      <div className="gt-eyebrow">{activeItem.team_name}</div>
-                      <h2 className="gt-h2" style={{ fontSize: 24, marginTop: 4 }}>
-                        {activeItem.milestone_name} (v{activeItem.version_number})
-                      </h2>
+                <section className="gt-card gt-rise" style={{ padding: 0, overflow: 'hidden' }}>
+                  <div style={{ padding: 20 }}>
+                    <div
+                      style={{
+                        display: 'flex',
+                        flexWrap: 'wrap',
+                        justifyContent: 'space-between',
+                        alignItems: 'flex-start',
+                        gap: 12,
+                      }}
+                    >
+                      <div>
+                        <div className="gt-eyebrow">{activeItem.team_name}</div>
+                        <h2 className="gt-h2" style={{ fontSize: 26, marginTop: 4 }}>
+                          {activeItem.milestone_name} (v{activeItem.version_number})
+                        </h2>
+                      </div>
+                      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+                        <ReviewStatusChip status={activeItem.review_status} />
+                        <StatusChip
+                          label={activeItem.is_late ? 'Late' : 'On Time'}
+                          tone={activeItem.is_late ? 'error' : 'navy'}
+                        />
+                      </div>
                     </div>
-                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-                      <ReviewStatusChip status={activeItem.review_status} />
-                      <StatusChip
-                        label={activeItem.is_late ? 'Late' : 'On Time'}
-                        tone={activeItem.is_late ? 'error' : 'navy'}
-                      />
-                    </div>
+
+                    <dl
+                      style={{
+                        margin: '14px 0 0',
+                        display: 'grid',
+                        gridTemplateColumns: 'repeat(auto-fit, minmax(175px, 1fr))',
+                        gap: 12,
+                        fontSize: 13,
+                      }}
+                    >
+                      <div>
+                        <dt style={{ color: 'var(--gt-muted-ink)' }}>Submitted by</dt>
+                        <dd style={{ margin: '2px 0 0', fontWeight: 700 }}>
+                          {activeItem.submitter_name}
+                        </dd>
+                      </div>
+                      <div>
+                        <dt style={{ color: 'var(--gt-muted-ink)' }}>Submitted at</dt>
+                        <dd style={{ margin: '2px 0 0', fontWeight: 700 }}>
+                          {formatDateTime(activeItem.submitted_at)}
+                        </dd>
+                      </div>
+                      <div>
+                        <dt style={{ color: 'var(--gt-muted-ink)' }}>Milestone deadline</dt>
+                        <dd style={{ margin: '2px 0 0', fontWeight: 700 }}>
+                          {formatDateTime(activeItem.deadline_at_submission)}
+                        </dd>
+                      </div>
+                    </dl>
                   </div>
 
-                  <dl
-                    style={{
-                      margin: '16px 0 0',
-                      display: 'grid',
-                      gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))',
-                      gap: 12,
-                      fontSize: 13,
-                    }}
-                  >
-                    <div>
-                      <dt style={{ color: 'var(--gt-muted-ink)' }}>Submitted by</dt>
-                      <dd style={{ margin: '2px 0 0', fontWeight: 700 }}>
-                        {activeItem.submitter_name}
-                      </dd>
-                    </div>
-                    <div>
-                      <dt style={{ color: 'var(--gt-muted-ink)' }}>Submitted at</dt>
-                      <dd style={{ margin: '2px 0 0', fontWeight: 700 }}>
-                        {formatDateTime(activeItem.submitted_at)}
-                      </dd>
-                    </div>
-                    <div>
-                      <dt style={{ color: 'var(--gt-muted-ink)' }}>Milestone deadline</dt>
-                      <dd style={{ margin: '2px 0 0', fontWeight: 700 }}>
-                        {formatDateTime(activeItem.deadline_at_submission)}
-                      </dd>
-                    </div>
-                  </dl>
-
+                  {/* Deliverable Payload matching w_review.dc.html */}
                   <div
                     style={{
-                      marginTop: 18,
-                      padding: 18,
-                      borderRadius: 16,
-                      background: 'var(--gt-off-white)',
-                      border: '1px solid var(--gt-border)',
+                      borderTop: '1px solid var(--gt-border)',
+                      background: 'var(--gt-divider)',
+                      padding: 20,
                     }}
                   >
-                    <div className="gt-eyebrow">Deliverable Payload</div>
-                    {activeItem.source_type === 'link' ? (
-                      <div style={{ marginTop: 10 }}>
-                        {safeLink ? (
-                          <a href={safeLink} target="_blank" rel="noreferrer" style={{ fontWeight: 700 }}>
-                            Open external deliverable ({safeLink})
-                          </a>
-                        ) : (
-                          <span style={{ color: 'var(--gt-muted-ink)' }}>
-                            Submitted URL is invalid or unavailable.
-                          </span>
-                        )}
-                      </div>
-                    ) : (
-                      <div
-                        style={{
-                          marginTop: 10,
-                          display: 'flex',
-                          flexWrap: 'wrap',
-                          justifyContent: 'space-between',
-                          alignItems: 'center',
-                          gap: 12,
-                        }}
-                      >
-                        <div>
-                          <div style={{ fontWeight: 700 }}>
-                            {activeItem.original_filename ?? 'Uploaded file'}
-                          </div>
-                          <div style={{ fontSize: 12, color: 'var(--gt-muted-ink)', marginTop: 2 }}>
-                            {activeItem.media_type ?? 'application/octet-stream'}
-                            {activeItem.file_size_bytes !== null
-                              ? ` · ${Math.max(1, Math.round(activeItem.file_size_bytes / 1024))} KB`
-                              : ''}
-                          </div>
-                        </div>
-                        <button
-                          type="button"
-                          className="gt-btn-outline"
-                          onClick={() => void handleDownload(activeItem)}
-                          disabled={downloadingId === activeItem.id}
-                        >
-                          {downloadingId === activeItem.id ? (
-                            <GRingSpinner label="Downloading..." />
+                    <div
+                      style={{
+                        background: 'var(--gt-white)',
+                        borderRadius: 16,
+                        border: '1px solid var(--gt-border)',
+                        padding: 18,
+                      }}
+                    >
+                      <div className="gt-eyebrow">Deliverable Payload</div>
+                      {activeItem.source_type === 'link' ? (
+                        <div style={{ marginTop: 10 }}>
+                          {safeLink ? (
+                            <a href={safeLink} target="_blank" rel="noreferrer" style={{ fontWeight: 700, wordBreak: 'break-all' }}>
+                              Open external deliverable ({safeLink})
+                            </a>
                           ) : (
-                            'Download deliverable'
+                            <span style={{ color: 'var(--gt-muted-ink)' }}>
+                              Submitted URL is invalid or unavailable.
+                            </span>
                           )}
-                        </button>
-                      </div>
-                    )}
-                    {downloadError && (
-                      <div
-                        role="alert"
-                        style={{
-                          marginTop: 10,
-                          color: 'var(--gt-red-hover)',
-                          fontSize: 13,
-                          fontWeight: 600,
-                        }}
-                      >
-                        {downloadError}
-                      </div>
-                    )}
+                        </div>
+                      ) : (
+                        <div
+                          style={{
+                            marginTop: 10,
+                            display: 'flex',
+                            flexWrap: 'wrap',
+                            justifyContent: 'space-between',
+                            alignItems: 'center',
+                            gap: 12,
+                          }}
+                        >
+                          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                            <svg
+                              width="22"
+                              height="22"
+                              viewBox="0 0 24 24"
+                              fill="none"
+                              stroke="var(--gt-burgundy)"
+                              strokeWidth="2"
+                              strokeLinecap="round"
+                              strokeLinejoin="round"
+                              aria-hidden="true"
+                            >
+                              <path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z" />
+                              <path d="M14 3v6h6" />
+                            </svg>
+                            <div>
+                              <div style={{ fontWeight: 700 }}>
+                                {activeItem.original_filename ?? 'Uploaded file'}
+                              </div>
+                              <div style={{ fontSize: 12, color: 'var(--gt-muted-ink)', marginTop: 2 }}>
+                                {activeItem.media_type ?? 'application/octet-stream'}
+                                {activeItem.file_size_bytes !== null
+                                  ? ` · ${formatBytes(activeItem.file_size_bytes)}`
+                                  : ''}
+                              </div>
+                            </div>
+                          </div>
+                          <button
+                            type="button"
+                            className="gt-btn-outline"
+                            onClick={() => void handleDownload(activeItem)}
+                            disabled={downloadingId === activeItem.id}
+                          >
+                            {downloadingId === activeItem.id ? (
+                              <GRingSpinner label="Downloading..." />
+                            ) : (
+                              'Download deliverable'
+                            )}
+                          </button>
+                        </div>
+                      )}
+                      {downloadError && (
+                        <div role="alert" className="gt-alert-error" style={{ marginTop: 10 }}>
+                          {downloadError}
+                        </div>
+                      )}
+                    </div>
                   </div>
                 </section>
               </div>
@@ -552,7 +565,7 @@ export function SupervisorReviewView({
                 >
                   <div className="gt-eyebrow">Supervisor Decision</div>
                   <h3 className="gt-h2" style={{ fontSize: 19, marginTop: 4 }}>
-                    Review Feedback & Action
+                    Review Feedback &amp; Action
                   </h3>
 
                   <label
@@ -580,35 +593,13 @@ export function SupervisorReviewView({
                   />
 
                   {validationError && (
-                    <div
-                      role="alert"
-                      style={{
-                        marginTop: 10,
-                        padding: '10px 12px',
-                        borderRadius: 12,
-                        background: 'var(--gt-error-bg)',
-                        color: 'var(--gt-red-hover)',
-                        fontSize: 13,
-                        fontWeight: 600,
-                      }}
-                    >
+                    <div role="alert" className="gt-alert-error" style={{ marginTop: 10 }}>
                       {validationError}
                     </div>
                   )}
 
                   {submitError && (
-                    <div
-                      role="alert"
-                      style={{
-                        marginTop: 10,
-                        padding: '10px 12px',
-                        borderRadius: 12,
-                        background: 'var(--gt-error-bg)',
-                        color: 'var(--gt-red-hover)',
-                        fontSize: 13,
-                        fontWeight: 600,
-                      }}
-                    >
+                    <div role="alert" className="gt-alert-error" style={{ marginTop: 10 }}>
                       {submitError}
                     </div>
                   )}
@@ -640,6 +631,10 @@ export function SupervisorReviewView({
                       Approve Submission
                     </button>
                   </div>
+
+                  <p style={{ margin: '12px 0 0', fontSize: 12, color: 'var(--gt-muted-ink)' }}>
+                    Only you, as {activeItem.team_name}&rsquo;s assigned supervisor, can approve or return this milestone.
+                  </p>
                 </section>
               </aside>
             </div>
@@ -667,7 +662,7 @@ export function SupervisorReviewView({
                 <h3 className="gt-h2" style={{ fontSize: 17 }}>
                   {team.team_name}
                 </h3>
-                <div style={{ marginTop: 10, fontSize: 13, color: 'var(--gt-muted-ink)', display: 'grid', gap: 4 }}>
+                <div className="gt-tabular" style={{ marginTop: 10, fontSize: 13, color: 'var(--gt-muted-ink)', display: 'grid', gap: 4 }}>
                   <span>
                     Milestones approved:{' '}
                     <strong>
@@ -687,6 +682,16 @@ export function SupervisorReviewView({
                     Late submissions: <strong>{team.late_submissions}</strong>
                   </span>
                 </div>
+                {onInspectTeamMilestones && (
+                  <button
+                    type="button"
+                    className="gt-btn-outline gt-btn-sm"
+                    style={{ marginTop: 12 }}
+                    onClick={() => onInspectTeamMilestones(team.team_id)}
+                  >
+                    Manage milestones →
+                  </button>
+                )}
               </article>
             ))}
           </div>
@@ -699,20 +704,9 @@ export function SupervisorReviewView({
           role="dialog"
           aria-modal="true"
           aria-labelledby="gt-confirm-approve-title"
-          style={{
-            position: 'fixed',
-            inset: 0,
-            background: 'rgba(53, 22, 27, 0.56)',
-            display: 'grid',
-            placeItems: 'center',
-            padding: 20,
-            zIndex: 50,
-          }}
+          className="gt-modal-backdrop"
         >
-          <div
-            className="gt-card gt-dialog"
-            style={{ maxWidth: 440, width: '100%', boxShadow: 'var(--gt-shadow-dialog)' }}
-          >
+          <div className="gt-card gt-dialog gt-modal-panel" style={{ maxWidth: 460 }}>
             <div className="gt-eyebrow">Confirm Approval</div>
             <h2 id="gt-confirm-approve-title" className="gt-h2" style={{ fontSize: 22, marginTop: 6 }}>
               Approve {activeItem.milestone_name}?
@@ -720,6 +714,9 @@ export function SupervisorReviewView({
             <p style={{ margin: '10px 0 18px', fontSize: 14, color: 'var(--gt-muted-ink)', lineHeight: 1.5 }}>
               Approving version v{activeItem.version_number} for{' '}
               <strong>{activeItem.team_name}</strong> finalizes this milestone in GradTrack.
+              {activeItem.is_late
+                ? ' This submission was marked Late and that flag stays on the record.'
+                : ''}
             </p>
             <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10 }}>
               <button
