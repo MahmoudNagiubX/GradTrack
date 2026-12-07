@@ -153,8 +153,8 @@ Run from `src/web` in the `feature/web-visual-refinement` worktree:
 
 ### Current handoff state
 
-- Visual implementation is committed on `feature/web-visual-refinement` in three reviewable commits: `2ef7428` (student workspace visuals), `9116fd5` (supporting role/account screens), and `fec002a` (visual regression tests). The final documentation commit and push are pending.
-- No PR or exact-head GitHub Actions run exists for this follow-up yet.
+- Visual implementation is committed and pushed on `feature/web-visual-refinement`: `2ef7428` (student workspace visuals), `9116fd5` (supporting role/account screens), `fec002a` (visual regression tests), and `c10c89b` (verification report).
+- Draft [PR #32](https://github.com/MahmoudNagiubX/GradTrack/pull/32) targets `develop`. This report update will create a new head, so final GitHub Actions status must be checked against the resulting exact SHA.
 - A54 USB verification is now complete for the synthetic OCR selection, editable suggestion, confirmation, and registration-prefill path through `adb reverse tcp:8000 tcp:18002`; registration was not submitted. The default port-8000 backend still returns 503 for OCR, while the currently running service on 18002 succeeds. Its source SHA remains unverified.
 - Laptop web startup, health checks, and synthetic OCR upload through the Vite proxy are verified. Full interactive browser comparison of the newly refined visuals, real-card correctness, and user account creation remain unverified.
 - **Recommendation: CONDITIONAL GO for review.** The latest web changes still need a pushed-branch CI run and human review. Mobile OCR works only through the temporary USB reverse to port 18002; the default backend OCR configuration needs separate backend-owner investigation.
