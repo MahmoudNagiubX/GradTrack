@@ -496,7 +496,7 @@ void main() {
       await tester.pumpAndSettle();
 
       // Manual auth screen only: no Google or Email OTP.
-      expect(find.text('Welcome back to your project.'), findsOneWidget);
+      expect(find.text('Welcome back.'), findsOneWidget);
       expect(find.textContaining('Google'), findsNothing);
       expect(find.textContaining('OTP'), findsNothing);
     },

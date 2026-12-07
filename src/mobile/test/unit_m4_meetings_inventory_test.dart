@@ -828,6 +828,55 @@ void main() {
   });
 
   group('Phase M4 Inventory mobile flows', () {
+    testWidgets('Purchases status filters wrap fully inside narrow screens', (
+      tester,
+    ) async {
+      final backend = _MeetingInventoryBackend();
+      final session = _buildSession(backend);
+      await session.signIn(
+        email: 'leader@synthetic.example',
+        password: 'synthetic-password-2026',
+      );
+      addTearDown(session.dispose);
+
+      for (final size in const [Size(360, 800), Size(412, 915)]) {
+        tester.view.physicalSize = size;
+        tester.view.devicePixelRatio = 1.0;
+        await tester.pumpWidget(
+          MediaQuery(
+            data: MediaQueryData(size: size, disableAnimations: true),
+            child: MaterialApp(
+              theme: GtTheme.light(),
+              home: InventoryScreen(session: session),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        for (final filterKey in const [
+          Key('inventory_filter_all'),
+          Key('inventory_filter_planned'),
+          Key('inventory_filter_ordered'),
+          Key('inventory_filter_received'),
+          Key('inventory_filter_used'),
+        ]) {
+          final filterRect = tester.getRect(find.byKey(filterKey));
+          expect(filterRect.left, greaterThanOrEqualTo(0));
+          expect(
+            filterRect.right,
+            lessThanOrEqualTo(size.width),
+            reason: '$filterKey should fit at $size',
+          );
+        }
+        expect(tester.takeException(), isNull);
+      }
+
+      await tester.tap(find.byKey(const Key('inventory_filter_used')));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      tester.view.reset();
+    });
+
     testWidgets(
       'leader creates an item, views its private receipt, and downloads through the authorized route',
       (tester) async {

@@ -586,14 +586,27 @@ void main() {
           'University student ID',
         );
         expect(
-          find.text('Use your university email and an 8-character password.'),
-          findsOneWidget,
+          tester
+              .widget<TextField>(
+                find.descendant(
+                  of: find.byKey(const Key('auth_password_field')),
+                  matching: find.byType(TextField),
+                ),
+              )
+              .decoration
+              ?.hintText,
+          'Unique 8-character password',
         );
+        expect(
+          find.text('Use your university email and an 8-character password.'),
+          findsNothing,
+        );
+        expect(find.textContaining('Server:'), findsNothing);
         expect(find.textContaining('16–128'), findsNothing);
         expect(find.text('Optional university ID scan'), findsOneWidget);
         expect(
           find.text(
-            'Suggests your English name and student ID. Review both before saving; the image is not stored.',
+            'English name and ID suggestions. Review before saving; image not stored.',
           ),
           findsOneWidget,
         );
@@ -605,7 +618,7 @@ void main() {
 
         await tester.tap(find.byKey(const Key('welcome_sign_in_button')));
         await tester.pumpAndSettle();
-        expect(find.text('Welcome back to your project.'), findsOneWidget);
+        expect(find.text('Welcome back.'), findsOneWidget);
 
         // 3. Explicit sign-out preserves AuthScreen (SessionPhase.unauthenticated).
         await session.signOut();
