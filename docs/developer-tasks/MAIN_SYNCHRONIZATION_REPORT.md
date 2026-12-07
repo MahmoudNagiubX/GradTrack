@@ -11,7 +11,7 @@ The final **application code integration commits before this report-only change*
 - `develop`: `3b4465294ea4b039aaaaa2dba22236ad27fd827a`
 - `main`: `b709186909e7c0b4a9793a317a8172301b930175`
 
-The report PR will add documentation only. Its later merge will advance branch tips but will not change application code. Exact branch tips after the report sync will be stated in the final handoff.
+The report was added to both branches through docs-only PRs #28 and #29. Those merges advance branch tips but do not change application code. The final branch tips after the report sync are recorded in the final handoff.
 
 ## Starting and integrated references
 
@@ -39,8 +39,10 @@ PR #25 had already merged develop `3e1f6b0` into main as `bde586e`; that merge w
 | #25 develop-to-main baseline | Already merged as `bde586e5646f7eb6c5b502d72aac8801b77f3ed9` |
 | #26 React finalization | Merged to develop as `3b4465294ea4b039aaaaa2dba22236ad27fd827a` |
 | #27 develop-to-main | Merged to main as `b709186909e7c0b4a9793a317a8172301b930175` |
+| #28 synchronization report | Merged to develop as `02340b2f5c93123d5fa39044de5e625a75e4cfe6` |
+| #29 report sync to main | Merged to main as `22f0a24197cf1922965f4d154de31647d50eaeac` |
 
-After PR #27 merged, no other feature PRs remained open.
+After PR #27 merged, no feature PRs remained open. Docs-only PRs #28 and #29 then added this report to develop and main.
 
 ## Worktrees and preservation
 
@@ -60,6 +62,8 @@ No source changes were made during synchronization beyond the reviewed PR conten
 1. PR #24 was synchronized with current develop via merge commit `235f507ca740aeabd47deb83c8e228e2bc720621`; no conflicts. GitHub merge commit: `af1321cbb742a3f1c9203bd257ba2b01788616f3`.
 2. PR #26 was synchronized with updated develop via merge commit `3b6193e78382c179e4043e399ff184fd42ace7d4`; no conflicts. GitHub merge commit: `3b4465294ea4b039aaaaa2dba22236ad27fd827a`.
 3. PR #27 merged develop into main using a merge commit: `b709186909e7c0b4a9793a317a8172301b930175`.
+4. PR #28 added the report to develop as `02340b2f5c93123d5fa39044de5e625a75e4cfe6`.
+5. PR #29 synced the report to main as `22f0a24197cf1922965f4d154de31647d50eaeac`.
 
 No conflict resolutions were required. Original branch histories were preserved; no force-push or direct push to develop/main was used.
 
@@ -72,7 +76,10 @@ No conflict resolutions were required. Original branch histories were preserved;
 - Develop exact push head `3b4465294ea4b039aaaaa2dba22236ad27fd827a`: [run 47848319601](https://github.com/MahmoudNagiubX/GradTrack/actions/runs/47848319601), final status **success** on all four jobs. The first attempt failed only at APK packaging because Maven Central returned HTTP 429 twice. The failed Flutter job was rerun and passed; no source change was needed.
 - PR #27 exact head `3b4465294ea4b039aaaaa2dba22236ad27fd827a`: [run 47852894516](https://github.com/MahmoudNagiubX/GradTrack/actions/runs/47852894516), all four jobs passed.
 - Main exact push head `b709186909e7c0b4a9793a317a8172301b930175`: [run 47854001240](https://github.com/MahmoudNagiubX/GradTrack/actions/runs/47854001240), all four jobs passed.
-- Report-only PR and final report-sync checks: pending; record their actual results before completing this document PR.
+- PR #28 report head `9f3be8dbdc6af1c35c05f1bed492ec100c7dbc66`: [run 47855875982](https://github.com/MahmoudNagiubX/GradTrack/actions/runs/47855875982), all four jobs passed.
+- Develop report head `02340b2f5c93123d5fa39044de5e625a75e4cfe6`: [push run 47857243282](https://github.com/MahmoudNagiubX/GradTrack/actions/runs/47857243282), all four jobs passed.
+- PR #29 report head `02340b2f5c93123d5fa39044de5e625a75e4cfe6`: [run 47857327198](https://github.com/MahmoudNagiubX/GradTrack/actions/runs/47857327198), all four jobs passed.
+- Main report-sync head `22f0a24197cf1922965f4d154de31647d50eaeac`: [push run 47858599548](https://github.com/MahmoudNagiubX/GradTrack/actions/runs/47858599548), all four jobs passed.
 
 ### Backend
 
@@ -139,4 +146,4 @@ The canonical integrated application code commit is main merge commit `b70918690
 
 ## Final synchronization decision
 
-**GO for code synchronization.** PR #24, PR #26, and PR #27 are merged and exact-head CI passed. Physical-device/browser acceptance and public deployment remain deferred as stated above. The report-only documentation PR/checks remain pending.
+**GO for code synchronization.** PRs #24, #26, #27, #28, and #29 are merged and their exact-head checks passed. Physical-device/browser acceptance and public deployment remain deferred as stated above.
