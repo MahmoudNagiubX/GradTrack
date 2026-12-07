@@ -1001,7 +1001,7 @@ def test_full_team_submission_review_return_and_approval_flow(
     db_session: OrmSession,
 ) -> None:
     email = f"phase5b.student.{uuid4().hex}@example.com"
-    password = "synthetic-phase5b-passphrase"
+    password = "R3view!8"
     registered = api_client.post(
         "/auth/register",
         json={

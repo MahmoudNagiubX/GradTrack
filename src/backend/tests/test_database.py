@@ -13,7 +13,7 @@ from app.models import (
 )
 from app.supervisor_assignments import assign_supervisor
 from fastapi.testclient import TestClient
-from sqlalchemy import Engine, func, select
+from sqlalchemy import Engine, func, select, text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -203,3 +203,10 @@ def test_supervisor_assignment_foreign_keys_are_enforced(
 def test_database_engine_is_configured_for_postgresql(postgres_engine: Engine) -> None:
     assert engine.dialect.name == "postgresql"
     assert postgres_engine.dialect.name == "postgresql"
+
+
+def test_database_connections_use_utc(postgres_engine: Engine) -> None:
+    with postgres_engine.connect() as connection:
+        timezone_name = connection.scalar(text("SHOW TIME ZONE"))
+
+    assert timezone_name == "UTC"

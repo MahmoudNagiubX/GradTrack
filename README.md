@@ -102,7 +102,9 @@ If the executable is not on `PATH`, set `GRADTRACK_TESSERACT_CMD` to its absolut
 
 Send the login token in `Authorization: Bearer <access_token>` when calling `/auth/me`. Password hashes and plaintext passwords are never included in response schemas. Unknown accounts and wrong passwords use the same generic login error. A disabled account cannot log in or use a previously issued token. The shared auth module also provides server-side system-role and team-membership/leader dependencies for protected routes; no public supervisor/coordinator provisioning or role-elevation endpoint exists. Privileged-role accounts are created only by synthetic database fixtures in tests.
 
-Passwords must contain 16â€“128 Unicode characters. The API accepts passphrases of 64 or more characters, Unicode, and spaces, and preserves password input exactly without trimming or truncating it. No uppercase/lowercase/digit/symbol combination is required. No reliable offline compromised-password blocklist is present in this repository, so GT-53 does not add one or introduce another dependency.
+New registrations require exactly eight Unicode characters. A compact case-insensitive denylist rejects a small set of common eight-character passwords; it is not a comprehensive compromised-password database. Registration and login preserve password input exactly without trimming or truncating it. Login accepts 1–128 characters so existing accounts with longer passwords remain usable. Argon2id hashing is unchanged.
+
+The eight-character registration limit is a Product Owner constraint and materially reduces password entropy compared with longer passphrases. Students should choose a unique password that they do not reuse elsewhere. Failed logins are throttled at 10 attempts per client IP per rolling 60 seconds and return HTTP 429 with `Retry-After`. This limiter is process-local; production deployments with multiple workers or instances must also apply a shared rate limit at the trusted reverse proxy or gateway. The API does not trust arbitrary `X-Forwarded-For` headers for this limit.
 
 ### Team and supervisor APIs
 

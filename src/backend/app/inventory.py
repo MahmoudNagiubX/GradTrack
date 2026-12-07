@@ -19,6 +19,7 @@ from sqlalchemy.orm import Session
 from starlette.background import BackgroundTask
 
 from app.auth import (
+    AUTHENTICATED_ROUTE_RESPONSES,
     CurrentUser,
     get_current_team_membership,
     require_team_leader,
@@ -48,7 +49,11 @@ from app.submission_storage import (
 )
 
 logger = logging.getLogger("gradtrack.inventory")
-router = APIRouter(prefix="/teams/{team_id}/inventory", tags=["inventory"])
+router = APIRouter(
+    prefix="/teams/{team_id}/inventory",
+    tags=["inventory"],
+    responses=AUTHENTICATED_ROUTE_RESPONSES,
+)
 
 DbSession = Annotated[Session, Depends(get_db_session)]
 CurrentTeamMember = Annotated[TeamMembership, Depends(get_current_team_membership)]
@@ -99,13 +104,20 @@ def _serialize_attachment(
     )
 
 
-def _get_item(session: Session, *, team_id: UUID, item_id: UUID) -> InventoryItem:
-    item = session.scalar(
-        select(InventoryItem).where(
-            InventoryItem.id == item_id,
-            InventoryItem.team_id == team_id,
-        )
+def _get_item(
+    session: Session,
+    *,
+    team_id: UUID,
+    item_id: UUID,
+    for_update: bool = False,
+) -> InventoryItem:
+    query = select(InventoryItem).where(
+        InventoryItem.id == item_id,
+        InventoryItem.team_id == team_id,
     )
+    if for_update:
+        query = query.with_for_update()
+    item = session.scalar(query)
     if item is None:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
@@ -319,7 +331,7 @@ def delete_inventory_item(
     session: DbSession,
 ) -> Response:
     """Delete a team item and remove its private files after commit succeeds."""
-    item = _get_item(session, team_id=team_id, item_id=item_id)
+    item = _get_item(session, team_id=team_id, item_id=item_id, for_update=True)
     storage_keys = list(
         session.scalars(
             select(InventoryAttachment.storage_key).where(

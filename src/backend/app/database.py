@@ -12,7 +12,7 @@ settings = Settings.from_environment()
 # SQLAlchemy opens its first connection only when the engine is used.
 engine = create_engine(
     settings.database_url,
-    connect_args={"connect_timeout": 5},
+    connect_args={"connect_timeout": 5, "options": "-c timezone=UTC"},
     pool_pre_ping=True,
 )
 SessionLocal = sessionmaker(bind=engine, autoflush=False, expire_on_commit=False)

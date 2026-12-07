@@ -22,6 +22,7 @@ jobs:
           test -d src/backend
           test -d tests
           test -d features
+          test -f features/milestone_business_rules.feature
           test -d docs/project
           test -f README.md
 
@@ -84,7 +85,7 @@ jobs:
         run: python -m alembic upgrade head
 
       - name: Run backend tests
-        run: python -m pytest --cov=app --cov-report=term-missing --cov-fail-under=80
+        run: python -m pytest --cov=app --cov-branch --cov-report=term-missing --cov-fail-under=80
 
       - name: Run backend lint and formatting checks
         run: |

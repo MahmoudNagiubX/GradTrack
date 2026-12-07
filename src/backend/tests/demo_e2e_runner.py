@@ -114,7 +114,7 @@ def provision_synthetic_roles() -> tuple[str, str, str]:
     sup_email = "demo.supervisor@example.edu"
     coord_email = "demo.coordinator@example.edu"
     unassigned_email = "demo.unassigned.sup@example.edu"
-    default_pw = "GradTrackDemo123!"
+    default_pw = "D3m0!xQ8"
 
     with Session(engine) as session:
         for email, role, name in [
@@ -253,7 +253,7 @@ def run_demo(
 
     # 2. Provision synthetic supervisor & coordinator
     sup_email, coord_email, unassigned_email = provision_synthetic_roles()
-    demo_pw = "GradTrackDemo123!"
+    demo_pw = "D3m0!xQ8"
     print(
         f"[PASS] Dev fixture prepared: {sup_email}, {coord_email}, {unassigned_email}"
     )
