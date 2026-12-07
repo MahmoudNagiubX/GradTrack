@@ -423,49 +423,39 @@ class _CalendarScreenState extends State<CalendarScreen> {
                     onSelect: (m) => setState(() => _mode = m),
                   ),
                   const SizedBox(height: 10),
-                  SingleChildScrollView(
-                    key: const Key('calendar_filter_scroll'),
-                    scrollDirection: Axis.horizontal,
-                    child: Row(
-                      children: [
-                        Padding(
-                          padding: const EdgeInsets.only(right: 6),
-                          child: _CalendarFilterPill(
-                            key: const Key('calendar_filter_all'),
-                            label: 'All',
-                            selected: _filter == 'all',
-                            onTap: () => setState(() => _filter = 'all'),
-                          ),
-                        ),
-                        Padding(
-                          padding: const EdgeInsets.only(right: 6),
-                          child: _CalendarFilterPill(
-                            key: const Key('calendar_filter_milestone'),
-                            label: 'Milestones',
-                            icon: Icons.flag_outlined,
-                            selected: _filter == 'milestone',
-                            onTap: () => setState(() => _filter = 'milestone'),
-                          ),
-                        ),
-                        Padding(
-                          padding: const EdgeInsets.only(right: 6),
-                          child: _CalendarFilterPill(
-                            key: const Key('calendar_filter_task'),
-                            label: 'Tasks',
-                            icon: Icons.check_box_outlined,
-                            selected: _filter == 'task',
-                            onTap: () => setState(() => _filter = 'task'),
-                          ),
-                        ),
-                        _CalendarFilterPill(
-                          key: const Key('calendar_filter_reminder'),
-                          label: 'Reminders',
-                          icon: Icons.notifications_active_outlined,
-                          selected: _filter == 'reminder',
-                          onTap: () => setState(() => _filter = 'reminder'),
-                        ),
-                      ],
-                    ),
+                  Wrap(
+                    key: const Key('calendar_filter_wrap'),
+                    spacing: 6,
+                    runSpacing: 8,
+                    children: [
+                      _CalendarFilterPill(
+                        key: const Key('calendar_filter_all'),
+                        label: 'All',
+                        selected: _filter == 'all',
+                        onTap: () => setState(() => _filter = 'all'),
+                      ),
+                      _CalendarFilterPill(
+                        key: const Key('calendar_filter_milestone'),
+                        label: 'Milestones',
+                        icon: Icons.flag_outlined,
+                        selected: _filter == 'milestone',
+                        onTap: () => setState(() => _filter = 'milestone'),
+                      ),
+                      _CalendarFilterPill(
+                        key: const Key('calendar_filter_task'),
+                        label: 'Tasks',
+                        icon: Icons.check_box_outlined,
+                        selected: _filter == 'task',
+                        onTap: () => setState(() => _filter = 'task'),
+                      ),
+                      _CalendarFilterPill(
+                        key: const Key('calendar_filter_reminder'),
+                        label: 'Reminders',
+                        icon: Icons.notifications_active_outlined,
+                        selected: _filter == 'reminder',
+                        onTap: () => setState(() => _filter = 'reminder'),
+                      ),
+                    ],
                   ),
                   if (_mode == _CalendarMode.month) ...[
                     const SizedBox(height: 10),
@@ -559,7 +549,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
                                 : 'No scheduled items',
                             message: _selectedDay != null
                                 ? 'Tap another day or show the whole month.'
-                                : 'Nothing scheduled here.',
+                                : 'Try another date.',
                             actionLabel: _selectedDay != null
                                 ? 'Show whole month'
                                 : null,

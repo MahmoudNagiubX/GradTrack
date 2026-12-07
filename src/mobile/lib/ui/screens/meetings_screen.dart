@@ -681,7 +681,6 @@ class _MeetingDetailScreenState extends State<MeetingDetailScreen> {
                 _SectionHeader(
                   title: 'Action items',
                   icon: Icons.assignment_turned_in_outlined,
-                  subtitle: 'Commitments stay separate from task status.',
                 ),
                 if (_actions.isEmpty)
                   const _SectionEmpty(
@@ -1659,17 +1658,11 @@ class _ActionCard extends StatelessWidget {
 }
 
 class _SectionHeader extends StatelessWidget {
-  const _SectionHeader({
-    required this.title,
-    required this.icon,
-    this.action,
-    this.subtitle,
-  });
+  const _SectionHeader({required this.title, required this.icon, this.action});
 
   final String title;
   final IconData icon;
   final Widget? action;
-  final String? subtitle;
 
   @override
   Widget build(BuildContext context) {
@@ -1680,19 +1673,9 @@ class _SectionHeader extends StatelessWidget {
           Icon(icon, color: GtColors.burgundy, size: 19),
           const SizedBox(width: 8),
           Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  title,
-                  style: GtTheme.display(size: 16, weight: FontWeight.w700),
-                ),
-                if (subtitle != null)
-                  Text(
-                    subtitle!,
-                    style: GtTheme.body(size: 12, color: GtColors.mutedInk),
-                  ),
-              ],
+            child: Text(
+              title,
+              style: GtTheme.display(size: 16, weight: FontWeight.w700),
             ),
           ),
           ?action,

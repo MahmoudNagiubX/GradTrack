@@ -32,7 +32,7 @@ class _M2FakeBackend {
   int scanStatus = 200;
   Map<String, dynamic> scanResponse = {
     'suggested_full_name': 'Student One',
-    'suggested_student_number': '202300141',
+    'suggested_student_number': '000000001',
     'full_name_confidence': 0.88,
     'student_number_confidence': 0.84,
     'manual_entry_required': false,
@@ -160,14 +160,14 @@ void main() {
     test('UniversityIdOcrResult.fromJson parses valid & partial payloads', () {
       final full = UniversityIdOcrResult.fromJson({
         'suggested_full_name': '  Student Two  ',
-        'suggested_student_number': ' 202300142 ',
+        'suggested_student_number': ' 000000002 ',
         'full_name_confidence': 0.91,
         'student_number_confidence': 0.87,
         'manual_entry_required': false,
         'message': 'Review suggestions before saving.',
       });
       expect(full.suggestedFullName, 'Student Two');
-      expect(full.suggestedStudentNumber, '202300142');
+      expect(full.suggestedStudentNumber, '000000002');
       expect(full.fullNameConfidence, 0.91);
       expect(full.studentNumberConfidence, 0.87);
       expect(full.manualEntryRequired, isFalse);
@@ -215,7 +215,7 @@ void main() {
         contentType: 'image/webp',
       );
       expect(res.suggestedFullName, 'Student One');
-      expect(res.suggestedStudentNumber, '202300141');
+      expect(res.suggestedStudentNumber, '000000001');
       expect(backend.scanCount, 1);
       expect(
         backend.lastScanBodyText!.toLowerCase(),
@@ -562,14 +562,51 @@ void main() {
         expect(find.text('Create your student workspace.'), findsOneWidget);
         expect(find.byKey(const Key('auth_scan_id_button')), findsOneWidget);
         expect(
-          find.text('Use your university email and an 8-character password.'),
-          findsOneWidget,
+          tester
+              .widget<TextField>(
+                find.descendant(
+                  of: find.byKey(const Key('auth_name_field')),
+                  matching: find.byType(TextField),
+                ),
+              )
+              .decoration
+              ?.hintText,
+          'Your full name',
         );
+        expect(
+          tester
+              .widget<TextField>(
+                find.descendant(
+                  of: find.byKey(const Key('auth_student_number_field')),
+                  matching: find.byType(TextField),
+                ),
+              )
+              .decoration
+              ?.hintText,
+          'University student ID',
+        );
+        expect(
+          tester
+              .widget<TextField>(
+                find.descendant(
+                  of: find.byKey(const Key('auth_password_field')),
+                  matching: find.byType(TextField),
+                ),
+              )
+              .decoration
+              ?.hintText,
+          'Unique 8-character password',
+        );
+        expect(
+          find.text('Use your university email and an 8-character password.'),
+          findsNothing,
+        );
+        expect(find.textContaining('Server:'), findsNothing);
         expect(find.textContaining('16–128'), findsNothing);
         expect(find.text('Optional university ID scan'), findsOneWidget);
         expect(
           find.text(
-            'Suggests your English name and student ID. Review both before saving; the image is not stored.',
+            'English name and ID suggestions. Review before saving; image not stored.',
           ),
           findsOneWidget,
         );
@@ -581,7 +618,7 @@ void main() {
 
         await tester.tap(find.byKey(const Key('welcome_sign_in_button')));
         await tester.pumpAndSettle();
-        expect(find.text('Welcome back to your project.'), findsOneWidget);
+        expect(find.text('Welcome back.'), findsOneWidget);
 
         // 3. Explicit sign-out preserves AuthScreen (SessionPhase.unauthenticated).
         await session.signOut();
@@ -689,7 +726,7 @@ void main() {
         expect(unrelatedCached.existsSync(), isTrue);
         expect(find.byKey(const Key('ocr_review_notice')), findsOneWidget);
         expect(find.text('Student One'), findsOneWidget);
-        expect(find.text('202300141'), findsOneWidget);
+        expect(find.text('000000001'), findsOneWidget);
         // Never transmit raw device file name or path.
         expect(backend.lastScanBodyText, isNot(contains('synthetic_card')));
         expect(backend.lastScanBodyText, isNot(contains(tempDir.path)));
@@ -702,7 +739,7 @@ void main() {
         );
         await tester.enterText(
           find.byKey(const Key('ocr_review_student_id_field')),
-          '202300142',
+          '000000002',
         );
         await tester.tap(find.byKey(const Key('ocr_confirm_button')));
         await tester.pumpAndSettle();
@@ -730,7 +767,7 @@ void main() {
               )
               .controller!
               .text,
-          '202300142',
+          '000000002',
         );
 
         // Verify no image bytes or OCR values were retained in SharedPreferences.
@@ -762,7 +799,7 @@ void main() {
 
         expect(backend.registerCount, 1);
         expect(backend.lastRegisterBody?['display_name'], 'Student Two');
-        expect(backend.lastRegisterBody?['student_number'], '202300142');
+        expect(backend.lastRegisterBody?['student_number'], '000000002');
         expect(find.byType(TeamSetupScreen), findsOneWidget);
       },
     );
@@ -1044,7 +1081,7 @@ void main() {
         // 8. Successful full Android OCR scan also deletes its cached copy.
         backend.scanResponse = {
           'suggested_full_name': 'Student One',
-          'suggested_student_number': '202300141',
+          'suggested_student_number': '000000001',
           'full_name_confidence': 0.92,
           'student_number_confidence': 0.90,
           'manual_entry_required': false,

@@ -837,9 +837,19 @@ void main() {
         final emptyCard = tester.getRect(
           find.byKey(const Key('gt_empty_state_card')),
         );
+        final projectHeader = tester.getRect(
+          find.byKey(const Key('project_header')),
+        );
+        final projectViewport = tester.getRect(
+          find.byKey(const Key('project_empty_viewport')),
+        );
         expect(emptyCard.width, greaterThan(300));
-        expect(emptyCard.center.dy, greaterThan(400));
-        expect(emptyCard.center.dy, lessThan(750));
+        expect(emptyCard.height, greaterThan(400));
+        expect(emptyCard.top - projectHeader.bottom, lessThan(60));
+        expect(
+          projectViewport.bottom - emptyCard.bottom,
+          inInclusiveRange(0, 60),
+        );
 
         await tester.pumpWidget(
           MediaQuery(

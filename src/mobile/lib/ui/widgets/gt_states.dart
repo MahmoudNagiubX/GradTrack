@@ -401,6 +401,8 @@ class GtEmptyState extends StatelessWidget {
     this.icon = Icons.inbox_outlined,
     this.artKind,
     this.illustration,
+    this.artSize = 132,
+    this.minCardHeight,
   });
 
   final String title;
@@ -410,13 +412,15 @@ class GtEmptyState extends StatelessWidget {
   final IconData icon;
   final GtEmptyArtKind? artKind;
   final Widget? illustration;
+  final double artSize;
+  final double? minCardHeight;
 
   @override
   Widget build(BuildContext context) {
     final Widget artwork =
         illustration ??
         (artKind != null
-            ? GtEmptyIllustration(kind: artKind!, size: 132)
+            ? GtEmptyIllustration(kind: artKind!, size: artSize)
             : Container(
                 width: 64,
                 height: 64,
@@ -440,6 +444,7 @@ class GtEmptyState extends StatelessWidget {
             child: Container(
               key: const Key('gt_empty_state_card'),
               width: double.infinity,
+              constraints: BoxConstraints(minHeight: minCardHeight ?? 0),
               padding: const EdgeInsets.all(24),
               decoration: BoxDecoration(
                 color: GtColors.surfaceWhite,
@@ -448,6 +453,9 @@ class GtEmptyState extends StatelessWidget {
               ),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
+                mainAxisAlignment: minCardHeight == null
+                    ? MainAxisAlignment.start
+                    : MainAxisAlignment.center,
                 children: [
                   artwork,
                   const SizedBox(height: 14),
