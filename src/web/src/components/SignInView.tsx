@@ -582,7 +582,7 @@ export function SignInView({
                     lineHeight: 1.5,
                   }}
                 >
-                  Scan a synthetic/test university ID to prefill, or enter your details manually.
+                  Scan your university ID to fill your details, or enter them manually.
                 </p>
               </div>
 
