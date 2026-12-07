@@ -542,7 +542,7 @@ class _AuthScreenState extends State<AuthScreen> {
                               textInputAction: TextInputAction.next,
                               validator: _validateDisplayName,
                               decoration: const InputDecoration(
-                                hintText: 'Mariam Adel',
+                                hintText: 'Your full name',
                               ),
                             ),
                             const SizedBox(height: 14),
@@ -554,7 +554,7 @@ class _AuthScreenState extends State<AuthScreen> {
                               textInputAction: TextInputAction.next,
                               validator: _validateStudentNumber,
                               decoration: const InputDecoration(
-                                hintText: '202300142',
+                                hintText: 'University student ID',
                               ),
                             ),
                             const SizedBox(height: 14),

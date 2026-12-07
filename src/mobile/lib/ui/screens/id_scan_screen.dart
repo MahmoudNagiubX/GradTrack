@@ -754,7 +754,7 @@ class _IdScanScreenState extends State<IdScanScreen> {
                     validator: _validateReviewedStudentNumber,
                     textInputAction: TextInputAction.done,
                     decoration: const InputDecoration(
-                      hintText: 'e.g. 202300142',
+                      hintText: 'University student ID',
                       helperText: 'Suggested from card · tap to correct',
                     ),
                   ),
