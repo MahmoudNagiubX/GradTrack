@@ -342,34 +342,25 @@ export function InventoryView({
   const selectedItem = items.find((i) => i.id === selectedItemId) ?? null;
 
   return (
-    <div style={{ display: 'grid', gap: 20 }}>
-      <header
-        className="gt-rise"
-        style={{
-          display: 'flex',
-          flexWrap: 'wrap',
-          justifyContent: 'space-between',
-          alignItems: 'flex-end',
-          gap: 14,
-        }}
-      >
+    <div style={{ display: 'grid', gap: 18 }}>
+      <header className="gt-page-header gt-rise">
         <div>
-          <div className="gt-eyebrow">Components &amp; Procurement</div>
-          <h1 className="gt-h1" style={{ fontSize: 'clamp(26px, 3vw, 34px)', marginTop: 6 }}>
+          <div className="gt-eyebrow">Inventory</div>
+          <h1 className="gt-h1" style={{ fontSize: 'clamp(26px, 3vw, 34px)', marginTop: 4 }}>
             {selectedTeam.name} Inventory
           </h1>
-          <p style={{ margin: '6px 0 0', fontSize: 14, color: 'var(--gt-muted-ink)' }}>
-            Track project hardware components, procurement status, receipts, and server-computed budget totals.
+          <p className="gt-page-subtitle">
+            Hardware components, procurement status, receipts, and budget totals.
           </p>
         </div>
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'center' }}>
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}>
           {teams.length > 1 && (
             <select
               aria-label="Select team"
-              className="gt-select"
+              className="gt-select gt-select-sm"
               value={selectedTeam.id}
               onChange={(e) => onSelectTeam(e.target.value)}
-              style={{ width: 'auto', minWidth: 180 }}
+              style={{ width: 'auto', minWidth: 170 }}
             >
               {teams.map((t) => (
                 <option key={t.id} value={t.id}>
@@ -380,10 +371,10 @@ export function InventoryView({
           )}
           <select
             aria-label="Filter inventory by status"
-            className="gt-select"
+            className="gt-select gt-select-sm"
             value={filterStatus}
             onChange={(e) => setFilterStatus(e.target.value as InventoryStatus | 'all')}
-            style={{ width: 'auto', minWidth: 150 }}
+            style={{ width: 'auto', minWidth: 145 }}
           >
             <option value="all">All statuses</option>
             {INVENTORY_STATUSES.map((s) => (
@@ -432,8 +423,7 @@ export function InventoryView({
 
       {createOpen && isLeader && (
         <section className="gt-card gt-rise">
-          <div className="gt-eyebrow">Leader Action</div>
-          <h2 className="gt-h2" style={{ fontSize: 19, marginTop: 4 }}>
+          <h2 className="gt-h2" style={{ fontSize: 18 }}>
             Add Inventory Component
           </h2>
           <form onSubmit={handleCreateItem} style={{ marginTop: 12, display: 'grid', gap: 12 }}>

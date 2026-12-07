@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { ApiError, GradTrackApiClient, isValidUuid } from '../api/client';
 import type { TeamProgressSummaryResponse, TeamResponse, UserProfileResponse } from '../api/types';
-import { GRingSpinner, ProgressRing, StatusChip } from './BrandMark';
+import { GRingSpinner, HeroTrackBackdrop, ProgressRing, StatusChip } from './BrandMark';
 
 interface CoordinatorViewProps {
   client: GradTrackApiClient;
@@ -140,29 +140,20 @@ export function CoordinatorView({
   const pct = totalMilestones === 0 ? 0 : Math.round((approvedMilestones / totalMilestones) * 100);
 
   return (
-    <div style={{ display: 'grid', gap: 22 }}>
-      <header
-        className="gt-rise"
-        style={{
-          display: 'flex',
-          flexWrap: 'wrap',
-          justifyContent: 'space-between',
-          alignItems: 'flex-end',
-          gap: 14,
-        }}
-      >
+    <div style={{ display: 'grid', gap: 18 }}>
+      <header className="gt-page-header gt-rise">
         <div>
-          <div className="gt-eyebrow">Programme Coordinator Oversight</div>
-          <h1 className="gt-h1" style={{ fontSize: 'clamp(26px, 3vw, 34px)', marginTop: 6 }}>
+          <div className="gt-eyebrow">Programme Coordinator</div>
+          <h1 className="gt-h1" style={{ fontSize: 'clamp(26px, 3vw, 34px)', marginTop: 4 }}>
             Cohort Progress ({teams.length} Team{teams.length === 1 ? '' : 's'})
           </h1>
-          <p style={{ margin: '6px 0 0', fontSize: 14, color: 'var(--gt-muted-ink)' }}>
-            Signed in as {user.display_name}. Aggregated directly from authorized team and progress endpoints.
+          <p className="gt-page-subtitle">
+            {user.display_name} · Cohort overview and supervisor assignment
           </p>
         </div>
         <button
           type="button"
-          className="gt-btn-outline"
+          className="gt-btn-outline gt-btn-sm"
           onClick={() => void onReloadTeams()}
           disabled={loadingProgress}
         >
@@ -175,6 +166,8 @@ export function CoordinatorView({
       <section
         className="gt-card"
         style={{
+          position: 'relative',
+          overflow: 'hidden',
           background: 'var(--gt-burgundy)',
           borderColor: 'var(--gt-burgundy)',
           color: '#FFFFFF',
@@ -184,8 +177,11 @@ export function CoordinatorView({
           gap: 24,
         }}
       >
-        <ProgressRing percent={pct} inverse size={116} subLabel="APPROVED" />
-        <div className="gt-tabular" style={{ display: 'grid', gap: 6 }}>
+        <HeroTrackBackdrop variant="overview" />
+        <div style={{ position: 'relative' }}>
+          <ProgressRing percent={pct} inverse size={116} subLabel="APPROVED" />
+        </div>
+        <div className="gt-tabular" style={{ position: 'relative', display: 'grid', gap: 6 }}>
           <div className="gt-eyebrow" style={{ color: 'var(--gt-rose-text)' }}>
             Cohort Snapshot
           </div>

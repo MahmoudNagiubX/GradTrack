@@ -349,33 +349,24 @@ export function MeetingsView({
   }
 
   return (
-    <div style={{ display: 'grid', gap: 20 }}>
-      <header
-        className="gt-rise"
-        style={{
-          display: 'flex',
-          flexWrap: 'wrap',
-          justifyContent: 'space-between',
-          alignItems: 'flex-end',
-          gap: 14,
-        }}
-      >
+    <div style={{ display: 'grid', gap: 18 }}>
+      <header className="gt-page-header gt-rise">
         <div>
-          <div className="gt-eyebrow">Shared Knowledge &amp; Decisions</div>
-          <h1 className="gt-h1" style={{ fontSize: 'clamp(26px, 3vw, 34px)', marginTop: 6 }}>
+          <div className="gt-eyebrow">Meetings</div>
+          <h1 className="gt-h1" style={{ fontSize: 'clamp(26px, 3vw, 34px)', marginTop: 4 }}>
             {selectedTeam.name} Meetings
           </h1>
-          <p style={{ margin: '6px 0 0', fontSize: 14, color: 'var(--gt-muted-ink)' }}>
-            Meeting notes, decision log, and action items. Meeting file attachments are not exposed by the backend API.
+          <p className="gt-page-subtitle">
+            Notes, decisions, and action items. File attachments are not exposed by the API.
           </p>
         </div>
         {teams.length > 1 && (
           <select
             aria-label="Select team"
-            className="gt-select"
+            className="gt-select gt-select-sm"
             value={selectedTeam.id}
             onChange={(e) => onSelectTeam(e.target.value)}
-            style={{ width: 'auto', minWidth: 190 }}
+            style={{ width: 'auto', minWidth: 180 }}
           >
             {teams.map((t) => (
               <option key={t.id} value={t.id}>
@@ -390,8 +381,7 @@ export function MeetingsView({
       {mutationError && <div role="alert" className="gt-alert-error">{mutationError}</div>}
 
       <section className="gt-card">
-        <div className="gt-eyebrow">New Meeting Note</div>
-        <h2 className="gt-h2" style={{ fontSize: 19, marginTop: 4 }}>
+        <h2 className="gt-h2" style={{ fontSize: 18 }}>
           Record Team Meeting
         </h2>
         <form onSubmit={handleCreateMeeting} style={{ marginTop: 12, display: 'grid', gap: 12 }}>
@@ -483,7 +473,15 @@ export function MeetingsView({
                       key={m.id}
                       type="button"
                       className={selected ? 'gt-btn-primary' : 'gt-btn-outline'}
-                      style={{ height: 'auto', padding: '10px 12px', textAlign: 'left', display: 'grid', gap: 2 }}
+                      style={{
+                        height: 'auto',
+                        maxWidth: '100%',
+                        padding: '10px 12px',
+                        textAlign: 'left',
+                        whiteSpace: 'normal',
+                        display: 'grid',
+                        gap: 2,
+                      }}
                       onClick={() => setSelectedMeetingId(m.id)}
                     >
                       <span style={{ fontWeight: 700, fontSize: 14 }}>{m.title}</span>
@@ -570,7 +568,7 @@ export function MeetingsView({
                         {decisions.map((d) => (
                           <li key={d.id} style={{ padding: 10, borderRadius: 12, background: 'var(--gt-off-white)', fontSize: 13 }}>
                             <div>{d.description}</div>
-                            <div style={{ fontSize: 11, color: 'var(--gt-muted-ink)', marginTop: 4 }}>
+                            <div style={{ fontSize: 12, color: 'var(--gt-muted-ink)', marginTop: 4 }}>
                               {memberNameById.get(d.created_by) ?? 'Member'} · {formatDate(d.created_at)}
                             </div>
                           </li>

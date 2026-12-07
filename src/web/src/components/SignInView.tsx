@@ -220,8 +220,8 @@ export function SignInView({
 
         <div className="gt-signin-stage" aria-hidden="true">
           <div
-            className="gt-signin-float-card gt-float"
-            style={{ top: 24, left: 0, width: 256 }}
+            className="gt-signin-float-card gt-rise"
+            style={{ top: 24, left: 0, width: 256, animationDelay: '0.12s' }}
           >
             <div className="gt-eyebrow">Lifecycle Track</div>
             <div style={{ display: 'flex', alignItems: 'center', gap: 14, marginTop: 10 }}>
@@ -260,12 +260,12 @@ export function SignInView({
           </div>
 
           <div
-            className="gt-signin-float-card gt-float"
+            className="gt-signin-float-card gt-rise"
             style={{
               top: 0,
               right: 0,
               width: 274,
-              animationDelay: '0.2s',
+              animationDelay: '0.24s',
             }}
           >
             <div style={{ fontSize: 14, fontWeight: 700, color: 'var(--gt-ink)' }}>
@@ -287,6 +287,8 @@ export function SignInView({
               >
                 <svg width="12" height="12" viewBox="0 0 12 12">
                   <path
+                    className="gt-draw"
+                    pathLength={100}
                     d="M2.5 6.5l2.2 2.2L9.5 3.5"
                     stroke="#001F5B"
                     strokeWidth="2"
@@ -304,12 +306,12 @@ export function SignInView({
           </div>
 
           <div
-            className="gt-signin-float-card gt-float"
+            className="gt-signin-float-card gt-rise"
             style={{
               bottom: 16,
               right: 24,
               width: 292,
-              animationDelay: '0.35s',
+              animationDelay: '0.36s',
             }}
           >
             <div className="gt-eyebrow">Team Workspace</div>
@@ -328,12 +330,15 @@ export function SignInView({
               >
                 <svg width="14" height="14" viewBox="0 0 16 16">
                   <path
+                    className="gt-draw"
+                    pathLength={100}
                     d="M3.5 8.5l3 3 6-7"
                     stroke="#FFFFFF"
                     strokeWidth="2.4"
                     fill="none"
                     strokeLinecap="round"
                     strokeLinejoin="round"
+                    style={{ animationDelay: '0.45s' }}
                   />
                 </svg>
               </span>
@@ -356,14 +361,45 @@ export function SignInView({
               </span>
             </div>
           </div>
+
+          <div style={{ position: 'absolute', left: 32, bottom: 26, display: 'flex' }}>
+            {[
+              { bg: '#F5ECEB', fg: '#A60405', label: 'TL', delay: '0.45s' },
+              { bg: '#001F5B', fg: '#FFFFFF', label: 'M1', delay: '0.52s' },
+              { bg: '#5E0A12', fg: '#FFFFFF', label: 'M2', delay: '0.59s' },
+              { bg: '#0D4ABC', fg: '#FFFFFF', label: 'SV', delay: '0.66s' },
+            ].map((badge, idx) => (
+              <span
+                key={badge.label}
+                className="gt-pop"
+                style={{
+                  animationDelay: badge.delay,
+                  marginLeft: idx === 0 ? 0 : -10,
+                  width: 42,
+                  height: 42,
+                  borderRadius: '50%',
+                  background: badge.bg,
+                  color: badge.fg,
+                  border: '3px solid #A60405',
+                  fontSize: 12,
+                  fontWeight: 800,
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                }}
+              >
+                {badge.label}
+              </span>
+            ))}
+          </div>
         </div>
 
-        <div style={{ position: 'relative', maxWidth: 500 }}>
+        <div style={{ position: 'relative', width: '100%', maxWidth: 500 }}>
           <h1
             className="gt-h1"
             style={{ fontSize: 'clamp(28px, 3vw, 42px)', color: '#FFFFFF' }}
           >
-            Your graduation project, organized from start to finish.
+            Your project, from start to finish.
           </h1>
           <p
             style={{
@@ -373,7 +409,7 @@ export function SignInView({
               lineHeight: 1.5,
             }}
           >
-            Milestones, tasks, submissions and supervisor feedback — one workspace for your team.
+            Milestones, tasks and feedback in one workspace.
           </p>
         </div>
       </aside>
@@ -384,7 +420,7 @@ export function SignInView({
           className={fieldError || serverError ? 'gt-card gt-shake' : 'gt-card gt-rise'}
           style={{
             width: '100%',
-            maxWidth: 440,
+            maxWidth: 'min(440px, calc(100vw - 64px))',
             padding: 28,
             boxShadow: 'var(--gt-shadow-card)',
           }}
@@ -421,20 +457,19 @@ export function SignInView({
 
           {mode === 'signin' ? (
             <>
-              <div style={{ marginBottom: 20 }}>
-                <div className="gt-eyebrow">Manual Account Access</div>
-                <h2 className="gt-h2" style={{ fontSize: 28, marginTop: 6 }}>
+              <div style={{ marginBottom: 18 }}>
+                <h2 className="gt-h2" style={{ fontSize: 28 }}>
                   Welcome back
                 </h2>
                 <p
                   style={{
-                    margin: '8px 0 0',
+                    margin: '6px 0 0',
                     fontSize: 14,
                     color: 'var(--gt-muted-ink)',
                     lineHeight: 1.5,
                   }}
                 >
-                  Sign in with your university email and password. Sessions stay active for this browser tab.
+                  Sign in with your university email and password.
                 </p>
               </div>
 
@@ -535,9 +570,8 @@ export function SignInView({
             </>
           ) : (
             <>
-              <div style={{ marginBottom: 18 }}>
-                <div className="gt-eyebrow">Student Registration</div>
-                <h2 className="gt-h2" style={{ fontSize: 26, marginTop: 6 }}>
+              <div style={{ marginBottom: 16 }}>
+                <h2 className="gt-h2" style={{ fontSize: 26 }}>
                   Create student account
                 </h2>
                 <p
@@ -548,7 +582,7 @@ export function SignInView({
                     lineHeight: 1.5,
                   }}
                 >
-                  Optionally scan a synthetic/test university ID image to prefill your name and ID, then review and complete registration.
+                  Scan a synthetic/test university ID to prefill, or enter your details manually.
                 </p>
               </div>
 
