@@ -904,6 +904,9 @@ void main() {
         );
         await tester.pumpAndSettle();
 
+        await tester.tap(find.byKey(const Key('welcome_sign_in_button')));
+        await tester.pumpAndSettle();
+
         await tester.enterText(
           find.byKey(const Key('auth_email_field')),
           'supervisor@university.edu',

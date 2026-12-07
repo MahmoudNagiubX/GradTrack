@@ -9,6 +9,7 @@ import '../../data/models/task_models.dart';
 import '../../state/session_controller.dart';
 import '../../state/workspace_controller.dart';
 import '../widgets/gt_animations.dart';
+import '../widgets/gt_illustrations.dart';
 import '../widgets/gt_progress_ring.dart';
 import '../widgets/gt_stage_track.dart';
 import '../widgets/gt_states.dart';
@@ -49,7 +50,18 @@ class HomeScreen extends StatelessWidget {
         }
 
         if (workspace.isLoading && workspace.progress == null) {
-          return const GtLoadingState(message: 'Loading project dashboard…');
+          return ListView(
+            padding: const EdgeInsets.fromLTRB(18, 16, 18, 24),
+            children: const [
+              GtSkeletonBox(width: 140, height: 18, borderRadius: 8),
+              SizedBox(height: 16),
+              GtSkeletonCard(lines: 3),
+              SizedBox(height: 16),
+              GtSkeletonCard(lines: 2),
+              SizedBox(height: 16),
+              GtSkeletonCard(lines: 2),
+            ],
+          );
         }
 
         if (workspace.errorMessage != null && workspace.progress == null) {
@@ -75,246 +87,55 @@ class HomeScreen extends StatelessWidget {
         final dueSoonTasks = openMyTasks.take(3).toList();
 
         final trackNodes = _buildMilestoneTrackNodes(milestones);
-        final firstFeaturedIdx = trackNodes.indexWhere((n) => n.isCurrent);
-        final currentMilestoneLabel = firstFeaturedIdx >= 0
-            ? milestones[firstFeaturedIdx].name
-            : (milestones.isNotEmpty ? milestones.last.name : null);
 
-        return RefreshIndicator(
-          color: GtColors.burgundy,
-          onRefresh: workspace.refreshAll,
-          child: ListView(
-            padding: const EdgeInsets.fromLTRB(18, 14, 18, 24),
-            children: [
-              GtRiseIn(
-                child: Row(
-                  children: [
-                    _HeaderAvatar(
-                      session: session,
-                      displayName: user.displayName,
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            DateFormat('EEEE, d MMM').format(nowLocal),
-                            style: GtTheme.body(
-                              size: 12,
-                              color: GtColors.mutedInk,
-                            ),
-                          ),
-                          Text(
-                            '${_greetingForHour(nowLocal.hour)}, ${user.firstName}',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: GtTheme.display(
-                              size: 20,
-                              letterSpacing: -0.02,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    _NotificationBellButton(
-                      unreadCount: unreadCount,
-                      onTap: () {
-                        Navigator.of(context).push(
-                          MaterialPageRoute<void>(
-                            builder: (_) => NotificationsScreen(
-                              session: session,
-                              workspace: workspace,
-                            ),
-                          ),
-                        );
-                      },
-                    ),
-                  ],
-                ),
-              ),
-              if (workspace.errorMessage != null) ...[
-                const SizedBox(height: 12),
-                GtErrorBanner(
-                  message: workspace.errorMessage!,
-                  onRetry: workspace.refreshAll,
-                ),
-              ],
-              const SizedBox(height: 16),
-              // Hero burgundy progress card
-              GtRiseIn(
-                delay: const Duration(milliseconds: 50),
-                child: Container(
-                  decoration: BoxDecoration(
-                    color: GtColors.burgundy,
-                    borderRadius: BorderRadius.circular(24),
-                  ),
-                  clipBehavior: Clip.antiAlias,
-                  child: Stack(
-                    children: [
-                      Positioned.fill(
-                        child: CustomPaint(painter: _HeroWavePainter()),
-                      ),
-                      Padding(
-                        padding: const EdgeInsets.all(20),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            Row(
-                              children: [
-                                GtProgressRing(
-                                  progress: progress?.overallRatio ?? 0.0,
-                                  centerLabel:
-                                      '${progress?.overallPercent ?? 0}%',
-                                  subLabel: 'OVERALL',
-                                  countTarget: progress?.overallPercent ?? 0,
-                                ),
-                                const SizedBox(width: 16),
-                                Expanded(
-                                  child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      Text(
-                                        'ACTIVE TEAM · ${team.name.toUpperCase()}',
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: GtTheme.body(
-                                          size: 11,
-                                          weight: FontWeight.w700,
-                                          color: GtColors.roseText,
-                                          letterSpacing: 1.1,
-                                        ),
-                                      ),
-                                      const SizedBox(height: 4),
-                                      Text(
-                                        team.name,
-                                        maxLines: 2,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: GtTheme.display(
-                                          size: 19,
-                                          color: GtColors.surfaceWhite,
-                                          height: 1.2,
-                                        ),
-                                      ),
-                                      const SizedBox(height: 4),
-                                      Text(
-                                        progress == null
-                                            ? 'Loading team metrics…'
-                                            : '${progress.milestones.approved} of ${progress.milestones.total} milestones approved · ${progress.tasks.done}/${progress.tasks.total} tasks done',
-                                        style: GtTheme.body(
-                                          size: 13,
-                                          color: GtColors.roseText,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              ],
-                            ),
-                            const SizedBox(height: 18),
-                            GtStageTrack(
-                              nodes: trackNodes,
-                              onDark: true,
-                              startLabel: milestones.isNotEmpty
-                                  ? milestones.first.name
-                                  : null,
-                              currentLabel: milestones.length > 2
-                                  ? currentMilestoneLabel
-                                  : null,
-                              endLabel: milestones.length > 1
-                                  ? milestones.last.name
-                                  : null,
-                            ),
-                          ],
+        return Stack(
+          children: [
+            const Positioned.fill(
+              child: GtCanvasBackdrop(variant: GtCanvasVariant.home),
+            ),
+            RefreshIndicator(
+              color: GtColors.burgundy,
+              onRefresh: workspace.refreshAll,
+              child: ListView(
+                padding: const EdgeInsets.fromLTRB(18, 14, 18, 24),
+                children: [
+                  GtRiseIn(
+                    child: Row(
+                      children: [
+                        _HeaderAvatar(
+                          session: session,
+                          displayName: user.displayName,
                         ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-              const SizedBox(height: 16),
-              // Featured Next Milestone card
-              GtRiseIn(
-                delay: const Duration(milliseconds: 110),
-                child: featured != null
-                    ? _NextMilestoneCard(
-                        milestone: featured,
-                        reviewStatus: workspace.reviewStatusFor(featured.id),
-                        versionCount:
-                            workspace
-                                .submissionsByMilestone[featured.id]
-                                ?.length ??
-                            0,
-                        isStudent: user.isStudent,
-                        onTap: () {
-                          Navigator.of(context).push(
-                            MaterialPageRoute<void>(
-                              builder: (_) => MilestoneDetailScreen(
-                                session: session,
-                                workspace: workspace,
-                                milestoneId: featured.id,
-                              ),
-                            ),
-                          );
-                        },
-                      )
-                    : _EmptyMilestoneCard(
-                        supervisorAssigned: team.supervisorId != null,
-                        onOpenProject: onOpenProjectTab,
-                      ),
-              ),
-              const SizedBox(height: 16),
-              // Quick action buttons
-              GtRiseIn(
-                delay: const Duration(milliseconds: 170),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: _QuickActionButton(
-                        icon: session.isCurrentUserTeamLeader
-                            ? Icons.add_rounded
-                            : Icons.checklist_rounded,
-                        label: session.isCurrentUserTeamLeader
-                            ? 'Add task'
-                            : 'Tasks',
-                        onTap: session.isCurrentUserTeamLeader
-                            ? onOpenAddTask
-                            : onOpenTasksTab,
-                      ),
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: _QuickActionButton(
-                        icon: Icons.upload_rounded,
-                        label: 'Upload',
-                        onTap: () {
-                          if (featured != null) {
-                            Navigator.of(context).push(
-                              MaterialPageRoute<void>(
-                                builder: (_) => MilestoneDetailScreen(
-                                  session: session,
-                                  workspace: workspace,
-                                  milestoneId: featured.id,
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                DateFormat('EEEE, d MMM').format(nowLocal),
+                                style: GtTheme.body(
+                                  size: 12.5,
+                                  color: GtColors.mutedInk,
                                 ),
                               ),
-                            );
-                          } else {
-                            onOpenProjectTab();
-                          }
-                        },
-                      ),
-                    ),
-                    if (user.isStudent) ...[
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: _QuickActionButton(
-                          icon: Icons.timer_outlined,
-                          label: 'Focus',
+                              Text(
+                                '${_greetingForHour(nowLocal.hour)}, ${user.firstName}',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: GtTheme.display(
+                                  size: 20,
+                                  letterSpacing: -0.02,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        _NotificationBellButton(
+                          unreadCount: unreadCount,
                           onTap: () {
                             Navigator.of(context).push(
                               MaterialPageRoute<void>(
-                                builder: (_) => FocusScreen(
+                                builder: (_) => NotificationsScreen(
                                   session: session,
                                   workspace: workspace,
                                 ),
@@ -322,69 +143,270 @@ class HomeScreen extends StatelessWidget {
                             );
                           },
                         ),
-                      ),
-                    ],
-                  ],
-                ),
-              ),
-              const SizedBox(height: 18),
-              // My tasks due soon
-              GtRiseIn(
-                delay: const Duration(milliseconds: 220),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Expanded(
-                          child: Text(
-                            'My tasks due soon',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: GtTheme.display(size: 17),
-                          ),
-                        ),
-                        TextButton(
-                          onPressed: onOpenTasksTab,
-                          child: const Text('See all'),
-                        ),
                       ],
                     ),
-                    const SizedBox(height: 6),
-                    if (dueSoonTasks.isEmpty)
-                      Container(
-                        padding: const EdgeInsets.all(16),
-                        decoration: BoxDecoration(
-                          color: GtColors.surfaceWhite,
-                          borderRadius: BorderRadius.circular(16),
-                          border: Border.all(color: GtColors.cardBorder),
-                        ),
-                        child: Text(
-                          user.isStudent
-                              ? 'No open tasks assigned to you right now.'
-                              : 'Viewing team progress as ${user.systemRole}.',
-                          style: GtTheme.body(
-                            size: 14,
-                            color: GtColors.mutedInk,
-                          ),
-                        ),
-                      )
-                    else
-                      ...dueSoonTasks.map(
-                        (task) => Padding(
-                          padding: const EdgeInsets.only(bottom: 10),
-                          child: _DueSoonTaskTile(
-                            task: task,
-                            onTap: onOpenTasksTab,
-                          ),
-                        ),
-                      ),
+                  ),
+                  if (workspace.errorMessage != null) ...[
+                    const SizedBox(height: 12),
+                    GtErrorBanner(
+                      message: workspace.errorMessage!,
+                      onRetry: workspace.refreshAll,
+                    ),
                   ],
-                ),
+                  const SizedBox(height: 16),
+                  // Hero burgundy progress card
+                  GtRiseIn(
+                    delay: const Duration(milliseconds: 50),
+                    child: GtFeatureCard(
+                      borderRadius: 24,
+                      padding: const EdgeInsets.all(20),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Row(
+                            children: [
+                              GtProgressRing(
+                                progress: progress?.overallRatio ?? 0.0,
+                                centerLabel:
+                                    '${progress?.overallPercent ?? 0}%',
+                                subLabel: 'OVERALL',
+                                countTarget: progress?.overallPercent ?? 0,
+                              ),
+                              const SizedBox(width: 16),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      'ACTIVE WORKSPACE',
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: GtTheme.body(
+                                        size: 11.5,
+                                        weight: FontWeight.w700,
+                                        color: GtColors.roseText,
+                                        letterSpacing: 1.1,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 4),
+                                    Text(
+                                      team.name,
+                                      maxLines: 2,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: GtTheme.display(
+                                        size: 19,
+                                        color: GtColors.surfaceWhite,
+                                        height: 1.2,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 4),
+                                    Text(
+                                      progress == null
+                                          ? 'Loading team progress…'
+                                          : (progress.milestones.total == 0 &&
+                                                    progress.tasks.total == 0
+                                                ? 'Ready for your first milestone'
+                                                : '${progress.milestones.approved}/${progress.milestones.total} milestones · ${progress.tasks.done}/${progress.tasks.total} tasks'),
+                                      style: GtTheme.body(
+                                        size: 13,
+                                        color: GtColors.roseText,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 18),
+                          GtStageTrack(
+                            nodes: trackNodes,
+                            onDark: true,
+                            startLabel: milestones.isNotEmpty ? 'Start' : null,
+                            currentLabel: milestones.length > 2
+                                ? 'Current'
+                                : null,
+                            endLabel: milestones.length > 1 ? 'Finish' : null,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  // Featured Next Milestone card
+                  GtRiseIn(
+                    delay: const Duration(milliseconds: 110),
+                    child: featured != null
+                        ? _NextMilestoneCard(
+                            milestone: featured,
+                            reviewStatus: workspace.reviewStatusFor(
+                              featured.id,
+                            ),
+                            versionCount:
+                                workspace
+                                    .submissionsByMilestone[featured.id]
+                                    ?.length ??
+                                0,
+                            isStudent: user.isStudent,
+                            onTap: () {
+                              Navigator.of(context).push(
+                                MaterialPageRoute<void>(
+                                  builder: (_) => MilestoneDetailScreen(
+                                    session: session,
+                                    workspace: workspace,
+                                    milestoneId: featured.id,
+                                  ),
+                                ),
+                              );
+                            },
+                          )
+                        : _EmptyMilestoneCard(
+                            supervisorAssigned: team.supervisorId != null,
+                            onOpenProject: onOpenProjectTab,
+                          ),
+                  ),
+                  const SizedBox(height: 16),
+                  // Quick action buttons
+                  GtRiseIn(
+                    delay: const Duration(milliseconds: 170),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: _QuickActionButton(
+                            icon: session.isCurrentUserTeamLeader
+                                ? Icons.add_rounded
+                                : Icons.checklist_rounded,
+                            label: session.isCurrentUserTeamLeader
+                                ? 'Add task'
+                                : 'Tasks',
+                            onTap: session.isCurrentUserTeamLeader
+                                ? onOpenAddTask
+                                : onOpenTasksTab,
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: _QuickActionButton(
+                            icon: Icons.upload_rounded,
+                            label: 'Upload',
+                            onTap: () {
+                              if (featured != null) {
+                                Navigator.of(context).push(
+                                  MaterialPageRoute<void>(
+                                    builder: (_) => MilestoneDetailScreen(
+                                      session: session,
+                                      workspace: workspace,
+                                      milestoneId: featured.id,
+                                    ),
+                                  ),
+                                );
+                              } else {
+                                onOpenProjectTab();
+                              }
+                            },
+                          ),
+                        ),
+                        if (user.isStudent) ...[
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: _QuickActionButton(
+                              icon: Icons.timer_outlined,
+                              label: 'Focus',
+                              onTap: () {
+                                Navigator.of(context).push(
+                                  MaterialPageRoute<void>(
+                                    builder: (_) => FocusScreen(
+                                      session: session,
+                                      workspace: workspace,
+                                    ),
+                                  ),
+                                );
+                              },
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 18),
+                  // My tasks due soon
+                  GtRiseIn(
+                    delay: const Duration(milliseconds: 220),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Expanded(
+                              child: Text(
+                                'My tasks due soon',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: GtTheme.display(size: 17),
+                              ),
+                            ),
+                            TextButton(
+                              onPressed: onOpenTasksTab,
+                              child: const Text('See all'),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 6),
+                        if (dueSoonTasks.isEmpty)
+                          Container(
+                            padding: const EdgeInsets.all(14),
+                            decoration: BoxDecoration(
+                              color: GtColors.surfaceWhite,
+                              borderRadius: BorderRadius.circular(16),
+                              border: Border.all(color: GtColors.cardBorder),
+                            ),
+                            child: Row(
+                              children: [
+                                Container(
+                                  width: 36,
+                                  height: 36,
+                                  decoration: const BoxDecoration(
+                                    color: GtColors.softBlush,
+                                    shape: BoxShape.circle,
+                                  ),
+                                  child: const Icon(
+                                    Icons.task_alt_rounded,
+                                    size: 18,
+                                    color: GtColors.burgundy,
+                                  ),
+                                ),
+                                const SizedBox(width: 12),
+                                Expanded(
+                                  child: Text(
+                                    user.isStudent
+                                        ? 'Nothing due soon.'
+                                        : 'Viewing team progress as ${user.systemRole}.',
+                                    style: GtTheme.body(
+                                      size: 14,
+                                      color: GtColors.mutedInk,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          )
+                        else
+                          ...dueSoonTasks.map(
+                            (task) => Padding(
+                              padding: const EdgeInsets.only(bottom: 10),
+                              child: _DueSoonTaskTile(
+                                task: task,
+                                onTap: onOpenTasksTab,
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                ],
               ),
-            ],
-          ),
+            ),
+          ],
         );
       },
     );
@@ -536,7 +558,7 @@ class _NextMilestoneCard extends StatelessWidget {
       ctaText = 'View receipt';
     } else {
       footerText = isStudent
-          ? 'Submit a file or HTTPS link'
+          ? 'Upload a file or HTTPS link'
           : 'Awaiting student submission';
       ctaText = isStudent ? 'Submit' : 'Details';
     }
@@ -554,28 +576,39 @@ class _NextMilestoneCard extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Text(
-                  'NEXT MILESTONE',
-                  style: GtTheme.body(
-                    size: 11,
-                    weight: FontWeight.w700,
-                    color: GtColors.mutedInk,
-                    letterSpacing: 1.0,
+            SizedBox(
+              width: double.infinity,
+              child: Wrap(
+                alignment: WrapAlignment.spaceBetween,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: 8,
+                runSpacing: 6,
+                children: [
+                  Text(
+                    'NEXT MILESTONE',
+                    style: GtTheme.body(
+                      size: 11.5,
+                      weight: FontWeight.w700,
+                      color: GtColors.mutedInk,
+                      letterSpacing: 1.0,
+                    ),
                   ),
-                ),
-                GtStatusChip(
-                  label: timingBadge,
-                  foreground: milestone.deadlineStatus == DeadlineStatus.overdue
-                      ? GtColors.supportingRed
-                      : GtColors.roseChipInk,
-                  background: milestone.deadlineStatus == DeadlineStatus.overdue
-                      ? GtColors.errorBg
-                      : GtColors.offWhite,
-                ),
-              ],
+                  GtStatusChip(
+                    label: timingBadge,
+                    foreground:
+                        milestone.deadlineStatus == DeadlineStatus.overdue
+                        ? GtColors.supportingRed
+                        : GtColors.roseChipInk,
+                    background:
+                        milestone.deadlineStatus == DeadlineStatus.overdue
+                        ? GtColors.errorBg
+                        : GtColors.offWhite,
+                    icon: milestone.deadlineStatus == DeadlineStatus.overdue
+                        ? Icons.error_outline_rounded
+                        : Icons.schedule_rounded,
+                  ),
+                ],
+              ),
             ),
             const SizedBox(height: 10),
             Row(
@@ -588,6 +621,13 @@ class _NextMilestoneCard extends StatelessWidget {
                   label: reviewStatus.label,
                   foreground: chipFg,
                   background: chipBg,
+                  icon: switch (reviewStatus) {
+                    ReviewStatus.notSubmitted =>
+                      Icons.radio_button_unchecked_rounded,
+                    ReviewStatus.pendingReview => Icons.hourglass_top_rounded,
+                    ReviewStatus.returned => Icons.feedback_outlined,
+                    ReviewStatus.approved => Icons.verified_outlined,
+                  },
                 ),
               ],
             ),
@@ -670,23 +710,112 @@ class _EmptyMilestoneCard extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(
-              'MILESTONES',
-              style: GtTheme.body(
-                size: 11,
-                weight: FontWeight.w700,
-                color: GtColors.mutedInk,
-                letterSpacing: 1.0,
+            SizedBox(
+              width: double.infinity,
+              child: Wrap(
+                alignment: WrapAlignment.spaceBetween,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: 8,
+                runSpacing: 6,
+                children: [
+                  Text(
+                    'MILESTONES',
+                    style: GtTheme.body(
+                      size: 11.5,
+                      weight: FontWeight.w700,
+                      color: GtColors.mutedInk,
+                      letterSpacing: 1.0,
+                    ),
+                  ),
+                  GtStatusChip(
+                    label: supervisorAssigned
+                        ? 'Supervisor assigned'
+                        : 'Awaiting supervisor',
+                    foreground: supervisorAssigned
+                        ? GtColors.statusNavy
+                        : GtColors.mutedInk,
+                    background: supervisorAssigned
+                        ? GtColors.statusBlueBg
+                        : GtColors.softDivider,
+                    icon: supervisorAssigned
+                        ? Icons.verified_user_outlined
+                        : Icons.schedule_rounded,
+                  ),
+                ],
               ),
             ),
-            const SizedBox(height: 8),
-            Text('No milestones yet', style: GtTheme.display(size: 18)),
-            const SizedBox(height: 4),
-            Text(
-              supervisorAssigned
-                  ? 'Your supervisor or coordinator has not created milestones for this team yet.'
-                  : 'Waiting for coordinator to assign a supervisor and create milestones.',
-              style: GtTheme.body(size: 13, color: GtColors.mutedInk),
+            const SizedBox(height: 12),
+            Row(
+              children: [
+                Container(
+                  width: 44,
+                  height: 44,
+                  decoration: BoxDecoration(
+                    color: GtColors.softBlush,
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                  child: const Icon(
+                    Icons.flag_outlined,
+                    size: 22,
+                    color: GtColors.burgundy,
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'No milestones yet',
+                        style: GtTheme.display(size: 17),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        supervisorAssigned
+                            ? 'Deadlines from your supervisor appear here.'
+                            : 'Milestones appear after supervisor assignment.',
+                        style: GtTheme.body(size: 13, color: GtColors.mutedInk),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            const Divider(),
+            const SizedBox(height: 10),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Expanded(
+                  child: Text(
+                    'Track project stages',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: GtTheme.body(size: 13, color: GtColors.mutedInk),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      'Open Project',
+                      style: GtTheme.body(
+                        size: 13.5,
+                        weight: FontWeight.w700,
+                        color: GtColors.burgundy,
+                      ),
+                    ),
+                    const SizedBox(width: 4),
+                    const Icon(
+                      Icons.arrow_forward_rounded,
+                      size: 16,
+                      color: GtColors.burgundy,
+                    ),
+                  ],
+                ),
+              ],
             ),
           ],
         ),
@@ -791,7 +920,7 @@ class _DueSoonTaskTile extends StatelessWidget {
                     const SizedBox(height: 3),
                     Text(
                       '${task.status.label} · ${task.priority.label}',
-                      style: GtTheme.body(size: 12, color: GtColors.mutedInk),
+                      style: GtTheme.body(size: 12.5, color: GtColors.mutedInk),
                     ),
                   ],
                 ),
@@ -800,7 +929,7 @@ class _DueSoonTaskTile extends StatelessWidget {
               Text(
                 dueLabel,
                 style: GtTheme.body(
-                  size: 12,
+                  size: 12.5,
                   weight: FontWeight.w700,
                   color: isUrgent ? GtColors.supportingRed : GtColors.mutedInk,
                 ),
@@ -811,46 +940,4 @@ class _DueSoonTaskTile extends StatelessWidget {
       ),
     );
   }
-}
-
-class _HeroWavePainter extends CustomPainter {
-  @override
-  void paint(Canvas canvas, Size size) {
-    final wave = Path()
-      ..moveTo(-10, size.height * 0.82)
-      ..cubicTo(
-        size.width * 0.22,
-        size.height * 0.62,
-        size.width * 0.38,
-        size.height * 0.98,
-        size.width * 0.62,
-        size.height * 0.74,
-      )
-      ..cubicTo(
-        size.width * 0.84,
-        size.height * 0.52,
-        size.width * 0.96,
-        size.height * 0.56,
-        size.width + 20,
-        size.height * 0.62,
-      );
-    canvas.drawPath(
-      wave,
-      Paint()
-        ..color = GtColors.offWhite.withValues(alpha: 0.14)
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 1.5,
-    );
-    canvas.drawCircle(
-      Offset(size.width * 0.88, size.height * 0.14),
-      76,
-      Paint()
-        ..color = GtColors.offWhite.withValues(alpha: 0.08)
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 1.5,
-    );
-  }
-
-  @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }

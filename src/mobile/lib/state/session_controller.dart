@@ -9,6 +9,8 @@ import '../data/models/auth_models.dart';
 import '../data/models/team_models.dart';
 import '../data/repositories/auth_repository.dart';
 import '../data/repositories/focus_repository.dart';
+import '../data/repositories/inventory_repository.dart';
+import '../data/repositories/meeting_repository.dart';
 import '../data/repositories/milestone_repository.dart';
 import '../data/repositories/notification_repository.dart';
 import '../data/repositories/progress_repository.dart';
@@ -18,6 +20,7 @@ import '../data/repositories/team_repository.dart';
 enum SessionPhase {
   splash,
   onboarding,
+  welcome,
   unauthenticated,
   needsTeam,
   onboardingComplete,
@@ -48,6 +51,8 @@ class SessionController extends ChangeNotifier {
     progressRepository = ProgressRepository(_apiClient);
     notificationRepository = NotificationRepository(_apiClient);
     focusRepository = FocusRepository(_apiClient);
+    meetingRepository = MeetingRepository(_apiClient);
+    inventoryRepository = InventoryRepository(_apiClient);
   }
 
   final TokenStorage _tokenStorage;
@@ -63,6 +68,8 @@ class SessionController extends ChangeNotifier {
   late final ProgressRepository progressRepository;
   late final NotificationRepository notificationRepository;
   late final FocusRepository focusRepository;
+  late final MeetingRepository meetingRepository;
+  late final InventoryRepository inventoryRepository;
 
   SessionPhase _phase = SessionPhase.splash;
   String? _accessToken;
@@ -74,6 +81,7 @@ class SessionController extends ChangeNotifier {
   String? _bootstrapError;
   Uint8List? _avatarBytes;
   bool _freshRegistrationCelebrationPending = false;
+  bool _preferRegisterOnAuth = false;
   int _authEpoch = 0;
 
   SessionPhase get phase => _phase;
@@ -84,6 +92,7 @@ class SessionController extends ChangeNotifier {
   String? get bootstrapError => _bootstrapError;
   String get apiBaseUrl => _apiClient.baseUrl;
   Uint8List? get avatarBytes => _avatarBytes;
+  bool get preferRegisterOnAuth => _preferRegisterOnAuth;
   int get authEpoch => _authEpoch;
   bool get isAuthenticated => _accessToken != null && _currentUser != null;
 
@@ -115,7 +124,7 @@ class SessionController extends ChangeNotifier {
     final user = _currentUser;
     if (user == null) {
       return _onboardingCompleted
-          ? SessionPhase.unauthenticated
+          ? SessionPhase.welcome
           : SessionPhase.onboarding;
     }
     if (!user.isStudent) {
@@ -185,7 +194,7 @@ class SessionController extends ChangeNotifier {
             await _clearSessionData();
             if (navigateWhenDone) {
               _phase = _onboardingCompleted
-                  ? SessionPhase.unauthenticated
+                  ? SessionPhase.welcome
                   : SessionPhase.onboarding;
             }
           } else {
@@ -194,7 +203,7 @@ class SessionController extends ChangeNotifier {
         }
       } else if (navigateWhenDone) {
         _phase = _onboardingCompleted
-            ? SessionPhase.unauthenticated
+            ? SessionPhase.welcome
             : SessionPhase.onboarding;
       }
     } finally {
@@ -211,12 +220,24 @@ class SessionController extends ChangeNotifier {
   Future<void> completeOnboarding() async {
     _onboardingCompleted = true;
     await _preferences.setCompletedOnboarding(true);
-    _phase = SessionPhase.unauthenticated;
+    _preferRegisterOnAuth = false;
+    _phase = SessionPhase.welcome;
     notifyListeners();
   }
 
   void openOnboarding() {
     _phase = SessionPhase.onboarding;
+    notifyListeners();
+  }
+
+  void openWelcome() {
+    _phase = SessionPhase.welcome;
+    notifyListeners();
+  }
+
+  void openAuth({bool register = false}) {
+    _preferRegisterOnAuth = register;
+    _phase = SessionPhase.unauthenticated;
     notifyListeners();
   }
 
@@ -456,6 +477,7 @@ class SessionController extends ChangeNotifier {
     _selectedTeamId = null;
     _avatarBytes = null;
     _freshRegistrationCelebrationPending = false;
+    _preferRegisterOnAuth = false;
     await _serializeTokenStorage(_tokenStorage.clearToken);
   }
 }

@@ -6,7 +6,50 @@ import '../models/auth_models.dart';
 class AuthRepository {
   const AuthRepository(this._client);
 
+  static const int maxOcrUploadBytes = 5 * 1024 * 1024;
+  static const List<String> supportedOcrExtensions = <String>[
+    'jpg',
+    'jpeg',
+    'png',
+    'webp',
+  ];
+
+  /// Maps a file extension or filename to a backend-supported OCR MIME type.
+  static String? ocrMediaTypeForExtension(String? extensionOrFilename) {
+    if (extensionOrFilename == null) return null;
+    final cleaned = extensionOrFilename.trim().toLowerCase();
+    if (cleaned.isEmpty) return null;
+    final ext = cleaned.contains('.') ? cleaned.split('.').last : cleaned;
+    switch (ext) {
+      case 'jpg':
+      case 'jpeg':
+        return 'image/jpeg';
+      case 'png':
+        return 'image/png';
+      case 'webp':
+        return 'image/webp';
+      default:
+        return null;
+    }
+  }
+
   final ApiClient _client;
+
+  Future<UniversityIdOcrResult> scanUniversityId({
+    required String filename,
+    required List<int> bytes,
+    required String contentType,
+  }) async {
+    final json = await _client.postMultipartFile(
+      '/auth/university-id/scan',
+      fieldName: 'image',
+      filename: filename,
+      bytes: bytes,
+      contentType: contentType,
+      allowUnauthorizedCallback: false,
+    );
+    return UniversityIdOcrResult.fromJson(json as Map<String, dynamic>);
+  }
 
   Future<bool> checkHealth() async {
     final json = await _client.getJson(

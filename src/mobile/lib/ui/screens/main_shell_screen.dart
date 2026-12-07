@@ -79,6 +79,7 @@ class _MainShellScreenState extends State<MainShellScreen> {
             MoreProfileScreen(
               session: widget.session,
               workspace: widget.workspace,
+              onOpenProjectTab: () => setState(() => _index = 1),
             ),
           ],
         ),
@@ -97,68 +98,92 @@ class _GtBottomNav extends StatelessWidget {
   final int selectedIndex;
   final ValueChanged<int> onSelect;
 
-  static const _items = <(IconData, String)>[
-    (Icons.home_outlined, 'Home'),
-    (Icons.folder_outlined, 'Project'),
-    (Icons.check_box_outlined, 'Tasks'),
-    (Icons.calendar_today_outlined, 'Calendar'),
-    (Icons.more_horiz_rounded, 'More'),
+  static const _items = <(IconData, IconData, String)>[
+    (Icons.home_outlined, Icons.home_rounded, 'Home'),
+    (Icons.folder_outlined, Icons.folder_rounded, 'Project'),
+    (Icons.check_box_outlined, Icons.check_box_rounded, 'Tasks'),
+    (Icons.calendar_today_outlined, Icons.calendar_today_rounded, 'Calendar'),
+    (Icons.grid_view_outlined, Icons.grid_view_rounded, 'More'),
   ];
 
   @override
   Widget build(BuildContext context) {
     return Container(
-      decoration: const BoxDecoration(
+      decoration: BoxDecoration(
         color: GtColors.surfaceWhite,
-        border: Border(top: BorderSide(color: GtColors.cardBorder)),
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+        border: const Border(top: BorderSide(color: GtColors.cardBorder)),
+        boxShadow: [
+          BoxShadow(
+            color: GtColors.ink.withValues(alpha: 0.06),
+            blurRadius: 20,
+            offset: const Offset(0, -6),
+          ),
+        ],
       ),
-      child: SafeArea(
-        top: false,
-        child: SizedBox(
-          height: 70,
-          child: Row(
-            children: List.generate(_items.length, (i) {
-              final item = _items[i];
-              final selected = i == selectedIndex;
-              return Expanded(
-                child: InkWell(
-                  onTap: () => onSelect(i),
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Container(
-                        width: 56,
-                        height: 30,
-                        decoration: BoxDecoration(
-                          color: selected
-                              ? GtColors.softBlush
-                              : Colors.transparent,
-                          borderRadius: BorderRadius.circular(99),
-                        ),
-                        child: Icon(
-                          item.$1,
-                          size: 20,
-                          color: selected
-                              ? GtColors.burgundy
-                              : GtColors.mutedInk,
-                        ),
+      child: ClipRRect(
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+        child: SafeArea(
+          top: false,
+          child: Container(
+            height: 76,
+            padding: const EdgeInsets.fromLTRB(6, 0, 6, 6),
+            child: Row(
+              children: List.generate(_items.length, (i) {
+                final item = _items[i];
+                final selected = i == selectedIndex;
+                return Expanded(
+                  child: Semantics(
+                    button: true,
+                    selected: selected,
+                    label: item.$3,
+                    child: InkWell(
+                      onTap: () => onSelect(i),
+                      borderRadius: BorderRadius.circular(16),
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Container(
+                            width: 56,
+                            height: 30,
+                            decoration: BoxDecoration(
+                              color: selected
+                                  ? GtColors.softBlush
+                                  : Colors.transparent,
+                              borderRadius: BorderRadius.circular(
+                                GtTheme.radiusPill,
+                              ),
+                            ),
+                            child: Icon(
+                              selected ? item.$2 : item.$1,
+                              size: 20,
+                              color: selected
+                                  ? GtColors.burgundy
+                                  : GtColors.mutedInk,
+                            ),
+                          ),
+                          const SizedBox(height: 3),
+                          Text(
+                            item.$3,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: GtTheme.body(
+                              size: 12,
+                              weight: selected
+                                  ? FontWeight.w700
+                                  : FontWeight.w600,
+                              color: selected
+                                  ? GtColors.burgundy
+                                  : GtColors.mutedInk,
+                            ),
+                          ),
+                        ],
                       ),
-                      const SizedBox(height: 4),
-                      Text(
-                        item.$2,
-                        style: GtTheme.body(
-                          size: 11,
-                          weight: selected ? FontWeight.w700 : FontWeight.w600,
-                          color: selected
-                              ? GtColors.burgundy
-                              : GtColors.mutedInk,
-                        ),
-                      ),
-                    ],
+                    ),
                   ),
-                ),
-              );
-            }),
+                );
+              }),
+            ),
           ),
         ),
       ),

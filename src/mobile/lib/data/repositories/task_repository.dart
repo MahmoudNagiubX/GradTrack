@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import '../../core/network/api_client.dart';
 import '../models/task_models.dart';
 
@@ -70,6 +72,54 @@ class TaskRepository {
     }
 
     final json = await _client.postJson('/teams/$teamId/tasks', body: payload);
+    return TaskItem.fromJson(json as Map<String, dynamic>);
+  }
+
+  Future<TaskItem> updateTask({
+    required String teamId,
+    required String taskId,
+    String? title,
+    String? description,
+    bool clearDescription = false,
+    String? assigneeId,
+    TaskPriority? priority,
+    DateTime? dueAt,
+    bool clearDueAt = false,
+    int? estimatedMinutes,
+    bool clearEstimatedMinutes = false,
+    String? milestoneId,
+    bool clearMilestoneId = false,
+  }) async {
+    final payload = <String, dynamic>{};
+    if (title != null) payload['title'] = title.trim();
+    if (clearDescription) {
+      payload['description'] = null;
+    } else if (description != null) {
+      final trimmed = description.trim();
+      payload['description'] = trimmed.isEmpty ? null : trimmed;
+    }
+    if (assigneeId != null) payload['assignee_id'] = assigneeId;
+    if (priority != null) payload['priority'] = priority.apiValue;
+    if (clearDueAt) {
+      payload['due_at'] = null;
+    } else if (dueAt != null) {
+      payload['due_at'] = dueAt.toUtc().toIso8601String();
+    }
+    if (clearEstimatedMinutes) {
+      payload['estimated_minutes'] = null;
+    } else if (estimatedMinutes != null) {
+      payload['estimated_minutes'] = estimatedMinutes;
+    }
+    if (clearMilestoneId) {
+      payload['milestone_id'] = null;
+    } else if (milestoneId != null) {
+      payload['milestone_id'] = milestoneId;
+    }
+
+    final json = await _client.patchJson(
+      '/teams/$teamId/tasks/$taskId',
+      body: payload,
+    );
     return TaskItem.fromJson(json as Map<String, dynamic>);
   }
 
@@ -159,5 +209,32 @@ class TaskRepository {
     return list
         .map((e) => TaskAttachment.fromJson(e as Map<String, dynamic>))
         .toList();
+  }
+
+  Future<TaskAttachment> uploadAttachment({
+    required String teamId,
+    required String taskId,
+    required String filename,
+    required List<int> bytes,
+    String? contentType,
+  }) async {
+    final json = await _client.postMultipartFile(
+      '/teams/$teamId/tasks/$taskId/attachments',
+      fieldName: 'file',
+      filename: filename,
+      bytes: bytes,
+      contentType: contentType,
+    );
+    return TaskAttachment.fromJson(json as Map<String, dynamic>);
+  }
+
+  Future<Uint8List?> downloadAttachment({
+    required String teamId,
+    required String taskId,
+    required String attachmentId,
+  }) {
+    return _client.getBytes(
+      '/teams/$teamId/tasks/$taskId/attachments/$attachmentId/download',
+    );
   }
 }

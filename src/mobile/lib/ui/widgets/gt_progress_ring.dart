@@ -128,10 +128,10 @@ class _GtProgressRingState extends State<GtProgressRing>
                     Text(
                       widget.subLabel!,
                       style: GtTheme.body(
-                        size: 10,
+                        size: widget.size >= 80 ? 11 : 10.5,
                         weight: FontWeight.w600,
                         color: widget.subLabelColor,
-                        letterSpacing: 0.6,
+                        letterSpacing: 0.5,
                       ),
                     ),
                   ],

@@ -21,8 +21,14 @@ class ReminderItem {
 
   bool get isOverdue => kind == 'task_overdue' || kind == 'milestone_overdue';
 
-  bool get isMilestone =>
+  bool get isTaskReminder => kind == 'task_overdue' || kind == 'task_due_soon';
+
+  bool get isMilestoneReminder =>
       kind == 'milestone_due_soon' || kind == 'milestone_overdue';
+
+  bool get isRecognizedSourceKind => isTaskReminder || isMilestoneReminder;
+
+  bool get isMilestone => isMilestoneReminder;
 
   String get kindLabel {
     switch (kind) {
@@ -35,7 +41,7 @@ class ReminderItem {
       case 'milestone_due_soon':
         return 'Milestone due soon';
       default:
-        return kind;
+        return 'Reminder';
     }
   }
 

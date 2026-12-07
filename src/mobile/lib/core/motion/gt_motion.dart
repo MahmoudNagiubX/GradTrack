@@ -11,7 +11,10 @@ abstract final class GtMotion {
   /// Settle curve: nodes, checkboxes, seals (overshoot <= 14%).
   static const Curve settle = Cubic(0.3, 1.4, 0.6, 1.0);
 
-  static const Duration sheetDuration = Duration(milliseconds: 240);
+  static const Duration microDuration = Duration(milliseconds: 150);
+  static const Duration standardDuration = Duration(milliseconds: 220);
+  static const Duration sheetDuration = Duration(milliseconds: 260);
+  static const Duration pageTransitionDuration = Duration(milliseconds: 300);
   static const Duration riseDuration = Duration(milliseconds: 550);
   static const Duration ringDuration = Duration(milliseconds: 1400);
   static const Duration splashTotalDuration = Duration(milliseconds: 2200);

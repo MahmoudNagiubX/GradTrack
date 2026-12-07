@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -27,6 +28,8 @@ class GtRiseIn extends StatefulWidget {
 class _GtRiseInState extends State<GtRiseIn>
     with SingleTickerProviderStateMixin {
   late final AnimationController _controller;
+  Timer? _delayTimer;
+  bool _started = false;
 
   @override
   void initState() {
@@ -35,19 +38,35 @@ class _GtRiseInState extends State<GtRiseIn>
       vsync: this,
       duration: GtMotion.riseDuration,
     );
-    if (widget.delay == Duration.zero) {
-      _controller.forward();
-    } else {
-      Future<void>.delayed(widget.delay, () {
-        if (mounted) {
-          _controller.forward();
-        }
-      });
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (GtMotion.reduceMotion(context)) {
+      _delayTimer?.cancel();
+      _delayTimer = null;
+      _started = true;
+      _controller.value = 1.0;
+      return;
+    }
+    if (!_started) {
+      _started = true;
+      if (widget.delay == Duration.zero) {
+        _controller.forward();
+      } else {
+        _delayTimer = Timer(widget.delay, () {
+          if (mounted && !GtMotion.reduceMotion(context)) {
+            _controller.forward();
+          }
+        });
+      }
     }
   }
 
   @override
   void dispose() {
+    _delayTimer?.cancel();
     _controller.dispose();
     super.dispose();
   }
@@ -101,6 +120,15 @@ class _GtShakeErrorState extends State<GtShakeError>
       vsync: this,
       duration: GtMotion.shakeDuration,
     );
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (GtMotion.reduceMotion(context) && _controller.isAnimating) {
+      _controller.stop();
+      _controller.value = 0.0;
+    }
   }
 
   @override
@@ -170,6 +198,15 @@ class _GtSparkCheckboxState extends State<GtSparkCheckbox>
       duration: const Duration(milliseconds: 550),
       value: widget.checked ? 1.0 : 0.0,
     );
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (GtMotion.reduceMotion(context)) {
+      _controller.stop();
+      _controller.value = widget.checked ? 1.0 : 0.0;
+    }
   }
 
   @override

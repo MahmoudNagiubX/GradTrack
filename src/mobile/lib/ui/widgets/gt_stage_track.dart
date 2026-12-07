@@ -77,22 +77,73 @@ class _GtStageTrackState extends State<GtStageTrack>
   @override
   Widget build(BuildContext context) {
     if (widget.nodes.isEmpty) {
-      return Container(
-        padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 12),
-        decoration: BoxDecoration(
-          color: widget.onDark
-              ? GtColors.offWhite.withValues(alpha: 0.12)
-              : GtColors.softDivider,
-          borderRadius: BorderRadius.circular(12),
-        ),
-        child: Text(
-          'No milestones scheduled yet',
-          style: GtTheme.body(
-            size: 12,
-            weight: FontWeight.w500,
-            color: widget.onDark ? GtColors.roseText : GtColors.mutedInk,
+      final lineColor = widget.onDark
+          ? GtColors.offWhite.withValues(alpha: 0.25)
+          : GtColors.cardBorder;
+      final dotFill = widget.onDark ? GtColors.burgundy : GtColors.surfaceWhite;
+      final dotBorder = widget.onDark
+          ? GtColors.offWhite.withValues(alpha: 0.45)
+          : GtColors.mutedBorder;
+      return Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          SizedBox(
+            height: 22,
+            child: Stack(
+              alignment: Alignment.center,
+              children: [
+                Positioned(
+                  left: 8,
+                  right: 8,
+                  child: Container(
+                    height: 2,
+                    decoration: BoxDecoration(
+                      color: lineColor,
+                      borderRadius: BorderRadius.circular(2),
+                    ),
+                  ),
+                ),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: List.generate(5, (i) {
+                    return Container(
+                      width: i == 0 ? 13 : 11,
+                      height: i == 0 ? 13 : 11,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: dotFill,
+                        border: Border.all(color: dotBorder, width: 1.8),
+                      ),
+                    );
+                  }),
+                ),
+              ],
+            ),
           ),
-        ),
+          const SizedBox(height: 6),
+          Row(
+            children: [
+              Icon(
+                Icons.flag_outlined,
+                size: 13,
+                color: widget.onDark ? GtColors.roseText : GtColors.mutedInk,
+              ),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(
+                  'Milestones appear along this track',
+                  style: GtTheme.body(
+                    size: 12,
+                    weight: FontWeight.w500,
+                    color: widget.onDark
+                        ? GtColors.roseText
+                        : GtColors.mutedInk,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ],
       );
     }
 
@@ -241,7 +292,7 @@ class _GtStageTrackState extends State<GtStageTrack>
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: GtTheme.body(
-                    size: 11,
+                    size: 12,
                     color: widget.onDark
                         ? GtColors.roseText
                         : GtColors.mutedInk,
@@ -256,7 +307,7 @@ class _GtStageTrackState extends State<GtStageTrack>
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: GtTheme.body(
-                      size: 11,
+                      size: 12,
                       weight: FontWeight.w700,
                       color: widget.onDark
                           ? GtColors.surfaceWhite
@@ -271,7 +322,7 @@ class _GtStageTrackState extends State<GtStageTrack>
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: GtTheme.body(
-                    size: 11,
+                    size: 12,
                     color: widget.onDark
                         ? GtColors.roseText
                         : GtColors.mutedInk,
