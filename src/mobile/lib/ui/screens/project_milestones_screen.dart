@@ -211,6 +211,7 @@ class _ProjectMilestonesScreenState extends State<ProjectMilestonesScreen> {
         }
 
         Widget buildProjectHeader() => Stack(
+          key: const Key('project_header'),
           clipBehavior: Clip.none,
           children: [
             const Positioned(
@@ -330,6 +331,7 @@ class _ProjectMilestonesScreenState extends State<ProjectMilestonesScreen> {
               onRefresh: widget.workspace.refreshAll,
               child: ordered.isEmpty
                   ? CustomScrollView(
+                      key: const Key('project_empty_viewport'),
                       physics: const AlwaysScrollableScrollPhysics(),
                       slivers: [
                         SliverPadding(
@@ -340,10 +342,13 @@ class _ProjectMilestonesScreenState extends State<ProjectMilestonesScreen> {
                         ),
                         const SliverFillRemaining(
                           hasScrollBody: false,
-                          child: GtEmptyState(
-                            artKind: GtEmptyArtKind.milestones,
-                            title: 'No milestones yet',
-                            message: 'Milestones will appear here.',
+                          child: Padding(
+                            padding: EdgeInsets.fromLTRB(18, 0, 18, 24),
+                            child: GtEmptyState(
+                              artKind: GtEmptyArtKind.milestones,
+                              title: 'No milestones yet',
+                              message: 'Milestones will appear here.',
+                            ),
                           ),
                         ),
                       ],
