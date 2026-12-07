@@ -340,18 +340,32 @@ class _ProjectMilestonesScreenState extends State<ProjectMilestonesScreen> {
                             child: buildProjectHeader(),
                           ),
                         ),
-                        const SliverFillRemaining(
-                          hasScrollBody: false,
-                          child: Padding(
-                            padding: EdgeInsets.fromLTRB(18, 0, 18, 24),
-                            child: GtEmptyState(
-                              artKind: GtEmptyArtKind.milestones,
-                              artSize: 174,
-                              minCardHeight: 360,
-                              title: 'No milestones yet',
-                              message: 'Milestones will appear here.',
-                            ),
-                          ),
+                        SliverLayoutBuilder(
+                          builder: (context, constraints) {
+                            final availableCardHeight =
+                                constraints.viewportMainAxisExtent -
+                                constraints.precedingScrollExtent -
+                                72;
+                            return SliverToBoxAdapter(
+                              child: Padding(
+                                padding: const EdgeInsets.fromLTRB(
+                                  18,
+                                  0,
+                                  18,
+                                  24,
+                                ),
+                                child: GtEmptyState(
+                                  artKind: GtEmptyArtKind.milestones,
+                                  artSize: 184,
+                                  minCardHeight: availableCardHeight > 360
+                                      ? availableCardHeight
+                                      : 360,
+                                  title: 'No milestones yet',
+                                  message: 'Milestones will appear here.',
+                                ),
+                              ),
+                            );
+                          },
                         ),
                       ],
                     )

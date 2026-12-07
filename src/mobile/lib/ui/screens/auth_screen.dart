@@ -407,22 +407,11 @@ class _AuthScreenState extends State<AuthScreen> {
                         Text(
                           _isRegister
                               ? 'Create your student workspace.'
-                              : 'Welcome back to your project.',
+                              : 'Welcome back.',
                           style: GtTheme.display(
                             size: 26,
                             color: GtColors.surfaceWhite,
                             height: 1.15,
-                          ),
-                        ),
-                        const SizedBox(height: 6),
-                        Text(
-                          _isRegister
-                              ? 'Use your university email and an 8-character password.'
-                              : 'Sign in with your university email and password.',
-                          style: GtTheme.body(
-                            size: 13,
-                            color: GtColors.roseText,
-                            height: 1.45,
                           ),
                         ),
                       ],
@@ -476,7 +465,7 @@ class _AuthScreenState extends State<AuthScreen> {
                                   ),
                                   const SizedBox(height: 4),
                                   Text(
-                                    'Suggests your English name and student ID. Review both before saving; the image is not stored.',
+                                    'English name and ID suggestions. Review before saving; image not stored.',
                                     style: GtTheme.body(
                                       size: 12,
                                       color: GtColors.mutedInk,
@@ -521,7 +510,7 @@ class _AuthScreenState extends State<AuthScreen> {
                                     const SizedBox(width: 8),
                                     Expanded(
                                       child: Text(
-                                        'Suggested values added. Review and edit before creating your account.',
+                                        'Review suggested values before saving. The image is not stored.',
                                         style: GtTheme.body(
                                           size: 12.5,
                                           weight: FontWeight.w600,
@@ -585,16 +574,8 @@ class _AuthScreenState extends State<AuthScreen> {
                             validator: _validatePassword,
                             decoration: InputDecoration(
                               hintText: _isRegister
-                                  ? '8 characters exactly'
+                                  ? 'Unique 8-character password'
                                   : 'Your password',
-                              helperText: _isRegister
-                                  ? 'Choose a unique 8-character password.'
-                                  : null,
-                              helperMaxLines: 1,
-                              helperStyle: GtTheme.body(
-                                size: 12,
-                                color: GtColors.mutedInk,
-                              ),
                               suffixIcon: IconButton(
                                 tooltip: _obscurePassword
                                     ? 'Show password'
@@ -667,13 +648,6 @@ class _AuthScreenState extends State<AuthScreen> {
                         ),
                       ),
                     ],
-                  ),
-                  const SizedBox(height: 8),
-                  Center(
-                    child: Text(
-                      'Server: ${widget.session.apiBaseUrl}',
-                      style: GtTheme.body(size: 12, color: GtColors.mutedInk),
-                    ),
                   ),
                 ],
               ),

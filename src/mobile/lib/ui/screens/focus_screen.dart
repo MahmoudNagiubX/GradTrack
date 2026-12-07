@@ -281,7 +281,7 @@ class _FocusScreenState extends State<FocusScreen> {
                             active != null
                                 ? (_taskTitle(active.taskId) ??
                                       'Unlinked focus session')
-                                : 'Paused time is excluded automatically.',
+                                : 'Paused time is excluded.',
                             textAlign: TextAlign.center,
                             style: GtTheme.body(
                               size: 13,

@@ -324,19 +324,37 @@ class TasksScreenState extends State<TasksScreen> {
             const SizedBox(height: 12),
           ],
         ];
-        final taskListContent = AnimatedSwitcher(
-          duration: GtMotion.durationOrZero(context, GtMotion.standardDuration),
-          switchInCurve: GtMotion.standard,
-          switchOutCurve: GtMotion.standard,
-          child: KeyedSubtree(
-            key: ValueKey(_mode),
-            child: switch (_mode) {
-              TasksTabMode.board => _buildBoardView(allTasks),
-              TasksTabMode.myTasks => _buildMyTasksView(myTasks),
-              TasksTabMode.allTeam => _buildAllTeamView(allTasks),
-            },
-          ),
-        );
+        Widget buildTaskListContent({double? emptyCardMinHeight}) {
+          final content = switch (_mode) {
+            TasksTabMode.board => _buildBoardView(
+              allTasks,
+              emptyCardMinHeight: emptyCardMinHeight,
+            ),
+            TasksTabMode.myTasks => _buildMyTasksView(
+              myTasks,
+              emptyCardMinHeight: emptyCardMinHeight,
+            ),
+            TasksTabMode.allTeam => _buildAllTeamView(
+              allTasks,
+              emptyCardMinHeight: emptyCardMinHeight,
+            ),
+          };
+
+          return AnimatedSwitcher(
+            duration: GtMotion.durationOrZero(
+              context,
+              GtMotion.standardDuration,
+            ),
+            switchInCurve: GtMotion.standard,
+            switchOutCurve: GtMotion.standard,
+            child: KeyedSubtree(key: ValueKey(_mode), child: content),
+          );
+        }
+
+        final taskListContent = buildTaskListContent();
+        final hasVisibleTasksInWorkspace = _mode == TasksTabMode.myTasks
+            ? widget.workspace.myTasks.isNotEmpty
+            : widget.workspace.tasks.isNotEmpty;
 
         return Stack(
           children: [
@@ -359,12 +377,34 @@ class TasksScreenState extends State<TasksScreen> {
                             ),
                           ),
                         ),
-                        SliverFillRemaining(
-                          hasScrollBody: false,
-                          child: Padding(
-                            padding: const EdgeInsets.fromLTRB(18, 0, 18, 24),
-                            child: Center(child: taskListContent),
-                          ),
+                        SliverLayoutBuilder(
+                          builder: (context, constraints) {
+                            final availableCardHeight =
+                                constraints.viewportMainAxisExtent -
+                                constraints.precedingScrollExtent -
+                                24;
+                            final emptyCardMinHeight =
+                                hasVisibleTasksInWorkspace
+                                ? null
+                                : availableCardHeight > 280
+                                ? availableCardHeight
+                                : 280.0;
+                            return SliverToBoxAdapter(
+                              child: Padding(
+                                padding: const EdgeInsets.fromLTRB(
+                                  18,
+                                  0,
+                                  18,
+                                  24,
+                                ),
+                                child: Center(
+                                  child: buildTaskListContent(
+                                    emptyCardMinHeight: emptyCardMinHeight,
+                                  ),
+                                ),
+                              ),
+                            );
+                          },
                         ),
                       ],
                     )
@@ -528,12 +568,16 @@ class TasksScreenState extends State<TasksScreen> {
     );
   }
 
-  Widget _buildMyTasksView(List<TaskItem> myTasks) {
+  Widget _buildMyTasksView(
+    List<TaskItem> myTasks, {
+    double? emptyCardMinHeight,
+  }) {
     if (widget.workspace.myTasks.isEmpty) {
-      return const _TasksCompactEmptyCard(
+      return _TasksCompactEmptyCard(
         useIllustration: true,
+        minHeight: emptyCardMinHeight,
         title: 'No assigned tasks',
-        message: 'New tasks show here.',
+        message: 'Ask your team leader to assign one.',
       );
     }
 
@@ -658,10 +702,14 @@ class TasksScreenState extends State<TasksScreen> {
     );
   }
 
-  Widget _buildBoardView(List<TaskItem> allTasks) {
+  Widget _buildBoardView(
+    List<TaskItem> allTasks, {
+    double? emptyCardMinHeight,
+  }) {
     if (widget.workspace.tasks.isEmpty) {
-      return const _TasksCompactEmptyCard(
+      return _TasksCompactEmptyCard(
         useIllustration: true,
+        minHeight: emptyCardMinHeight,
         title: 'Board is empty',
         message: 'Tasks appear across To do, In progress, and Done.',
       );
@@ -813,10 +861,14 @@ class TasksScreenState extends State<TasksScreen> {
     );
   }
 
-  Widget _buildAllTeamView(List<TaskItem> allTasks) {
+  Widget _buildAllTeamView(
+    List<TaskItem> allTasks, {
+    double? emptyCardMinHeight,
+  }) {
     if (widget.workspace.tasks.isEmpty) {
-      return const _TasksCompactEmptyCard(
+      return _TasksCompactEmptyCard(
         useIllustration: true,
+        minHeight: emptyCardMinHeight,
         title: 'No team tasks yet',
         message: 'Team tasks appear here.',
       );
@@ -1037,6 +1089,7 @@ class _TasksCompactEmptyCard extends StatelessWidget {
     required this.message,
     this.useIllustration = false,
     this.icon = Icons.inbox_outlined,
+    this.minHeight,
     this.actionLabel,
     this.onAction,
   });
@@ -1045,6 +1098,7 @@ class _TasksCompactEmptyCard extends StatelessWidget {
   final String message;
   final bool useIllustration;
   final IconData icon;
+  final double? minHeight;
   final String? actionLabel;
   final VoidCallback? onAction;
 
@@ -1071,7 +1125,9 @@ class _TasksCompactEmptyCard extends StatelessWidget {
             ),
           ],
         ),
-        constraints: BoxConstraints(minHeight: useIllustration ? 380 : 0),
+        constraints: BoxConstraints(
+          minHeight: minHeight ?? (useIllustration ? 280 : 0),
+        ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           mainAxisAlignment: useIllustration
