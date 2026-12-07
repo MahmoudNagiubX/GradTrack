@@ -12,7 +12,7 @@
 | Type | UI, feature completion, integration, tests, documentation |
 | Target client | React Web (`src/web`) |
 | Depends on | API source `2457b789aa0e956ed8f72b308604a5eb346f7fec`; synchronized with `develop` at `3e1f6b05e376c1c159344ad7fb3064798c339eb7` |
-| Status | Implementation and local checks complete; exact-head GitHub Actions and human review pending |
+| Status | Implementation/local checks and exact-head GitHub Actions pass; human review pending |
 | Specification version | 1.0 |
 | Prepared by / date | Codex / 2026-12-07 |
 
@@ -99,7 +99,7 @@ The Product Owner authorized proceeding without a Jira key. The browser-tested A
 - [x] AC-7: npm ci, dependency audit, lint, tests (83.37% line coverage), and production build pass locally.
 - [x] AC-8: Browser workflows use synthetic data and actual FastAPI/PostgreSQL responses; mocked component tests are separate.
 - [x] AC-9: Existing React CI configuration enforces 80% statements/lines, 75% functions, and 65% branches; backend/Flutter jobs were unchanged.
-- [x] AC-10: Report records browser-tested frontend/backend SHAs and evidence. Exact pushed head c2978766f9398b770be954f07cc8b762cbc0017b passed PR #26 CI run 47827889147; follow-up report-only commit is being rechecked.
+- [x] AC-10: Report records tested frontend/backend SHAs and browser evidence. PR #26 head 547b80e868e87625ad9ca376a6d9087d313906b3 passed GitHub Actions run 47829132700; human review remains pending.
 
 ## 9. Failure and edge cases
 

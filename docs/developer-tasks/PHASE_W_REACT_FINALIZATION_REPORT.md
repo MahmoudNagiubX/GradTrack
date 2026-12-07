@@ -11,7 +11,7 @@
 
 The existing React client was expanded into role-specific student, assigned-supervisor, and coordinator workspaces. The UI uses the approved GradTrack tokens, logo concept, typography, lifecycle artwork, and supplied web references. Main workflows were exercised in a real headless Edge browser against FastAPI and a dedicated PostgreSQL database populated only with synthetic records.
 
-The React quality gates pass locally: **42 tests**, **83.37% line coverage**, lint, dependency audit, and production build. GitHub Actions for the pushed PR head is the remaining release check; Phase W is **CONDITIONAL GO pending exact-head CI and human review**. OCR engine success could not be demonstrated locally because Tesseract was unavailable; the API's manual-entry fallback was verified.
+The React quality gates pass locally: **42 tests**, **83.37% line coverage**, lint, dependency audit, and production build. GitHub Actions passed on exact PR head `547b80e868e87625ad9ca376a6d9087d313906b3`; PR #26 remains open for human review. Phase W is **CONDITIONAL GO pending human review**. OCR engine success could not be demonstrated locally because Tesseract was unavailable; the API's manual-entry fallback was verified.
 
 ## Screen inventory and traceability
 
@@ -95,7 +95,7 @@ Final local React checks after merging latest `develop` (runtime React source un
 
 The existing CI already has a React job triggered by pull requests to `develop`/`main` and pushes to those branches. It installs Node 24 dependencies, audits, lints, runs coverage with thresholds, and builds. The coverage thresholds were raised in Vitest configuration; no unrelated CI jobs were weakened or changed.
 
-**Exact-head GitHub Actions:** succeeded for pushed feature head `c2978766f9398b770be954f07cc8b762cbc0017b` in [run 47827889147](https://github.com/MahmoudNagiubX/GradTrack/actions/runs/47827889147). Repository, React, backend, and Flutter jobs all passed. The backend job reported 89.45% coverage and 12 passing Gherkin scenarios / 48 steps; Flutter formatting, analysis, tests, coverage gate, and debug APK build passed. The report-only follow-up commit is documented below and will be rechecked by the same PR workflow.
+**Exact-head GitHub Actions:** succeeded for pushed feature head `547b80e868e87625ad9ca376a6d9087d313906b3` in [run 47829132700](https://github.com/MahmoudNagiubX/GradTrack/actions/runs/47829132700). Repository, React, backend, and Flutter jobs all passed. The backend job reported 89.45% coverage and 12 passing Gherkin scenarios / 48 steps; Flutter formatting, analysis, tests, coverage gate, and debug APK build passed. An earlier report/source head also passed in [run 47827889147](https://github.com/MahmoudNagiubX/GradTrack/actions/runs/47827889147).
 
 ## Git and review state
 
@@ -103,8 +103,8 @@ The existing CI already has a React job triggered by pull requests to `develop`/
 - Regression test commit: `87dd0d8` (`test(web): cover role workflows and stale responses`).
 - Latest `develop` was merged without conflicts; upstream changes were backend auth/team tests only.
 - Browser-tested API source: `2457b789aa0e956ed8f72b308604a5eb346f7fec`; latest `develop` at sync was `3e1f6b05e376c1c159344ad7fb3064798c339eb7` and added no backend application source changes beyond that API base.
-- [PR #26](https://github.com/MahmoudNagiubX/GradTrack/pull/26) is open against `develop`, not merged. The exact pushed source/evidence head above passed all four required checks.
-- The report update is a documentation-only follow-up; its new PR head must retain green checks before human review/merge.
+- [PR #26](https://github.com/MahmoudNagiubX/GradTrack/pull/26) is open against `develop`, not merged. Exact pushed head `547b80e868e87625ad9ca376a6d9087d313906b3` passed all four required checks.
+- Required human review is still pending; this phase did not merge the PR.
 - PR will target `develop` and remain unmerged for human review.
 
 ## Deployment requirements and limitations
