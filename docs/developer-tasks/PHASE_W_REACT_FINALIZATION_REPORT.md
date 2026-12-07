@@ -95,7 +95,7 @@ Final local React checks after merging latest `develop` (runtime React source un
 
 The existing CI already has a React job triggered by pull requests to `develop`/`main` and pushes to those branches. It installs Node 24 dependencies, audits, lints, runs coverage with thresholds, and builds. The coverage thresholds were raised in Vitest configuration; no unrelated CI jobs were weakened or changed.
 
-**Exact-head GitHub Actions:** pending the pushed Phase W PR head. The final report and response will be updated with the run URL and exact SHA once the PR checks finish.
+**Exact-head GitHub Actions:** succeeded for pushed feature head `c2978766f9398b770be954f07cc8b762cbc0017b` in [run 47827889147](https://github.com/MahmoudNagiubX/GradTrack/actions/runs/47827889147). Repository, React, backend, and Flutter jobs all passed. The backend job reported 89.45% coverage and 12 passing Gherkin scenarios / 48 steps; Flutter formatting, analysis, tests, coverage gate, and debug APK build passed. The report-only follow-up commit is documented below and will be rechecked by the same PR workflow.
 
 ## Git and review state
 
@@ -103,7 +103,8 @@ The existing CI already has a React job triggered by pull requests to `develop`/
 - Regression test commit: `87dd0d8` (`test(web): cover role workflows and stale responses`).
 - Latest `develop` was merged without conflicts; upstream changes were backend auth/team tests only.
 - Browser-tested API source: `2457b789aa0e956ed8f72b308604a5eb346f7fec`; latest `develop` at sync was `3e1f6b05e376c1c159344ad7fb3064798c339eb7` and added no backend application source changes beyond that API base.
-- PR creation and exact final head CI are pending this report/evidence commit and branch push.
+- [PR #26](https://github.com/MahmoudNagiubX/GradTrack/pull/26) is open against `develop`, not merged. The exact pushed source/evidence head above passed all four required checks.
+- The report update is a documentation-only follow-up; its new PR head must retain green checks before human review/merge.
 - PR will target `develop` and remain unmerged for human review.
 
 ## Deployment requirements and limitations

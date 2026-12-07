@@ -99,7 +99,7 @@ The Product Owner authorized proceeding without a Jira key. The browser-tested A
 - [x] AC-7: npm ci, dependency audit, lint, tests (83.37% line coverage), and production build pass locally.
 - [x] AC-8: Browser workflows use synthetic data and actual FastAPI/PostgreSQL responses; mocked component tests are separate.
 - [x] AC-9: Existing React CI configuration enforces 80% statements/lines, 75% functions, and 65% branches; backend/Flutter jobs were unchanged.
-- [ ] AC-10: The report includes tested frontend/backend SHAs and browser evidence. Add exact pushed-head GitHub Actions URL/SHA after PR checks complete.
+- [x] AC-10: Report records browser-tested frontend/backend SHAs and evidence. Exact pushed head c2978766f9398b770be954f07cc8b762cbc0017b passed PR #26 CI run 47827889147; follow-up report-only commit is being rechecked.
 
 ## 9. Failure and edge cases
 
