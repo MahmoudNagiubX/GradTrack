@@ -37,6 +37,8 @@ class _GradTrackAppState extends State<GradTrackApp> {
   late final SessionController _session;
   late final WorkspaceController _workspace;
   late final bool _ownsControllers;
+  final GlobalKey<NavigatorState> _navigatorKey = GlobalKey<NavigatorState>();
+  late SessionPhase _lastSessionPhase;
 
   @override
   void initState() {
@@ -54,10 +56,36 @@ class _GradTrackAppState extends State<GradTrackApp> {
       _workspace = WorkspaceController(_session);
       _ownsControllers = true;
     }
+    _lastSessionPhase = _session.phase;
+    _session.addListener(_handleSessionPhaseChange);
+  }
+
+  bool _isAuthenticatedPhase(SessionPhase phase) =>
+      phase == SessionPhase.needsTeam ||
+      phase == SessionPhase.onboardingComplete ||
+      phase == SessionPhase.unsupportedRole ||
+      phase == SessionPhase.ready;
+
+  void _handleSessionPhaseChange() {
+    final previous = _lastSessionPhase;
+    final current = _session.phase;
+    _lastSessionPhase = current;
+
+    if (_isAuthenticatedPhase(previous) &&
+        current == SessionPhase.unauthenticated) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        final navigator = _navigatorKey.currentState;
+        if (navigator?.canPop() ?? false) {
+          navigator!.popUntil((route) => route.isFirst);
+        }
+      });
+    }
   }
 
   @override
   void dispose() {
+    _session.removeListener(_handleSessionPhaseChange);
     if (_ownsControllers) {
       _workspace.dispose();
       _session.dispose();
@@ -68,6 +96,7 @@ class _GradTrackAppState extends State<GradTrackApp> {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
+      navigatorKey: _navigatorKey,
       title: 'GradTrack',
       debugShowCheckedModeBanner: false,
       theme: GtTheme.light(),
