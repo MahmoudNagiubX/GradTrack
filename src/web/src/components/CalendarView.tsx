@@ -8,6 +8,7 @@ import {
   TaskPriorityChip,
   TaskStatusChip,
 } from './BrandMark';
+import { EmptyState } from './EmptyState';
 
 interface CalendarViewProps {
   client: GradTrackApiClient;
@@ -18,6 +19,10 @@ interface CalendarViewProps {
   onOpenTasks?: () => void;
   onUnauthorized: () => void;
 }
+
+type KindFilter = 'all' | 'milestone' | 'task';
+
+const WEEKDAYS_UTC = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
 function startOfMonth(date: Date): Date {
   return new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), 1, 0, 0, 0));
@@ -39,6 +44,8 @@ export function CalendarView({
   onUnauthorized,
 }: CalendarViewProps) {
   const [monthCursor, setMonthCursor] = useState(() => startOfMonth(new Date()));
+  const [kindFilter, setKindFilter] = useState<KindFilter>('all');
+  const [selectedDay, setSelectedDay] = useState<number | null>(null);
   const [items, setItems] = useState<CalendarItemResponse[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -74,6 +81,7 @@ export function CalendarView({
 
   useEffect(() => {
     setItems([]);
+    setSelectedDay(null);
     setError(null);
     if (selectedTeam) {
       void loadMonth(selectedTeam.id, monthCursor);
@@ -84,15 +92,14 @@ export function CalendarView({
 
   if (!selectedTeam) {
     return (
-      <div className="gt-card">
-        <div className="gt-eyebrow">Calendar</div>
-        <h1 className="gt-h1" style={{ fontSize: 24, marginTop: 6 }}>
-          No team selected
-        </h1>
-        <p style={{ margin: '8px 0 0', color: 'var(--gt-muted-ink)' }}>
-          Join or select a team to view milestone and task deadlines.
-        </p>
-      </div>
+      <EmptyState
+        variant="calendar"
+        headingLevel="h1"
+        eyebrow="Calendar"
+        title="No team selected"
+        description="Join or select a team to view milestone and task deadlines."
+        minHeight={260}
+      />
     );
   }
 
@@ -104,9 +111,20 @@ export function CalendarView({
   const daysInMonth = new Date(
     Date.UTC(monthCursor.getUTCFullYear(), monthCursor.getUTCMonth() + 1, 0),
   ).getUTCDate();
+  const leadingEmptyDays = monthCursor.getUTCDay();
+
+  const now = new Date();
+  const isCurrentMonth =
+    now.getUTCFullYear() === monthCursor.getUTCFullYear() &&
+    now.getUTCMonth() === monthCursor.getUTCMonth();
+  const todayUtcDay = now.getUTCDate();
+
+  const filteredItems = items.filter((item) =>
+    kindFilter === 'all' ? true : item.kind === kindFilter,
+  );
 
   const itemsByDay = new Map<number, CalendarItemResponse[]>();
-  for (const item of items) {
+  for (const item of filteredItems) {
     const d = new Date(item.due_at);
     if (!Number.isNaN(d.getTime())) {
       const day = d.getUTCDate();
@@ -116,25 +134,19 @@ export function CalendarView({
     }
   }
 
+  const agendaItems =
+    selectedDay !== null ? itemsByDay.get(selectedDay) ?? [] : filteredItems;
+
   return (
-    <div style={{ display: 'grid', gap: 20 }}>
-      <header
-        className="gt-rise"
-        style={{
-          display: 'flex',
-          flexWrap: 'wrap',
-          justifyContent: 'space-between',
-          alignItems: 'flex-end',
-          gap: 14,
-        }}
-      >
+    <div style={{ display: 'grid', gap: 18 }}>
+      <header className="gt-page-header gt-rise">
         <div>
-          <div className="gt-eyebrow">Schedule &amp; Deadlines</div>
-          <h1 className="gt-h1" style={{ fontSize: 'clamp(26px, 3vw, 34px)', marginTop: 6 }}>
+          <div className="gt-eyebrow">Schedule</div>
+          <h1 className="gt-h1" style={{ fontSize: 'clamp(26px, 3vw, 34px)', marginTop: 4 }}>
             {selectedTeam.name} Calendar
           </h1>
-          <p style={{ margin: '6px 0 0', fontSize: 14, color: 'var(--gt-muted-ink)' }}>
-            Showing {monthLabel} (UTC) · {items.length} scheduled item{items.length === 1 ? '' : 's'}
+          <p className="gt-page-subtitle">
+            {monthLabel} (UTC) · {filteredItems.length} item{filteredItems.length === 1 ? '' : 's'}
           </p>
         </div>
 
@@ -142,10 +154,10 @@ export function CalendarView({
           {teams.length > 1 && (
             <select
               aria-label="Select team"
-              className="gt-select"
+              className="gt-select gt-select-sm"
               value={selectedTeam.id}
               onChange={(e) => onSelectTeam(e.target.value)}
-              style={{ width: 'auto', minWidth: 180 }}
+              style={{ width: 'auto', minWidth: 170 }}
             >
               {teams.map((team) => (
                 <option key={team.id} value={team.id}>
@@ -154,35 +166,56 @@ export function CalendarView({
               ))}
             </select>
           )}
-          <button
-            type="button"
-            className="gt-btn-outline gt-btn-sm"
-            onClick={() =>
-              setMonthCursor(
-                new Date(Date.UTC(monthCursor.getUTCFullYear(), monthCursor.getUTCMonth() - 1, 1)),
-              )
-            }
-          >
-            ← Prev
-          </button>
-          <button
-            type="button"
-            className="gt-btn-outline gt-btn-sm"
-            onClick={() => setMonthCursor(startOfMonth(new Date()))}
-          >
-            Today
-          </button>
-          <button
-            type="button"
-            className="gt-btn-outline gt-btn-sm"
-            onClick={() =>
-              setMonthCursor(
-                new Date(Date.UTC(monthCursor.getUTCFullYear(), monthCursor.getUTCMonth() + 1, 1)),
-              )
-            }
-          >
-            Next →
-          </button>
+
+          <div role="tablist" aria-label="Filter schedule type" className="gt-segmented">
+            {(['all', 'milestone', 'task'] as const).map((kind) => (
+              <button
+                key={kind}
+                type="button"
+                role="tab"
+                aria-selected={kindFilter === kind}
+                className="gt-segmented-btn"
+                onClick={() => setKindFilter(kind)}
+              >
+                {kind === 'all' ? 'All' : kind === 'milestone' ? 'Milestones' : 'Tasks'}
+              </button>
+            ))}
+          </div>
+
+          <div style={{ display: 'inline-flex', gap: 6 }}>
+            <button
+              type="button"
+              className="gt-btn-outline gt-btn-sm"
+              onClick={() =>
+                setMonthCursor(
+                  new Date(Date.UTC(monthCursor.getUTCFullYear(), monthCursor.getUTCMonth() - 1, 1)),
+                )
+              }
+            >
+              ← Prev
+            </button>
+            <button
+              type="button"
+              className="gt-btn-outline gt-btn-sm"
+              onClick={() => {
+                setMonthCursor(startOfMonth(new Date()));
+                setSelectedDay(null);
+              }}
+            >
+              Today
+            </button>
+            <button
+              type="button"
+              className="gt-btn-outline gt-btn-sm"
+              onClick={() =>
+                setMonthCursor(
+                  new Date(Date.UTC(monthCursor.getUTCFullYear(), monthCursor.getUTCMonth() + 1, 1)),
+                )
+              }
+            >
+              Next →
+            </button>
+          </div>
         </div>
       </header>
 
@@ -203,18 +236,56 @@ export function CalendarView({
           </button>
         </div>
       ) : (
-        <>
+        <div className="gt-calendar-layout">
           <section className="gt-card" aria-label={`${monthLabel} calendar grid`}>
+            <div className="gt-calendar-weekdays" aria-hidden="true">
+              {WEEKDAYS_UTC.map((wd) => (
+                <div key={wd} className="gt-calendar-weekday">
+                  {wd}
+                </div>
+              ))}
+            </div>
             <div className="gt-calendar-grid">
+              {Array.from({ length: leadingEmptyDays }, (_, idx) => (
+                <div key={`pad-${idx}`} className="gt-calendar-cell-pad" aria-hidden="true" />
+              ))}
               {Array.from({ length: daysInMonth }, (_, idx) => {
                 const dayNum = idx + 1;
                 const dayItems = itemsByDay.get(dayNum) ?? [];
+                const isToday = isCurrentMonth && dayNum === todayUtcDay;
+                const isSelected = selectedDay === dayNum;
                 return (
-                  <div key={dayNum} className="gt-calendar-cell">
-                    <div className="gt-tabular" style={{ fontSize: 12, fontWeight: 800, color: 'var(--gt-muted-ink)' }}>
+                  <div
+                    key={dayNum}
+                    className={`gt-calendar-cell${dayItems.length === 0 ? ' gt-calendar-cell-empty' : ''}${isSelected ? ' gt-calendar-cell-selected' : ''}`}
+                  >
+                    <button
+                      type="button"
+                      aria-pressed={isSelected}
+                      aria-label={`Day ${dayNum}, ${dayItems.length} item${dayItems.length === 1 ? '' : 's'}`}
+                      onClick={() =>
+                        setSelectedDay((prev) => (prev === dayNum ? null : dayNum))
+                      }
+                      className="gt-tabular"
+                      style={{
+                        border: 0,
+                        background: isToday ? 'var(--gt-burgundy)' : 'transparent',
+                        color: isToday ? '#FFFFFF' : 'var(--gt-muted-ink)',
+                        borderRadius: 99,
+                        width: 22,
+                        height: 22,
+                        padding: 0,
+                        fontSize: 12,
+                        fontWeight: 800,
+                        display: 'inline-grid',
+                        placeItems: 'center',
+                        cursor: 'pointer',
+                        alignSelf: 'flex-start',
+                      }}
+                    >
                       {dayNum}
-                    </div>
-                    {dayItems.map((entry) => (
+                    </button>
+                    {dayItems.slice(0, 2).map((entry) => (
                       <button
                         key={`${entry.kind}-${entry.id}`}
                         type="button"
@@ -227,10 +298,10 @@ export function CalendarView({
                         }}
                         style={{
                           border: 0,
-                          borderRadius: 8,
-                          padding: '4px 6px',
+                          borderRadius: 7,
+                          padding: '3px 6px',
                           textAlign: 'left',
-                          fontSize: 11,
+                          fontSize: 12,
                           fontWeight: 600,
                           cursor: 'pointer',
                           background:
@@ -251,51 +322,84 @@ export function CalendarView({
                         {entry.title}
                       </button>
                     ))}
+                    {dayItems.length > 2 && (
+                      <button
+                        type="button"
+                        onClick={() => setSelectedDay(dayNum)}
+                        style={{
+                          border: 0,
+                          background: 'transparent',
+                          padding: 0,
+                          textAlign: 'left',
+                          fontSize: 11,
+                          fontWeight: 700,
+                          color: 'var(--gt-muted-ink)',
+                          cursor: 'pointer',
+                        }}
+                      >
+                        +{dayItems.length - 2} more
+                      </button>
+                    )}
                   </div>
                 );
               })}
             </div>
           </section>
 
-          <section className="gt-card">
-            <div className="gt-eyebrow">Agenda</div>
-            <h2 className="gt-h2" style={{ fontSize: 19, marginTop: 4 }}>
-              {monthLabel} Deadlines
-            </h2>
-            {items.length === 0 ? (
-              <p style={{ margin: '12px 0 0', color: 'var(--gt-muted-ink)', fontSize: 14 }}>
-                No milestones or tasks due in {monthLabel}.
-              </p>
+          <section className="gt-card" style={{ display: 'grid', gap: 12 }}>
+            <div className="gt-card-header">
+              <div>
+                <h2 className="gt-h2" style={{ fontSize: 18 }}>
+                  {selectedDay !== null
+                    ? `${monthLabel} · Day ${selectedDay}`
+                    : `${monthLabel} Agenda`}
+                </h2>
+              </div>
+              {selectedDay !== null && (
+                <button
+                  type="button"
+                  className="gt-btn-outline gt-btn-sm"
+                  onClick={() => setSelectedDay(null)}
+                >
+                  All month
+                </button>
+              )}
+            </div>
+
+            {agendaItems.length === 0 ? (
+              <EmptyState
+                compact
+                variant="calendar"
+                headingLevel="h3"
+                title={selectedDay !== null ? `No items on day ${selectedDay}` : `Clear month`}
+                description={
+                  selectedDay !== null
+                    ? 'Select another day or view the full month.'
+                    : `No milestones or tasks due in ${monthLabel}.`
+                }
+              />
             ) : (
-              <ul style={{ listStyle: 'none', padding: 0, margin: '14px 0 0', display: 'grid', gap: 10 }}>
-                {items.map((item) => (
+              <ul style={{ listStyle: 'none', padding: 0, margin: 0, display: 'grid', gap: 8 }}>
+                {agendaItems.map((item) => (
                   <li
                     key={`${item.kind}-${item.id}`}
                     style={{
                       padding: 12,
                       borderRadius: 14,
                       border: '1px solid var(--gt-border)',
-                      display: 'flex',
-                      flexWrap: 'wrap',
-                      justifyContent: 'space-between',
-                      alignItems: 'center',
-                      gap: 10,
+                      display: 'grid',
+                      gap: 8,
                     }}
                   >
-                    <div>
-                      <div style={{ fontWeight: 700, fontSize: 14 }}>
-                        {item.kind === 'milestone' ? 'Milestone' : 'Task'} · {item.title}
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 8 }}>
+                      <div style={{ minWidth: 0 }}>
+                        <div style={{ fontWeight: 700, fontSize: 14 }}>{item.title}</div>
+                        <div style={{ fontSize: 12, color: 'var(--gt-muted-ink)', marginTop: 2 }}>
+                          {item.kind === 'milestone' ? 'Milestone' : 'Task'} · {formatDateTime(item.due_at)}
+                        </div>
                       </div>
-                      <div style={{ fontSize: 12, color: 'var(--gt-muted-ink)', marginTop: 2 }}>
-                        {formatDateTime(item.due_at)}
-                      </div>
-                    </div>
-                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, alignItems: 'center' }}>
-                      {item.kind === 'milestone' ? (
-                        <>
-                          <DeadlineStatusChip status={item.deadline_status} />
-                          <ReviewStatusChip status={item.review_status} />
-                          {onOpenLifecycle && (
+                      {item.kind === 'milestone'
+                        ? onOpenLifecycle && (
                             <button
                               type="button"
                               className="gt-btn-outline gt-btn-sm"
@@ -303,13 +407,8 @@ export function CalendarView({
                             >
                               Open
                             </button>
-                          )}
-                        </>
-                      ) : (
-                        <>
-                          <TaskPriorityChip priority={item.priority} />
-                          <TaskStatusChip status={item.status} />
-                          {onOpenTasks && (
+                          )
+                        : onOpenTasks && (
                             <button
                               type="button"
                               className="gt-btn-outline gt-btn-sm"
@@ -318,6 +417,17 @@ export function CalendarView({
                               Tasks
                             </button>
                           )}
+                    </div>
+                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, alignItems: 'center' }}>
+                      {item.kind === 'milestone' ? (
+                        <>
+                          <DeadlineStatusChip status={item.deadline_status} />
+                          <ReviewStatusChip status={item.review_status} />
+                        </>
+                      ) : (
+                        <>
+                          <TaskPriorityChip priority={item.priority} />
+                          <TaskStatusChip status={item.status} />
                         </>
                       )}
                     </div>
@@ -326,7 +436,7 @@ export function CalendarView({
               </ul>
             )}
           </section>
-        </>
+        </div>
       )}
     </div>
   );

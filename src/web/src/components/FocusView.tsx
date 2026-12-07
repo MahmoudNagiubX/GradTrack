@@ -12,6 +12,7 @@ import type {
 } from '../api/types';
 import {
   GRingSpinner,
+  HeroTrackBackdrop,
   StatusChip,
 } from './BrandMark';
 import { EmptyState } from './EmptyState';
@@ -195,15 +196,19 @@ export function FocusView({
             : `${pausedCount} Sessions Paused`
           : `${activeSessions.length} Active Sessions · ${runningCount} Running, ${pausedCount} Paused`;
 
+  const focusRingPct = primarySession
+    ? Math.min(100, Math.max(4, Math.round(((liveSeconds % 1500) / 1500) * 100)))
+    : 0;
+
   return (
-    <div style={{ display: 'grid', gap: 20 }}>
+    <div style={{ display: 'grid', gap: 18 }}>
       <header className="gt-rise">
-        <div className="gt-eyebrow">Focus &amp; Deep Work</div>
-        <h1 className="gt-h1" style={{ fontSize: 'clamp(26px, 3vw, 34px)', marginTop: 6 }}>
+        <div className="gt-eyebrow">Deep Work</div>
+        <h1 className="gt-h1" style={{ fontSize: 'clamp(26px, 3vw, 34px)', marginTop: 4 }}>
           Focus Timer
         </h1>
-        <p style={{ margin: '6px 0 0', fontSize: 14, color: 'var(--gt-muted-ink)' }}>
-          Track personal focus sessions linked to your team tasks. Sessions are private to your account.
+        <p className="gt-page-subtitle">
+          Private personal focus sessions optionally linked to team tasks.
         </p>
       </header>
 
@@ -230,10 +235,12 @@ export function FocusView({
           <section
             className="gt-card gt-rise"
             style={{
+              position: 'relative',
+              overflow: 'hidden',
               background: 'var(--gt-burgundy)',
               borderColor: 'var(--gt-burgundy)',
               color: '#FFFFFF',
-              padding: 28,
+              padding: 26,
               display: 'flex',
               flexWrap: 'wrap',
               justifyContent: 'space-between',
@@ -241,34 +248,52 @@ export function FocusView({
               gap: 24,
             }}
           >
-            <div>
-              <div className="gt-eyebrow" style={{ color: 'var(--gt-rose-text)' }}>
-                {heroEyebrow}
-              </div>
-              <div
-                className="gt-tabular"
-                style={{
-                  fontFamily: 'var(--gt-font-display)',
-                  fontSize: 'clamp(42px, 5vw, 56px)',
-                  fontWeight: 800,
-                  lineHeight: 1.05,
-                  marginTop: 6,
-                }}
-              >
-                {formatDurationSeconds(liveSeconds)}
-              </div>
-              <div style={{ marginTop: 8, fontSize: 14, color: 'var(--gt-rose-text)' }}>
-                {activeSessions.length > 1
-                  ? `${activeSessions.length} active sessions tracked independently below · ${finishedSessions.length} completed`
-                  : primarySession?.task_id
-                    ? `Task: ${taskTitleById.get(primarySession.task_id) ?? 'Linked task'}`
-                    : primarySession
-                      ? 'General project focus session'
-                      : `${finishedSessions.length} completed · ${formatDurationSeconds(totalFinishedSeconds)} total logged`}
+            <HeroTrackBackdrop variant="rings" />
+            <div style={{ position: 'relative', display: 'flex', alignItems: 'center', gap: 18 }}>
+              <svg viewBox="0 0 88 88" width="84" height="84" aria-hidden="true" style={{ transform: 'rotate(-90deg)', flexShrink: 0 }}>
+                <circle cx="44" cy="44" r="36" fill="none" stroke="rgba(245, 236, 235, 0.2)" strokeWidth="8" />
+                <circle
+                  cx="44"
+                  cy="44"
+                  r="36"
+                  fill="none"
+                  stroke="#F5ECEB"
+                  strokeWidth="8"
+                  strokeLinecap="round"
+                  pathLength={100}
+                  strokeDasharray={`${focusRingPct} 100`}
+                  style={{ transition: 'stroke-dasharray 0.6s var(--gt-ease-draw)' }}
+                />
+              </svg>
+              <div>
+                <div className="gt-eyebrow" style={{ color: 'var(--gt-rose-text)' }}>
+                  {heroEyebrow}
+                </div>
+                <div
+                  className="gt-tabular"
+                  style={{
+                    fontFamily: 'var(--gt-font-display)',
+                    fontSize: 'clamp(38px, 5vw, 52px)',
+                    fontWeight: 800,
+                    lineHeight: 1.05,
+                    marginTop: 4,
+                  }}
+                >
+                  {formatDurationSeconds(liveSeconds)}
+                </div>
+                <div style={{ marginTop: 6, fontSize: 13, color: 'var(--gt-rose-text)' }}>
+                  {activeSessions.length > 1
+                    ? `${activeSessions.length} active sessions tracked independently below · ${finishedSessions.length} completed`
+                    : primarySession?.task_id
+                      ? `Task: ${taskTitleById.get(primarySession.task_id) ?? 'Linked task'}`
+                      : primarySession
+                        ? 'General project focus session'
+                        : `${finishedSessions.length} completed · ${formatDurationSeconds(totalFinishedSeconds)} total logged`}
+                </div>
               </div>
             </div>
 
-            <div style={{ display: 'grid', gap: 12, minWidth: 240, flex: '0 1 360px' }}>
+            <div style={{ position: 'relative', display: 'grid', gap: 10, minWidth: 240, flex: '0 1 340px' }}>
               <select
                 aria-label="Link focus session to task"
                 className="gt-select"

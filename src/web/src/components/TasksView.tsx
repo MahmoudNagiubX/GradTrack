@@ -477,40 +477,71 @@ export function TasksView({
   });
 
   const doneCount = tasks.filter((t) => t.status === 'done').length;
+  const donePct = tasks.length === 0 ? 0 : Math.round((doneCount / tasks.length) * 100);
   const topLevelTasks = tasks.filter((t) => !t.parent_task_id);
+  const hasActiveFilters =
+    filterStatus !== 'all' ||
+    filterPriority !== 'all' ||
+    filterAssignee !== 'all' ||
+    searchQuery.trim().length > 0;
 
   return (
-    <div style={{ display: 'grid', gap: 20 }}>
-      <header
-        className="gt-rise"
-        style={{
-          display: 'flex',
-          flexWrap: 'wrap',
-          justifyContent: 'space-between',
-          alignItems: 'flex-end',
-          gap: 14,
-        }}
-      >
+    <div style={{ display: 'grid', gap: 16 }}>
+      <header className="gt-page-header gt-rise">
         <div>
-          <div className="gt-eyebrow">Team Task Workspace</div>
-          <h1 className="gt-h1" style={{ fontSize: 'clamp(26px, 3vw, 34px)', marginTop: 6 }}>
+          <div className="gt-eyebrow">Tasks</div>
+          <h1 className="gt-h1" style={{ fontSize: 'clamp(26px, 3vw, 34px)', marginTop: 4 }}>
             {selectedTeam.name} Tasks
           </h1>
-          <p className="gt-tabular" style={{ margin: '6px 0 0', fontSize: 14, color: 'var(--gt-muted-ink)' }}>
-            {doneCount} of {tasks.length} tasks done
-            {!isLeader && isTeamMember ? ' · Only team leaders can create or reassign tasks' : ''}
-            {user.system_role !== 'student' ? ' · Read-only oversight view' : ''}
-          </p>
+          <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 10, marginTop: 6 }}>
+            <span className="gt-tabular" style={{ fontSize: 13, fontWeight: 600, color: 'var(--gt-muted-ink)' }}>
+              {doneCount} of {tasks.length} tasks done
+            </span>
+            {tasks.length > 0 && (
+              <span
+                aria-hidden="true"
+                style={{
+                  width: 84,
+                  height: 6,
+                  borderRadius: 99,
+                  background: 'var(--gt-divider)',
+                  overflow: 'hidden',
+                  display: 'inline-block',
+                }}
+              >
+                <span
+                  className="gt-grow"
+                  style={{
+                    display: 'block',
+                    height: '100%',
+                    width: `${donePct}%`,
+                    background: 'var(--gt-burgundy)',
+                    borderRadius: 99,
+                  }}
+                />
+              </span>
+            )}
+            {!isLeader && isTeamMember && (
+              <span style={{ fontSize: 12, color: 'var(--gt-muted-ink)' }}>
+                · Only team leaders can create or reassign tasks
+              </span>
+            )}
+            {user.system_role !== 'student' && (
+              <span style={{ fontSize: 12, color: 'var(--gt-muted-ink)' }}>
+                · Read-only oversight view
+              </span>
+            )}
+          </div>
         </div>
 
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'center' }}>
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}>
           {teams.length > 1 && (
             <select
               aria-label="Select team"
-              className="gt-select"
+              className="gt-select gt-select-sm"
               value={selectedTeam.id}
               onChange={(e) => onSelectTeam(e.target.value)}
-              style={{ width: 'auto', minWidth: 180 }}
+              style={{ width: 'auto', minWidth: 170 }}
             >
               {teams.map((team) => (
                 <option key={team.id} value={team.id}>
@@ -731,412 +762,437 @@ export function TasksView({
         </section>
       )}
 
-      {/* Filter Bar */}
-      <section className="gt-card" style={{ padding: 14 }}>
-        <div
-          style={{
-            display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))',
-            gap: 10,
-          }}
+      {/* Compact Unified Filter Bar */}
+      <section className="gt-toolbar" aria-label="Task filters">
+        <input
+          aria-label="Search tasks"
+          type="search"
+          className="gt-input gt-input-sm"
+          placeholder="Search tasks..."
+          value={searchQuery}
+          onChange={(e) => setSearchQuery(e.target.value)}
+          style={{ flex: '2 1 180px' }}
+        />
+        <select
+          aria-label="Filter by status"
+          className="gt-select gt-select-sm"
+          value={filterStatus}
+          onChange={(e) => setFilterStatus(e.target.value as TaskStatus | 'all')}
+          style={{ flex: '1 1 130px' }}
         >
-          <input
-            aria-label="Search tasks"
-            type="search"
-            className="gt-input"
-            placeholder="Filter by title..."
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-          />
-          <select
-            aria-label="Filter by status"
-            className="gt-select"
-            value={filterStatus}
-            onChange={(e) => setFilterStatus(e.target.value as TaskStatus | 'all')}
-          >
-            <option value="all">All statuses</option>
-            <option value="todo">To Do</option>
-            <option value="in_progress">In Progress</option>
-            <option value="done">Done</option>
-          </select>
-          <select
-            aria-label="Filter by priority"
-            className="gt-select"
-            value={filterPriority}
-            onChange={(e) => setFilterPriority(e.target.value as TaskPriority | 'all')}
-          >
-            <option value="all">All priorities</option>
-            <option value="high">High</option>
-            <option value="medium">Medium</option>
-            <option value="low">Low</option>
-          </select>
-          <select
-            aria-label="Filter by assignee"
-            className="gt-select"
-            value={filterAssignee}
-            onChange={(e) => setFilterAssignee(e.target.value)}
-          >
-            <option value="all">All assignees</option>
-            {selectedTeam.members.map((m) => (
-              <option key={m.user_id} value={m.user_id}>
-                {m.display_name}
-              </option>
-            ))}
-          </select>
-        </div>
-      </section>
-
-      {loading && tasks.length === 0 ? (
-        <div className="gt-card" style={{ display: 'grid', placeItems: 'center', minHeight: 220 }}>
-          <GRingSpinner label="Loading team tasks..." />
-        </div>
-      ) : error ? (
-        <div className="gt-card" role="alert">
-          <div className="gt-eyebrow">Tasks Error</div>
-          <p style={{ margin: '8px 0 14px', color: 'var(--gt-muted-ink)' }}>{error}</p>
+          <option value="all">All statuses</option>
+          <option value="todo">To Do</option>
+          <option value="in_progress">In Progress</option>
+          <option value="done">Done</option>
+        </select>
+        <select
+          aria-label="Filter by priority"
+          className="gt-select gt-select-sm"
+          value={filterPriority}
+          onChange={(e) => setFilterPriority(e.target.value as TaskPriority | 'all')}
+          style={{ flex: '1 1 130px' }}
+        >
+          <option value="all">All priorities</option>
+          <option value="high">High</option>
+          <option value="medium">Medium</option>
+          <option value="low">Low</option>
+        </select>
+        <select
+          aria-label="Filter by assignee"
+          className="gt-select gt-select-sm"
+          value={filterAssignee}
+          onChange={(e) => setFilterAssignee(e.target.value)}
+          style={{ flex: '1 1 140px' }}
+        >
+          <option value="all">All assignees</option>
+          {selectedTeam.members.map((m) => (
+            <option key={m.user_id} value={m.user_id}>
+              {m.display_name}
+            </option>
+          ))}
+        </select>
+        {hasActiveFilters && (
           <button
             type="button"
-            className="gt-btn-primary"
-            onClick={() => void loadTasks(selectedTeam.id)}
+            className="gt-btn-outline gt-btn-sm"
+            onClick={() => {
+              setSearchQuery('');
+              setFilterStatus('all');
+              setFilterPriority('all');
+              setFilterAssignee('all');
+            }}
           >
-            Retry
+            Clear
           </button>
-        </div>
-      ) : filteredTasks.length === 0 ? (
-        tasks.length === 0 ? (
-          <EmptyState
-            variant="tasks"
-            eyebrow="Team Backlog"
-            title="No tasks created yet"
-            description={
-              isLeader
-                ? 'Break upcoming milestones into assigned tasks so your team can track progress here.'
-                : 'No tasks have been created for this team yet.'
-            }
-            minHeight={300}
-            action={
-              isLeader && !createOpen ? (
-                <button
-                  type="button"
-                  className="gt-btn-primary"
-                  onClick={() => setCreateOpen(true)}
-                >
-                  Add first task
-                </button>
-              ) : undefined
-            }
-          />
-        ) : (
-          <EmptyState
-            variant="filter"
-            eyebrow="Filtered Results"
-            title="No matching tasks"
-            description="No tasks match your current filters."
-            minHeight={280}
-            action={
+        )}
+      </section>
+
+      <div className={selectedTaskId ? 'gt-tasks-split' : undefined}>
+        <div style={{ minWidth: 0 }}>
+          {loading && tasks.length === 0 ? (
+            <div className="gt-card" style={{ display: 'grid', placeItems: 'center', minHeight: 220 }}>
+              <GRingSpinner label="Loading team tasks..." />
+            </div>
+          ) : error ? (
+            <div className="gt-card" role="alert">
+              <div className="gt-eyebrow">Tasks Error</div>
+              <p style={{ margin: '8px 0 14px', color: 'var(--gt-muted-ink)' }}>{error}</p>
               <button
                 type="button"
-                className="gt-btn-outline"
-                onClick={() => {
-                  setSearchQuery('');
-                  setFilterStatus('all');
-                  setFilterPriority('all');
-                  setFilterAssignee('all');
-                }}
+                className="gt-btn-primary"
+                onClick={() => void loadTasks(selectedTeam.id)}
               >
-                Clear filters
+                Retry
               </button>
-            }
-          />
-        )
-      ) : viewMode === 'board' ? (
-        <div className="gt-kanban">
-          {STATUS_COLUMNS.map((col) => {
-            const columnTasks = filteredTasks.filter((t) => t.status === col.status);
-            return (
-              <section
-                key={col.status}
-                className="gt-card"
-                style={{ background: 'var(--gt-blush-soft)', padding: 14 }}
-                aria-label={`${col.label} column`}
-              >
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
-                  <h2 className="gt-h2" style={{ fontSize: 16 }}>{col.label}</h2>
-                  <span className="gt-chip" style={{ background: 'var(--gt-white)', color: 'var(--gt-ink)' }}>
-                    {columnTasks.length}
-                  </span>
-                </div>
-                <div style={{ display: 'grid', gap: 10 }}>
-                  {columnTasks.map((task) => {
-                    const canChangeStatus =
-                      isTeamMember && (isLeader || task.assignee_id === user.id);
-                    const assigneeName =
-                      memberNameById.get(task.assignee_id) ?? 'Member';
-                    const isSelected = selectedTaskId === task.id;
-                    const justCompleted = completedBurstId === task.id && task.status === 'done';
-                    return (
-                      <article
-                        key={task.id}
-                        className="gt-card"
-                        style={{
-                          padding: 14,
-                          borderRadius: 16,
-                          borderColor: isSelected ? 'var(--gt-burgundy)' : 'var(--gt-border)',
-                          boxShadow: isSelected ? '0 0 0 2px rgba(166,4,5,0.16)' : undefined,
-                        }}
-                      >
-                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 8 }}>
-                          <button
-                            type="button"
-                            onClick={() => setSelectedTaskId(task.id)}
-                            style={{
-                              border: 0,
-                              background: 'transparent',
-                              padding: 0,
-                              textAlign: 'left',
-                              cursor: 'pointer',
-                              fontWeight: 700,
-                              fontSize: 15,
-                              color: task.status === 'done' ? 'var(--gt-muted-ink)' : 'var(--gt-ink)',
-                              textDecoration: task.status === 'done' ? 'line-through' : 'none',
-                            }}
-                          >
-                            {task.title}
-                          </button>
-                          <div style={{ position: 'relative' }}>
-                            {justCompleted && (
-                              <>
-                                {[0, 60, 120, 180, 240, 300].map((deg) => (
-                                  <span
-                                    key={deg}
-                                    className="gt-spark"
-                                    style={
-                                      {
-                                        '--gt-spark-angle': `${deg}deg`,
-                                        background: deg % 120 === 0 ? '#A60405' : '#6495ED',
-                                      } as React.CSSProperties
-                                    }
-                                  />
-                                ))}
-                              </>
-                            )}
-                            <TaskPriorityChip priority={task.priority} />
-                          </div>
-                        </div>
-
-                        <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 10, fontSize: 12, color: 'var(--gt-muted-ink)' }}>
-                          <InitialsAvatar name={assigneeName} size={24} />
-                          <span>{assigneeName}</span>
-                          <span style={{ marginLeft: 'auto' }}>
-                            {task.due_at ? formatDate(task.due_at) : 'No due date'}
-                          </span>
-                        </div>
-
-                        <div style={{ display: 'flex', gap: 6, marginTop: 10, flexWrap: 'wrap' }}>
-                          {canChangeStatus && (
-                            <select
-                              aria-label={`Change status for ${task.title}`}
-                              className="gt-select"
-                              style={{ height: 34, fontSize: 12, flex: '1 1 120px' }}
-                              value={task.status}
-                              disabled={statusBusyId === task.id}
-                              onChange={(e) =>
-                                void handleStatusChange(task, e.target.value as TaskStatus)
-                              }
-                            >
-                              <option value="todo">To Do</option>
-                              <option value="in_progress">In Progress</option>
-                              <option value="done">Done</option>
-                            </select>
-                          )}
-                          <button
-                            type="button"
-                            className="gt-btn-outline gt-btn-sm"
-                            onClick={() => setSelectedTaskId(task.id)}
-                          >
-                            Details
-                          </button>
-                        </div>
-                      </article>
-                    );
-                  })}
-                </div>
-              </section>
-            );
-          })}
-        </div>
-      ) : (
-        <section className="gt-card">
-          <ul style={{ listStyle: 'none', padding: 0, margin: 0, display: 'grid', gap: 10 }}>
-            {filteredTasks.map((task) => {
-              const assigneeName = memberNameById.get(task.assignee_id) ?? 'Member';
-              const canChangeStatus =
-                isTeamMember && (isLeader || task.assignee_id === user.id);
-              return (
-                <li
-                  key={task.id}
-                  style={{
-                    padding: 14,
-                    borderRadius: 16,
-                    border: '1px solid var(--gt-border)',
-                    display: 'flex',
-                    flexWrap: 'wrap',
-                    alignItems: 'center',
-                    justifyContent: 'space-between',
-                    gap: 12,
-                  }}
-                >
-                  <div>
-                    <div style={{ fontWeight: 700, fontSize: 15 }}>{task.title}</div>
-                    <div style={{ fontSize: 12, color: 'var(--gt-muted-ink)', marginTop: 3 }}>
-                      Assignee: {assigneeName} · Due {formatDate(task.due_at)}
-                    </div>
-                  </div>
-                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}>
-                    <TaskPriorityChip priority={task.priority} />
-                    <TaskStatusChip status={task.status} />
-                    {canChangeStatus && (
-                      <select
-                        aria-label={`Change status for ${task.title}`}
-                        className="gt-select"
-                        style={{ width: 'auto', height: 34, fontSize: 12 }}
-                        value={task.status}
-                        disabled={statusBusyId === task.id}
-                        onChange={(e) =>
-                          void handleStatusChange(task, e.target.value as TaskStatus)
-                        }
-                      >
-                        <option value="todo">To Do</option>
-                        <option value="in_progress">In Progress</option>
-                        <option value="done">Done</option>
-                      </select>
-                    )}
+            </div>
+          ) : filteredTasks.length === 0 ? (
+            tasks.length === 0 ? (
+              <EmptyState
+                variant="tasks"
+                eyebrow="Team Backlog"
+                title="No tasks created yet"
+                description={
+                  isLeader
+                    ? 'Break upcoming milestones into assigned tasks so your team can track progress here.'
+                    : 'No tasks have been created for this team yet.'
+                }
+                minHeight={300}
+                action={
+                  isLeader && !createOpen ? (
                     <button
                       type="button"
-                      className="gt-btn-outline gt-btn-sm"
-                      onClick={() => setSelectedTaskId(task.id)}
+                      className="gt-btn-primary"
+                      onClick={() => setCreateOpen(true)}
                     >
-                      Inspect
+                      Add first task
                     </button>
-                  </div>
-                </li>
-              );
-            })}
-          </ul>
-        </section>
-      )}
+                  ) : undefined
+                }
+              />
+            ) : (
+              <EmptyState
+                variant="filter"
+                eyebrow="Filtered Results"
+                title="No matching tasks"
+                description="No tasks match your current filters."
+                minHeight={280}
+                action={
+                  <button
+                    type="button"
+                    className="gt-btn-outline"
+                    onClick={() => {
+                      setSearchQuery('');
+                      setFilterStatus('all');
+                      setFilterPriority('all');
+                      setFilterAssignee('all');
+                    }}
+                  >
+                    Clear filters
+                  </button>
+                }
+              />
+            )
+          ) : viewMode === 'board' ? (
+            <div className="gt-kanban">
+              {STATUS_COLUMNS.map((col) => {
+                const columnTasks = filteredTasks.filter((t) => t.status === col.status);
+                return (
+                  <section
+                    key={col.status}
+                    className="gt-card"
+                    style={{ background: 'var(--gt-blush-soft)', padding: 12 }}
+                    aria-label={`${col.label} column`}
+                  >
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10, padding: '0 4px' }}>
+                      <h2 className="gt-h2" style={{ fontSize: 15 }}>{col.label}</h2>
+                      <span className="gt-chip gt-tabular" style={{ background: 'var(--gt-white)', color: 'var(--gt-ink)' }}>
+                        {columnTasks.length}
+                      </span>
+                    </div>
+                    <div style={{ display: 'grid', gap: 10 }}>
+                      {columnTasks.map((task) => {
+                        const canChangeStatus =
+                          isTeamMember && (isLeader || task.assignee_id === user.id);
+                        const assigneeName =
+                          memberNameById.get(task.assignee_id) ?? 'Member';
+                        const isSelected = selectedTaskId === task.id;
+                        const justCompleted = completedBurstId === task.id && task.status === 'done';
+                        return (
+                          <article
+                            key={task.id}
+                            className="gt-card"
+                            style={{
+                              padding: 13,
+                              borderRadius: 15,
+                              borderColor: isSelected ? 'var(--gt-burgundy)' : 'var(--gt-border)',
+                              boxShadow: isSelected ? '0 0 0 2px rgba(166,4,5,0.16)' : undefined,
+                            }}
+                          >
+                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 8 }}>
+                              <button
+                                type="button"
+                                onClick={() => setSelectedTaskId(task.id)}
+                                className={task.status === 'done' ? 'gt-task-title-done' : undefined}
+                                style={{
+                                  border: 0,
+                                  background: 'transparent',
+                                  padding: 0,
+                                  textAlign: 'left',
+                                  cursor: 'pointer',
+                                  fontWeight: 700,
+                                  fontSize: 14,
+                                  lineHeight: 1.35,
+                                  color: task.status === 'done' ? 'var(--gt-muted-ink)' : 'var(--gt-ink)',
+                                }}
+                              >
+                                {task.title}
+                              </button>
+                              <div style={{ position: 'relative', flexShrink: 0 }}>
+                                {justCompleted && (
+                                  <>
+                                    {[0, 60, 120, 180, 240, 300].map((deg) => (
+                                      <span
+                                        key={deg}
+                                        className="gt-spark"
+                                        style={
+                                          {
+                                            '--gt-spark-angle': `${deg}deg`,
+                                            background: deg % 120 === 0 ? '#A60405' : '#6495ED',
+                                          } as React.CSSProperties
+                                        }
+                                      />
+                                    ))}
+                                  </>
+                                )}
+                                <TaskPriorityChip priority={task.priority} />
+                              </div>
+                            </div>
 
-      {/* Task Detail Panel */}
-      {selectedTaskId && (
-        <section className="gt-card gt-rise" aria-label="Selected task details">
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12 }}>
-            <div className="gt-eyebrow">Task Details &amp; Collaboration</div>
-            <button
-              type="button"
-              className="gt-btn-outline gt-btn-sm"
-              onClick={() => {
-                setSelectedTaskId(null);
-                setDetail(null);
-              }}
-            >
-              Close
-            </button>
-          </div>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 10, fontSize: 12, color: 'var(--gt-muted-ink)' }}>
+                              <InitialsAvatar name={assigneeName} size={24} />
+                              <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{assigneeName}</span>
+                              <span style={{ marginLeft: 'auto', flexShrink: 0 }}>
+                                {task.due_at ? formatDate(task.due_at) : 'No due date'}
+                              </span>
+                            </div>
 
-          {detailLoading && !detail ? (
-            <div style={{ padding: 24, display: 'grid', placeItems: 'center' }}>
-              <GRingSpinner label="Loading task details..." />
+                            <div style={{ display: 'flex', gap: 6, marginTop: 10, flexWrap: 'wrap' }}>
+                              {canChangeStatus && (
+                                <select
+                                  aria-label={`Change status for ${task.title}`}
+                                  className="gt-select"
+                                  style={{ height: 32, fontSize: 12, flex: '1 1 115px', borderRadius: 10 }}
+                                  value={task.status}
+                                  disabled={statusBusyId === task.id}
+                                  onChange={(e) =>
+                                    void handleStatusChange(task, e.target.value as TaskStatus)
+                                  }
+                                >
+                                  <option value="todo">To Do</option>
+                                  <option value="in_progress">In Progress</option>
+                                  <option value="done">Done</option>
+                                </select>
+                              )}
+                              <button
+                                type="button"
+                                className="gt-btn-outline gt-btn-sm"
+                                style={{ height: 32 }}
+                                onClick={() => setSelectedTaskId(task.id)}
+                              >
+                                Details
+                              </button>
+                            </div>
+                          </article>
+                        );
+                      })}
+                    </div>
+                  </section>
+                );
+              })}
             </div>
-          ) : detailError ? (
-            <div role="alert" className="gt-alert-error" style={{ marginTop: 12 }}>
-              {detailError}
+          ) : (
+            <section className="gt-card">
+              <ul style={{ listStyle: 'none', padding: 0, margin: 0, display: 'grid', gap: 8 }}>
+                {filteredTasks.map((task) => {
+                  const assigneeName = memberNameById.get(task.assignee_id) ?? 'Member';
+                  const canChangeStatus =
+                    isTeamMember && (isLeader || task.assignee_id === user.id);
+                  return (
+                    <li
+                      key={task.id}
+                      style={{
+                        padding: 12,
+                        borderRadius: 14,
+                        border: '1px solid var(--gt-border)',
+                        display: 'flex',
+                        flexWrap: 'wrap',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        gap: 10,
+                      }}
+                    >
+                      <div style={{ minWidth: 0 }}>
+                        <div
+                          className={task.status === 'done' ? 'gt-task-title-done' : undefined}
+                          style={{ fontWeight: 700, fontSize: 14 }}
+                        >
+                          {task.title}
+                        </div>
+                        <div style={{ fontSize: 12, color: 'var(--gt-muted-ink)', marginTop: 2 }}>
+                          {assigneeName} · Due {formatDate(task.due_at)}
+                        </div>
+                      </div>
+                      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, alignItems: 'center' }}>
+                        <TaskPriorityChip priority={task.priority} />
+                        <TaskStatusChip status={task.status} />
+                        {canChangeStatus && (
+                          <select
+                            aria-label={`Change status for ${task.title}`}
+                            className="gt-select"
+                            style={{ width: 'auto', height: 32, fontSize: 12, borderRadius: 10 }}
+                            value={task.status}
+                            disabled={statusBusyId === task.id}
+                            onChange={(e) =>
+                              void handleStatusChange(task, e.target.value as TaskStatus)
+                            }
+                          >
+                            <option value="todo">To Do</option>
+                            <option value="in_progress">In Progress</option>
+                            <option value="done">Done</option>
+                          </select>
+                        )}
+                        <button
+                          type="button"
+                          className="gt-btn-outline gt-btn-sm"
+                          style={{ height: 32 }}
+                          onClick={() => setSelectedTaskId(task.id)}
+                        >
+                          Inspect
+                        </button>
+                      </div>
+                    </li>
+                  );
+                })}
+              </ul>
+            </section>
+          )}
+        </div>
+
+        {/* Sticky Side Task Detail Drawer */}
+        {selectedTaskId && (
+          <section
+            className="gt-card gt-rise gt-tasks-detail-pane"
+            aria-label="Selected task details"
+            style={{ padding: 18 }}
+          >
+            <div className="gt-card-header">
+              <div className="gt-eyebrow">Task Details</div>
+              <button
+                type="button"
+                className="gt-btn-outline gt-btn-sm"
+                onClick={() => {
+                  setSelectedTaskId(null);
+                  setDetail(null);
+                }}
+              >
+                Close
+              </button>
             </div>
-          ) : detail ? (
-            <div style={{ display: 'grid', gap: 20, marginTop: 14 }}>
-              <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', gap: 12 }}>
+
+            {detailLoading && !detail ? (
+              <div style={{ padding: 24, display: 'grid', placeItems: 'center' }}>
+                <GRingSpinner label="Loading task details..." />
+              </div>
+            ) : detailError ? (
+              <div role="alert" className="gt-alert-error" style={{ marginTop: 12 }}>
+                {detailError}
+              </div>
+            ) : detail ? (
+              <div style={{ display: 'grid', gap: 16, marginTop: 12 }}>
                 <div>
-                  <h2 className="gt-h2" style={{ fontSize: 22 }}>{detail.title}</h2>
-                  <p style={{ margin: '6px 0 0', fontSize: 14, color: 'var(--gt-muted-ink)' }}>
-                    {detail.description || 'No description provided.'}
-                  </p>
+                  <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 8 }}>
+                    <TaskPriorityChip priority={detail.priority} />
+                    <TaskStatusChip status={detail.status} />
+                  </div>
+                  <h2 className="gt-h2" style={{ fontSize: 20 }}>{detail.title}</h2>
+                  {detail.description && (
+                    <p style={{ margin: '6px 0 0', fontSize: 13, color: 'var(--gt-muted-ink)', lineHeight: 1.5 }}>
+                      {detail.description}
+                    </p>
+                  )}
                   <div style={{ marginTop: 8, fontSize: 12, color: 'var(--gt-muted-ink)' }}>
-                    Assignee: <strong>{memberNameById.get(detail.assignee_id) ?? detail.assignee_id}</strong> · Due {formatDateTime(detail.due_at)}
+                    <strong>{memberNameById.get(detail.assignee_id) ?? detail.assignee_id}</strong> · Due {formatDateTime(detail.due_at)}
                     {detail.completed_at ? ` · Completed ${formatDateTime(detail.completed_at)}` : ''}
                   </div>
                 </div>
-                <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-                  <TaskPriorityChip priority={detail.priority} />
-                  <TaskStatusChip status={detail.status} />
-                </div>
-              </div>
 
-              {isLeader && (
-                <form
-                  onSubmit={handleSaveEdit}
-                  style={{
-                    padding: 14,
-                    borderRadius: 16,
-                    background: 'var(--gt-off-white)',
-                    display: 'grid',
-                    gap: 10,
-                  }}
-                >
-                  <div className="gt-eyebrow">Leader Edit</div>
-                  <div className="gt-grid-3">
+                {isLeader && (
+                  <form
+                    onSubmit={handleSaveEdit}
+                    style={{
+                      padding: 12,
+                      borderRadius: 14,
+                      background: 'var(--gt-blush-soft)',
+                      border: '1px solid var(--gt-divider)',
+                      display: 'grid',
+                      gap: 8,
+                    }}
+                  >
+                    <div className="gt-eyebrow">Edit Task</div>
                     <input
                       aria-label="Edit task title"
                       type="text"
-                      className="gt-input"
+                      className="gt-input gt-input-sm"
                       value={editTitle}
                       onChange={(e) => setEditTitle(e.target.value)}
                       disabled={savingEdit}
                     />
-                    <select
-                      aria-label="Edit task assignee"
-                      className="gt-select"
-                      value={editAssigneeId}
-                      onChange={(e) => setEditAssigneeId(e.target.value)}
-                      disabled={savingEdit}
-                    >
-                      {selectedTeam.members.map((m) => (
-                        <option key={m.user_id} value={m.user_id}>
-                          {m.display_name}
-                        </option>
-                      ))}
-                    </select>
-                    <select
-                      aria-label="Edit task priority"
-                      className="gt-select"
-                      value={editPriority}
-                      onChange={(e) => setEditPriority(e.target.value as TaskPriority)}
-                      disabled={savingEdit}
-                    >
-                      <option value="low">Low</option>
-                      <option value="medium">Medium</option>
-                      <option value="high">High</option>
-                    </select>
-                  </div>
-                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'center' }}>
-                    <input
-                      aria-label="Edit task due date"
-                      type="datetime-local"
-                      className="gt-input"
-                      style={{ flex: '1 1 220px' }}
-                      value={editDueAt}
-                      onChange={(e) => setEditDueAt(e.target.value)}
-                      disabled={savingEdit}
-                    />
-                    <button type="submit" className="gt-btn-primary gt-btn-sm" disabled={savingEdit}>
-                      {savingEdit ? 'Saving...' : 'Save task changes'}
-                    </button>
-                  </div>
-                </form>
-              )}
+                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
+                      <select
+                        aria-label="Edit task assignee"
+                        className="gt-select gt-select-sm"
+                        value={editAssigneeId}
+                        onChange={(e) => setEditAssigneeId(e.target.value)}
+                        disabled={savingEdit}
+                      >
+                        {selectedTeam.members.map((m) => (
+                          <option key={m.user_id} value={m.user_id}>
+                            {m.display_name}
+                          </option>
+                        ))}
+                      </select>
+                      <select
+                        aria-label="Edit task priority"
+                        className="gt-select gt-select-sm"
+                        value={editPriority}
+                        onChange={(e) => setEditPriority(e.target.value as TaskPriority)}
+                        disabled={savingEdit}
+                      >
+                        <option value="low">Low</option>
+                        <option value="medium">Medium</option>
+                        <option value="high">High</option>
+                      </select>
+                    </div>
+                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}>
+                      <input
+                        aria-label="Edit task due date"
+                        type="datetime-local"
+                        className="gt-input gt-input-sm"
+                        style={{ flex: '1 1 180px' }}
+                        value={editDueAt}
+                        onChange={(e) => setEditDueAt(e.target.value)}
+                        disabled={savingEdit}
+                      />
+                      <button type="submit" className="gt-btn-primary gt-btn-sm" disabled={savingEdit}>
+                        {savingEdit ? 'Saving...' : 'Save task changes'}
+                      </button>
+                    </div>
+                  </form>
+                )}
 
-              <div className="gt-grid-2">
                 {/* Checklist */}
-                <div style={{ display: 'grid', gap: 10, alignContent: 'start' }}>
-                  <h3 className="gt-h2" style={{ fontSize: 16 }}>
+                <div style={{ display: 'grid', gap: 8, paddingTop: 12, borderTop: '1px solid var(--gt-divider)' }}>
+                  <h3 className="gt-h2" style={{ fontSize: 15 }}>
                     Checklist ({detail.checklist_items.filter((i) => i.is_done).length}/{detail.checklist_items.length})
                   </h3>
                   {detail.checklist_items.length === 0 ? (
@@ -1144,7 +1200,7 @@ export function TasksView({
                       No checklist items yet.
                     </p>
                   ) : (
-                    <ul style={{ listStyle: 'none', padding: 0, margin: 0, display: 'grid', gap: 8 }}>
+                    <ul style={{ listStyle: 'none', padding: 0, margin: 0, display: 'grid', gap: 6 }}>
                       {detail.checklist_items.map((item) => {
                         const canToggle =
                           isTeamMember && (isLeader || detail.assignee_id === user.id);
@@ -1155,8 +1211,8 @@ export function TasksView({
                               display: 'flex',
                               alignItems: 'center',
                               gap: 10,
-                              padding: '8px 12px',
-                              borderRadius: 12,
+                              padding: '7px 10px',
+                              borderRadius: 10,
                               background: 'var(--gt-off-white)',
                             }}
                           >
@@ -1169,7 +1225,7 @@ export function TasksView({
                             />
                             <span
                               style={{
-                                fontSize: 14,
+                                fontSize: 13,
                                 textDecoration: item.is_done ? 'line-through' : 'none',
                                 color: item.is_done ? 'var(--gt-muted-ink)' : 'var(--gt-ink)',
                               }}
@@ -1187,8 +1243,7 @@ export function TasksView({
                       <input
                         aria-label="New checklist item"
                         type="text"
-                        className="gt-input"
-                        style={{ height: 38 }}
+                        className="gt-input gt-input-sm"
                         placeholder="Add checklist step..."
                         value={newChecklistText}
                         onChange={(e) => setNewChecklistText(e.target.value)}
@@ -1201,11 +1256,11 @@ export function TasksView({
                   )}
 
                   {detail.subtasks.length > 0 && (
-                    <div style={{ marginTop: 8 }}>
-                      <h3 className="gt-h2" style={{ fontSize: 15 }}>
+                    <div style={{ marginTop: 6 }}>
+                      <h4 className="gt-h2" style={{ fontSize: 14 }}>
                         Subtasks ({detail.subtasks.length})
-                      </h3>
-                      <ul style={{ listStyle: 'none', padding: 0, margin: '8px 0 0', display: 'grid', gap: 6 }}>
+                      </h4>
+                      <ul style={{ listStyle: 'none', padding: 0, margin: '6px 0 0', display: 'grid', gap: 6 }}>
                         {detail.subtasks.map((sub) => (
                           <li
                             key={sub.id}
@@ -1229,8 +1284,8 @@ export function TasksView({
                 </div>
 
                 {/* Attachments */}
-                <div style={{ display: 'grid', gap: 10, alignContent: 'start' }}>
-                  <h3 className="gt-h2" style={{ fontSize: 16 }}>
+                <div style={{ display: 'grid', gap: 8, paddingTop: 12, borderTop: '1px solid var(--gt-divider)' }}>
+                  <h3 className="gt-h2" style={{ fontSize: 15 }}>
                     Attachments ({attachments.length})
                   </h3>
                   {attachments.length === 0 ? (
@@ -1238,7 +1293,7 @@ export function TasksView({
                       No attachments uploaded yet.
                     </p>
                   ) : (
-                    <ul style={{ listStyle: 'none', padding: 0, margin: 0, display: 'grid', gap: 8 }}>
+                    <ul style={{ listStyle: 'none', padding: 0, margin: 0, display: 'grid', gap: 6 }}>
                       {attachments.map((att) => (
                         <li
                           key={att.id}
@@ -1247,15 +1302,17 @@ export function TasksView({
                             justifyContent: 'space-between',
                             alignItems: 'center',
                             gap: 8,
-                            padding: '8px 12px',
-                            borderRadius: 12,
+                            padding: '8px 10px',
+                            borderRadius: 10,
                             border: '1px solid var(--gt-border)',
                             fontSize: 13,
                           }}
                         >
                           <div style={{ minWidth: 0 }}>
-                            <div style={{ fontWeight: 600 }}>{att.original_filename}</div>
-                            <div style={{ fontSize: 11, color: 'var(--gt-muted-ink)' }}>
+                            <div style={{ fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                              {att.original_filename}
+                            </div>
+                            <div style={{ fontSize: 12, color: 'var(--gt-muted-ink)' }}>
                               {formatBytes(att.file_size_bytes)} · {att.uploader_name}
                             </div>
                           </div>
@@ -1279,6 +1336,7 @@ export function TasksView({
                         accept={ALLOWED_DOCUMENT_EXTENSIONS.join(',')}
                         onChange={(e) => setAttachmentFile(e.target.files?.[0] ?? null)}
                         disabled={attachmentBusy}
+                        style={{ maxWidth: '100%' }}
                       />
                       <button
                         type="submit"
@@ -1290,12 +1348,10 @@ export function TasksView({
                     </form>
                   )}
                 </div>
-              </div>
 
-              <div className="gt-grid-2">
-                {/* Comments */}
-                <div style={{ display: 'grid', gap: 10, alignContent: 'start' }}>
-                  <h3 className="gt-h2" style={{ fontSize: 16 }}>
+                {/* Discussion */}
+                <div style={{ display: 'grid', gap: 8, paddingTop: 12, borderTop: '1px solid var(--gt-divider)' }}>
+                  <h3 className="gt-h2" style={{ fontSize: 15 }}>
                     Discussion ({comments.length})
                   </h3>
                   {comments.length === 0 ? (
@@ -1303,13 +1359,13 @@ export function TasksView({
                       No comments yet.
                     </p>
                   ) : (
-                    <ul style={{ listStyle: 'none', padding: 0, margin: 0, display: 'grid', gap: 8 }}>
+                    <ul style={{ listStyle: 'none', padding: 0, margin: 0, display: 'grid', gap: 6 }}>
                       {comments.map((c) => (
                         <li
                           key={c.id}
                           style={{
-                            padding: '10px 12px',
-                            borderRadius: 12,
+                            padding: '8px 10px',
+                            borderRadius: 10,
                             background: 'var(--gt-off-white)',
                             fontSize: 13,
                           }}
@@ -1318,7 +1374,7 @@ export function TasksView({
                             <strong>{c.author_name}</strong>
                             <span>{formatDateTime(c.created_at)}</span>
                           </div>
-                          <div style={{ marginTop: 4 }}>{c.content}</div>
+                          <div style={{ marginTop: 3 }}>{c.content}</div>
                         </li>
                       ))}
                     </ul>
@@ -1328,8 +1384,7 @@ export function TasksView({
                       <input
                         aria-label="Add task comment"
                         type="text"
-                        className="gt-input"
-                        style={{ height: 40 }}
+                        className="gt-input gt-input-sm"
                         placeholder="Leave an update or blocker note..."
                         value={newComment}
                         onChange={(e) => setNewComment(e.target.value)}
@@ -1343,8 +1398,8 @@ export function TasksView({
                 </div>
 
                 {/* Activity Log */}
-                <div style={{ display: 'grid', gap: 10, alignContent: 'start' }}>
-                  <h3 className="gt-h2" style={{ fontSize: 16 }}>
+                <div style={{ display: 'grid', gap: 8, paddingTop: 12, borderTop: '1px solid var(--gt-divider)' }}>
+                  <h3 className="gt-h2" style={{ fontSize: 15 }}>
                     Activity Trail ({activity.length})
                   </h3>
                   {activity.length === 0 ? (
@@ -1352,13 +1407,13 @@ export function TasksView({
                       No activity recorded.
                     </p>
                   ) : (
-                    <ol style={{ listStyle: 'none', padding: 0, margin: 0, display: 'grid', gap: 8, fontSize: 13 }}>
+                    <ol style={{ listStyle: 'none', padding: 0, margin: 0, display: 'grid', gap: 6, fontSize: 13 }}>
                       {activity.map((ev) => (
                         <li
                           key={ev.id}
                           style={{
-                            padding: '8px 12px',
-                            borderRadius: 12,
+                            padding: '7px 10px',
+                            borderRadius: 10,
                             border: '1px solid var(--gt-border)',
                           }}
                         >
@@ -1367,9 +1422,9 @@ export function TasksView({
                             {ev.old_value && ev.new_value ? ` (${ev.old_value} → ${ev.new_value})` : ''}
                           </div>
                           {ev.details && (
-                            <div style={{ fontSize: 12, color: 'var(--gt-muted-ink)' }}>{ev.details}</div>
+                            <div style={{ color: 'var(--gt-muted-ink)' }}>{ev.details}</div>
                           )}
-                          <div style={{ fontSize: 11, color: 'var(--gt-muted-ink)', marginTop: 2 }}>
+                          <div style={{ fontSize: 12, color: 'var(--gt-muted-ink)', marginTop: 2 }}>
                             {formatDateTime(ev.created_at)}
                           </div>
                         </li>
@@ -1378,10 +1433,10 @@ export function TasksView({
                   )}
                 </div>
               </div>
-            </div>
-          ) : null}
-        </section>
-      )}
+            ) : null}
+          </section>
+        )}
+      </div>
     </div>
   );
 }
