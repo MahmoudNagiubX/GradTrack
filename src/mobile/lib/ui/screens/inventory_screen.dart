@@ -279,7 +279,7 @@ class _InventoryScreenState extends State<InventoryScreen> {
     return Scaffold(
       backgroundColor: GtColors.offWhite,
       appBar: AppBar(
-        title: const Text('Purchases & equipment'),
+        title: const Text('Purchases'),
         actions: [
           IconButton(
             key: const Key('inventory_refresh'),

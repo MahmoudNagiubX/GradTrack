@@ -688,7 +688,7 @@ void main() {
 
       await tester.tap(find.byKey(const Key('more_tile_purchases')));
       await tester.pumpAndSettle();
-      expect(find.text('Purchases & equipment'), findsOneWidget);
+      expect(find.text('Purchases'), findsOneWidget);
     });
 
     testWidgets(
