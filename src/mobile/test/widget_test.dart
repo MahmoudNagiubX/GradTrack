@@ -46,9 +46,9 @@ class _FakeBackend {
       if (path == '/auth/me') {
         return http.Response(
           jsonEncode({
-            'id': 'u-mariam',
-            'email': 'mariam.adel@university.edu',
-            'display_name': 'Mariam Adel',
+            'id': 'u-synthetic-001',
+            'email': 'synthetic.student@university.example',
+            'display_name': 'Synthetic Student',
             'system_role': 'student',
             'has_avatar': false,
           }),
@@ -65,14 +65,14 @@ class _FakeBackend {
               'supervisor_id': 'u-sup',
               'members': [
                 {
-                  'user_id': 'u-mariam',
-                  'display_name': 'Mariam Adel',
+                  'user_id': 'u-synthetic-001',
+                  'display_name': 'Synthetic Student',
                   'role': 'member',
                   'has_avatar': false,
                 },
                 {
                   'user_id': 'u-nour',
-                  'display_name': 'Nour El-Sayed',
+                  'display_name': 'Synthetic Teammate',
                   'role': 'leader',
                   'has_avatar': false,
                 },
@@ -187,7 +187,7 @@ class _FakeBackend {
             'milestone_id': 'ms-2',
             'team_id': 'team-1',
             'version_number': 1,
-            'submitted_by': 'u-mariam',
+            'submitted_by': 'u-synthetic-001',
             'submitted_at': '2026-12-03T12:00:00Z',
             'deadline_at_submission': '2026-12-20T23:59:00Z',
             'is_late': false,
@@ -205,7 +205,7 @@ class _FakeBackend {
               'milestone_id': 'ms-2',
               'team_id': 'team-1',
               'version_number': 2,
-              'submitted_by': 'u-mariam',
+              'submitted_by': 'u-synthetic-001',
               'submitted_at': '2026-12-08T11:42:00Z',
               'deadline_at_submission': '2026-12-20T23:59:00Z',
               'is_late': false,
@@ -243,7 +243,7 @@ class _FakeBackend {
             'milestone_id': 'ms-2',
             'team_id': 'team-1',
             'version_number': 2,
-            'submitted_by': 'u-mariam',
+            'submitted_by': 'u-synthetic-001',
             'submitted_at': '2026-12-08T11:42:00Z',
             'deadline_at_submission': '2026-12-20T23:59:00Z',
             'is_late': false,
@@ -268,9 +268,9 @@ class _FakeBackend {
               'status': task1Status,
               'priority': 'high',
               'created_by': 'u-nour',
-              'assignee_id': 'u-mariam',
-              'updated_by': 'u-mariam',
-              'completed_by': task1Status == 'done' ? 'u-mariam' : null,
+              'assignee_id': 'u-synthetic-001',
+              'updated_by': 'u-synthetic-001',
+              'completed_by': task1Status == 'done' ? 'u-synthetic-001' : null,
               'due_at': '2026-12-10T23:59:00Z',
               'estimated_minutes': 90,
               'milestone_id': 'ms-2',
@@ -317,9 +317,9 @@ class _FakeBackend {
             'status': task1Status,
             'priority': 'high',
             'created_by': 'u-nour',
-            'assignee_id': 'u-mariam',
-            'updated_by': 'u-mariam',
-            'completed_by': task1Status == 'done' ? 'u-mariam' : null,
+            'assignee_id': 'u-synthetic-001',
+            'updated_by': 'u-synthetic-001',
+            'completed_by': task1Status == 'done' ? 'u-synthetic-001' : null,
             'due_at': '2026-12-10T23:59:00Z',
             'estimated_minutes': 90,
             'milestone_id': 'ms-2',
@@ -411,7 +411,7 @@ class _FakeBackend {
   }) {
     return {
       'id': id,
-      'user_id': 'u-mariam',
+      'user_id': 'u-synthetic-001',
       'task_id': taskId,
       'state': state,
       'started_at': '2026-12-08T10:00:00Z',
@@ -534,7 +534,7 @@ void main() {
 
       await tester.enterText(
         find.byKey(const Key('auth_email_field')),
-        'mariam.adel@university.edu',
+        'synthetic.student@university.example',
       );
       await tester.enterText(
         find.byKey(const Key('auth_password_field')),
@@ -603,7 +603,7 @@ void main() {
       final backend = _FakeBackend();
       final session = _buildSession(backend, onboardingCompleted: true);
       await session.signIn(
-        email: 'mariam.adel@university.edu',
+        email: 'synthetic.student@university.example',
         password: 'valid_long_passphrase_2026',
       );
       final workspace = WorkspaceController(session);
@@ -683,7 +683,7 @@ void main() {
     final backend = _FakeBackend();
     final session = _buildSession(backend, onboardingCompleted: true);
     await session.signIn(
-      email: 'mariam.adel@university.edu',
+      email: 'synthetic.student@university.example',
       password: 'valid_long_passphrase_2026',
     );
     final workspace = WorkspaceController(session);
@@ -744,7 +744,7 @@ void main() {
 
       final session = _buildSession(backend, onboardingCompleted: true);
       await session.signIn(
-        email: 'mariam.adel@university.edu',
+        email: 'synthetic.student@university.example',
         password: 'valid_long_passphrase_2026',
       );
       final workspace = WorkspaceController(session);
@@ -834,7 +834,7 @@ void main() {
 
       final session = _buildSession(backend, onboardingCompleted: true);
       await session.signIn(
-        email: 'mariam.adel@university.edu',
+        email: 'synthetic.student@university.example',
         password: 'valid_long_passphrase_2026',
       );
       final workspace = WorkspaceController(session);
