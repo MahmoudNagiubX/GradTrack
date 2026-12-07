@@ -19,7 +19,7 @@ The core backend rule checks were exercised in the integrated backend tests and 
 | `main` | `d50c5217bc58710afc6747e02b165e177a209236` (unchanged) |
 | PR #22 | Merged; merge commit `365bc0b21f7f91f5758f233e548c046324710868` |
 | PR #23 | Merged into develop at `2457b789aa0e956ed8f72b308604a5eb346f7fec` |
-| Follow-up branch | `fix/phase-m-a54-layout`; PR #24 is Draft: [view PR #24](https://github.com/MahmoudNagiubX/GradTrack/pull/24) |
+| Follow-up branch | `fix/phase-m-a54-layout`; CI-verified candidate HEAD `1ac5f3deb8f5060ce62d2320cc92afa19cc7f9ba`; PR #24 is Draft: [view PR #24](https://github.com/MahmoudNagiubX/GradTrack/pull/24) |
 | Follow-up commits | `a5e0e2ced811339d81566a01d2b03f94cce388d5`; `b1710c8`; `3ea56b3e8fb4e8d96f8771313b2f143788335a86` |
 | Backend hardening worktree | Preserved; not edited during this work |
 
@@ -68,7 +68,7 @@ These are backend results from the existing integrated backend work, not fresh l
 
 ### GitHub Actions for PR #24
 
-The first PR run was triggered for `3ea56b3e8fb4e8d96f8771313b2f143788335a86` (run **47743931667**). Repository and React jobs had passed when checked; Backend tests and lint plus Flutter validation were still pending. The report commit and selected screenshot files will advance the PR head and trigger a new exact-head run. **Do not treat run 47743931667 as a passing full check.** Recheck [PR #24 checks](https://github.com/MahmoudNagiubX/GradTrack/pull/24) after the report commit is pushed.
+The earlier run **47743931667** on `3ea56b3e8fb4e8d96f8771313b2f143788335a86` was still pending when first inspected and is not used as completion evidence. The report/evidence push advanced the candidate to `1ac5f3deb8f5060ce62d2320cc92afa19cc7f9ba`; exact-head run [47744266081](https://github.com/MahmoudNagiubX/GradTrack/actions/runs/47744266081) completed successfully. Backend tests/lint and PostgreSQL-backed Gherkin, Flutter format/analyze/tests/coverage/APK build, React audit/lint/tests/build, and repository validation all passed. GitHub emitted a non-blocking Node.js 20 deprecation annotation for an action dependency. This CI result is exact for `1ac5f3d`; this documentation update creates a new documentation-only PR head, which must also be checked in [PR #24](https://github.com/MahmoudNagiubX/GradTrack/pull/24) before merge.
 
 ## Samsung Galaxy A54 verification
 
