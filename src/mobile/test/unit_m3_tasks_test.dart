@@ -1213,6 +1213,10 @@ void main() {
     testWidgets(
       'Empty My Tasks shows one concise empty state without a duplicate summary',
       (tester) async {
+        tester.view.physicalSize = const Size(412, 915);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
+
         final backend = _TasksFakeBackend();
         for (final task in backend.tasks) {
           task['assignee_id'] = 'u-member';
@@ -1241,6 +1245,16 @@ void main() {
 
         expect(find.text('No assigned tasks'), findsOneWidget);
         expect(find.text('Team progress'), findsNothing);
+        final emptyCard = tester.getRect(
+          find.byKey(const Key('tasks_empty_card')),
+        );
+        final tabs = tester.getRect(find.byKey(const Key('tasks_empty_tabs')));
+        final viewport = tester.getRect(
+          find.byKey(const Key('tasks_empty_viewport')),
+        );
+        expect(emptyCard.height, greaterThan(350));
+        expect(emptyCard.top - tabs.bottom, lessThan(28));
+        expect(viewport.bottom - emptyCard.bottom, inInclusiveRange(0, 60));
         expect(tester.takeException(), isNull);
       },
     );

@@ -279,7 +279,7 @@ class _InventoryScreenState extends State<InventoryScreen> {
     return Scaffold(
       backgroundColor: GtColors.offWhite,
       appBar: AppBar(
-        title: const Text('Purchases & equipment'),
+        title: const Text('Purchases'),
         actions: [
           IconButton(
             key: const Key('inventory_refresh'),
@@ -346,7 +346,7 @@ class _InventoryScreenState extends State<InventoryScreen> {
                               : 'No ${_inventoryStatusLabel(_filter!)} items',
                           message: _filter == null
                               ? (widget.session.isCurrentUserTeamLeader
-                                    ? 'Track components, tools, and project purchases.'
+                                    ? 'Add components and supplies as needed.'
                                     : 'Team purchases appear here once recorded.')
                               : 'No items match this procurement status.',
                           actionLabel:
@@ -1272,29 +1272,31 @@ class _InventoryFilters extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return SingleChildScrollView(
-      scrollDirection: Axis.horizontal,
-      child: Row(
-        children: [
+    return Wrap(
+      spacing: 8,
+      runSpacing: 8,
+      children: [
+        _FilterChip(
+          key: const Key('inventory_filter_all'),
+          label: 'All',
+          selected: selected == null,
+          onTap: () => onSelected(null),
+        ),
+        for (final status in InventoryStatus.values)
           _FilterChip(
-            label: 'All',
-            selected: selected == null,
-            onTap: () => onSelected(null),
+            key: Key('inventory_filter_${status.name}'),
+            label: _inventoryStatusLabel(status),
+            selected: selected == status,
+            onTap: () => onSelected(status),
           ),
-          for (final status in InventoryStatus.values)
-            _FilterChip(
-              label: _inventoryStatusLabel(status),
-              selected: selected == status,
-              onTap: () => onSelected(status),
-            ),
-        ],
-      ),
+      ],
     );
   }
 }
 
 class _FilterChip extends StatelessWidget {
   const _FilterChip({
+    super.key,
     required this.label,
     required this.selected,
     required this.onTap,
