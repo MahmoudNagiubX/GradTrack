@@ -439,15 +439,6 @@ void main() {
         await tester.pumpAndSettle();
         await tester.tap(find.byKey(const Key('calendar_mode_agenda')));
         await tester.pumpAndSettle();
-        expect(
-          tester.getTopLeft(find.byKey(const Key('calendar_filter_all'))).dy,
-          closeTo(
-            tester
-                .getTopLeft(find.byKey(const Key('calendar_filter_reminder')))
-                .dy,
-            1.0,
-          ),
-        );
         await tester.ensureVisible(
           find.byKey(const Key('calendar_filter_milestone')),
         );
@@ -604,6 +595,20 @@ void main() {
             find.text('Foreign team reminder should stay hidden'),
             findsNothing,
           );
+          for (final filterKey in const [
+            Key('calendar_filter_all'),
+            Key('calendar_filter_milestone'),
+            Key('calendar_filter_task'),
+            Key('calendar_filter_reminder'),
+          ]) {
+            final filterRect = tester.getRect(find.byKey(filterKey));
+            expect(filterRect.left, greaterThanOrEqualTo(0));
+            expect(
+              filterRect.right,
+              lessThanOrEqualTo(size.width),
+              reason: '$filterKey should fit at $size',
+            );
+          }
 
           await tester.tap(find.byKey(const Key('calendar_mode_agenda')));
           await tester.pumpAndSettle();
@@ -613,15 +618,6 @@ void main() {
         }
 
         // Filter to Reminders only and tap reminder -> opens linked TaskDetailSheet.
-        expect(
-          tester.getTopLeft(find.byKey(const Key('calendar_filter_all'))).dy,
-          closeTo(
-            tester
-                .getTopLeft(find.byKey(const Key('calendar_filter_reminder')))
-                .dy,
-            1.0,
-          ),
-        );
         await tester.ensureVisible(
           find.byKey(const Key('calendar_filter_reminder')),
         );

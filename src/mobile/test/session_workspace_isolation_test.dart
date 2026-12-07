@@ -872,6 +872,60 @@ void main() {
     });
   });
 
+  group('Authenticated navigation cleanup', () {
+    testWidgets(
+      'session expiry returns to authentication instead of leaving a pushed screen visible',
+      (tester) async {
+        tester.view.physicalSize = const Size(412, 915);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.reset);
+
+        final backend = _seedStandardBackend();
+        final session = _buildTestSession(backend);
+        final workspace = WorkspaceController(session);
+        addTearDown(() {
+          workspace.dispose();
+          session.dispose();
+        });
+
+        await session.signIn(
+          email: 'alice@university.edu',
+          password: 'valid_long_passphrase_2026',
+        );
+        await workspace.ensureLoaded();
+
+        await tester.pumpWidget(
+          MediaQuery(
+            data: const MediaQueryData(
+              size: Size(412, 915),
+              disableAnimations: true,
+            ),
+            child: GradTrackApp(
+              sessionController: session,
+              workspaceController: workspace,
+              autoBootstrap: false,
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(find.byType(MainShellScreen), findsOneWidget);
+
+        await tester.tap(find.byIcon(Icons.grid_view_outlined));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const Key('more_tile_focus')));
+        await tester.pumpAndSettle();
+        expect(find.text('Focus session'), findsOneWidget);
+
+        await session.handleUnauthorized();
+        await tester.pumpAndSettle();
+
+        expect(session.phase, SessionPhase.unauthenticated);
+        expect(find.byType(AuthScreen), findsOneWidget);
+        expect(find.text('Focus session'), findsNothing);
+      },
+    );
+  });
+
   group('Non-student mobile route guard', () {
     testWidgets(
       'Supervisor login renders explicit unsupported-role screen with working sign-out',

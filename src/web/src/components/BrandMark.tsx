@@ -1,8 +1,10 @@
-import type { CSSProperties } from 'react';
+import { useEffect, useState, type CSSProperties } from 'react';
 import type {
   DeadlineStatus,
+  InventoryStatus,
   MilestoneReviewState,
   ReviewDecision,
+  TaskPriority,
   TaskStatus,
 } from '../api/types';
 
@@ -12,8 +14,8 @@ interface LogoProps {
 }
 
 export function GradTrackLogo({ size = 36, inverse = false }: LogoProps) {
-  const tile = inverse ? '#FFFFFF' : '#A60405';
-  const stroke = inverse ? '#A60405' : '#FFFFFF';
+  const tile = inverse ? '#F5ECEB' : '#A60405';
+  const stroke = inverse ? '#A60405' : '#F5ECEB';
   return (
     <svg
       width={size}
@@ -44,13 +46,13 @@ export function GradTrackWordmark({
 }) {
   return (
     <span style={{ display: 'inline-flex', alignItems: 'center', gap: 10 }}>
-      <GradTrackLogo size={Math.round(size * 1.7)} inverse={inverse} />
+      <GradTrackLogo size={Math.round(size * 1.65)} inverse={inverse} />
       <span
         style={{
           fontFamily: 'var(--gt-font-display)',
           fontWeight: 800,
           fontSize: size,
-          letterSpacing: '-0.03em',
+          letterSpacing: '-0.035em',
           color: inverse ? '#FFFFFF' : 'var(--gt-ink)',
         }}
       >
@@ -61,7 +63,7 @@ export function GradTrackWordmark({
 }
 
 export function GRingSpinner({
-  size = 22,
+  size = 20,
   label = 'Loading',
   inverse = false,
 }: {
@@ -79,21 +81,14 @@ export function GRingSpinner({
         className="gt-spin"
         width={size}
         height={size}
-        viewBox="0 0 24 24"
+        viewBox="0 0 64 64"
         fill="none"
         aria-hidden="true"
       >
-        <circle
-          cx="12"
-          cy="12"
-          r="9"
-          stroke={inverse ? 'rgba(255,255,255,0.28)' : 'var(--gt-border)'}
-          strokeWidth="3"
-        />
         <path
-          d="M12 3a9 9 0 0 1 9 9"
+          d="M44.7 19.3A18 18 0 1 0 50 32"
           stroke={inverse ? '#FFFFFF' : 'var(--gt-burgundy)'}
-          strokeWidth="3"
+          strokeWidth="7"
           strokeLinecap="round"
         />
       </svg>
@@ -104,43 +99,72 @@ export function GRingSpinner({
 
 export function ProgressRing({
   percent,
-  size = 112,
+  size = 124,
   centerLabel,
+  subLabel,
   inverse = false,
 }: {
   percent: number;
   size?: number;
   centerLabel?: string;
+  subLabel?: string;
   inverse?: boolean;
 }) {
   const clamped = Math.max(0, Math.min(100, Math.round(percent)));
-  const strokeWidth = 4;
+  const [animatedPct, setAnimatedPct] = useState(clamped);
+
+  useEffect(() => {
+    const prefersReduced =
+      typeof window !== 'undefined' &&
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (prefersReduced) {
+      setAnimatedPct(clamped);
+      return;
+    }
+
+    let rafId = 0;
+    const start = performance.now();
+    const duration = 900;
+    const tick = (now: number) => {
+      const x = Math.max(0, Math.min(1, (now - start) / duration));
+      const eased = x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
+      setAnimatedPct(Math.round(clamped * eased));
+      if (x < 1) {
+        rafId = window.requestAnimationFrame(tick);
+      }
+    };
+    rafId = window.requestAnimationFrame(tick);
+    return () => window.cancelAnimationFrame(rafId);
+  }, [clamped]);
+
   return (
     <div style={{ position: 'relative', width: size, height: size, flexShrink: 0 }}>
       <svg
         width={size}
         height={size}
-        viewBox="0 0 42 42"
+        viewBox="0 0 128 128"
         style={{ transform: 'rotate(-90deg)' }}
         aria-label={`${clamped}% progress`}
       >
         <circle
-          cx="21"
-          cy="21"
-          r="16"
+          cx="64"
+          cy="64"
+          r="54"
           fill="none"
-          stroke={inverse ? 'rgba(255,255,255,0.2)' : 'var(--gt-border)'}
-          strokeWidth={strokeWidth}
+          stroke={inverse ? 'rgba(245, 236, 235, 0.22)' : 'var(--gt-divider)'}
+          strokeWidth="12"
         />
         <circle
           className="gt-ring"
-          cx="21"
-          cy="21"
-          r="16"
+          cx="64"
+          cy="64"
+          r="54"
           fill="none"
-          stroke={inverse ? '#FFFFFF' : 'var(--gt-burgundy)'}
-          strokeWidth={strokeWidth}
+          stroke={inverse ? '#F5ECEB' : 'var(--gt-burgundy)'}
+          strokeWidth="12"
           strokeLinecap="round"
+          pathLength={100}
           strokeDasharray={`${clamped} 100`}
         />
       </svg>
@@ -149,21 +173,38 @@ export function ProgressRing({
         style={{
           position: 'absolute',
           inset: 0,
-          display: 'grid',
-          placeItems: 'center',
+          display: 'flex',
+          flexDirection: 'column',
+          alignItems: 'center',
+          justifyContent: 'center',
           fontFamily: 'var(--gt-font-display)',
           fontWeight: 800,
-          fontSize: Math.round(size * 0.23),
           color: inverse ? '#FFFFFF' : 'var(--gt-ink)',
         }}
       >
-        {centerLabel ?? `${clamped}%`}
+        <span style={{ fontSize: Math.round(size * 0.26), lineHeight: 1 }}>
+          {centerLabel ?? `${animatedPct}%`}
+        </span>
+        {subLabel && (
+          <span
+            style={{
+              fontSize: 10,
+              fontWeight: 700,
+              letterSpacing: '0.09em',
+              textTransform: 'uppercase',
+              color: inverse ? 'var(--gt-rose-text)' : 'var(--gt-muted-ink)',
+              marginTop: 4,
+            }}
+          >
+            {subLabel}
+          </span>
+        )}
       </div>
     </div>
   );
 }
 
-type ChipTone = 'navy' | 'cobalt' | 'burgundy' | 'rose' | 'neutral' | 'error';
+export type ChipTone = 'navy' | 'cobalt' | 'burgundy' | 'rose' | 'neutral' | 'error';
 
 const CHIP_STYLES: Record<ChipTone, CSSProperties> = {
   navy: { background: 'var(--gt-blue-bg)', color: 'var(--gt-navy)' },
@@ -188,11 +229,7 @@ export function StatusChip({
   );
 }
 
-export function ReviewStatusChip({
-  status,
-}: {
-  status: MilestoneReviewState;
-}) {
+export function ReviewStatusChip({ status }: { status: MilestoneReviewState }) {
   switch (status) {
     case 'approved':
       return <StatusChip label="Approved" tone="navy" />;
@@ -211,7 +248,7 @@ export function DeadlineStatusChip({ status }: { status: DeadlineStatus }) {
     case 'overdue':
       return <StatusChip label="Overdue" tone="error" />;
     case 'due_soon':
-      return <StatusChip label="Due Soon" tone="burgundy" />;
+      return <StatusChip label="Due Soon" tone="rose" />;
     case 'scheduled':
     default:
       return <StatusChip label="Scheduled" tone="neutral" />;
@@ -227,6 +264,32 @@ export function TaskStatusChip({ status }: { status: TaskStatus }) {
     case 'todo':
     default:
       return <StatusChip label="To Do" tone="neutral" />;
+  }
+}
+
+export function TaskPriorityChip({ priority }: { priority: TaskPriority }) {
+  switch (priority) {
+    case 'high':
+      return <StatusChip label="High" tone="error" />;
+    case 'medium':
+      return <StatusChip label="Medium" tone="rose" />;
+    case 'low':
+    default:
+      return <StatusChip label="Low" tone="neutral" />;
+  }
+}
+
+export function InventoryStatusChip({ status }: { status: InventoryStatus }) {
+  switch (status) {
+    case 'used':
+      return <StatusChip label="Used" tone="navy" />;
+    case 'received':
+      return <StatusChip label="Received" tone="cobalt" />;
+    case 'ordered':
+      return <StatusChip label="Ordered" tone="burgundy" />;
+    case 'planned':
+    default:
+      return <StatusChip label="Planned" tone="neutral" />;
   }
 }
 
@@ -269,10 +332,126 @@ export function InitialsAvatar({
   );
 }
 
+/** Loads an authenticated avatar blob and falls back cleanly to InitialsAvatar. */
+export function AuthenticatedAvatar({
+  name,
+  hasAvatar,
+  loadBlob,
+  size = 36,
+  highlighted = false,
+  cacheKey,
+}: {
+  name: string;
+  hasAvatar: boolean;
+  loadBlob?: () => Promise<Blob>;
+  size?: number;
+  highlighted?: boolean;
+  cacheKey?: string;
+}) {
+  const [objectUrl, setObjectUrl] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!hasAvatar || !loadBlob) {
+      setObjectUrl(null);
+      return;
+    }
+    let active = true;
+    let createdUrl: string | null = null;
+    void loadBlob()
+      .then((blob) => {
+        if (!active) return;
+        createdUrl = URL.createObjectURL(blob);
+        setObjectUrl(createdUrl);
+      })
+      .catch(() => {
+        if (active) setObjectUrl(null);
+      });
+    return () => {
+      active = false;
+      if (createdUrl) {
+        URL.revokeObjectURL(createdUrl);
+      }
+    };
+  }, [hasAvatar, loadBlob, cacheKey]);
+
+  if (objectUrl) {
+    return (
+      <img
+        src={objectUrl}
+        alt={`${name} avatar`}
+        width={size}
+        height={size}
+        style={{
+          width: size,
+          height: size,
+          borderRadius: '999px',
+          objectFit: 'cover',
+          border: '1.5px solid var(--gt-border)',
+          flexShrink: 0,
+        }}
+      />
+    );
+  }
+
+  return <InitialsAvatar name={name} size={size} highlighted={highlighted} />;
+}
+
 export function ReviewStamp({ decision }: { decision: ReviewDecision }) {
-  const isApproved = decision === 'approved';
-  const color = isApproved ? 'var(--gt-navy)' : 'var(--gt-red-hover)';
-  const label = isApproved ? 'APPROVED' : 'CHANGES REQUESTED';
+  if (decision === 'approved') {
+    return (
+      <svg
+        className="gt-stamp"
+        viewBox="0 0 200 200"
+        width="136"
+        height="136"
+        role="img"
+        aria-label="APPROVED"
+      >
+        <circle
+          cx="100"
+          cy="100"
+          r="92"
+          fill="#FFFFFF"
+          fillOpacity="0.94"
+          stroke="#001F5B"
+          strokeWidth="4"
+        />
+        <circle
+          cx="100"
+          cy="100"
+          r="80"
+          fill="none"
+          stroke="#001F5B"
+          strokeWidth="1.5"
+          strokeDasharray="3 5"
+        />
+        <text
+          x="100"
+          y="64"
+          textAnchor="middle"
+          fontFamily="Inter, sans-serif"
+          fontSize="13"
+          fontWeight="800"
+          letterSpacing="3"
+          fill="#001F5B"
+        >
+          APPROVED
+        </text>
+        <circle cx="100" cy="116" r="34" fill="#001F5B" />
+        <path
+          className="gt-draw"
+          pathLength={100}
+          d="M85 116l10 10 21-23"
+          stroke="#FFFFFF"
+          strokeWidth="7"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          fill="none"
+        />
+      </svg>
+    );
+  }
+
   return (
     <div
       className="gt-stamp"
@@ -280,37 +459,127 @@ export function ReviewStamp({ decision }: { decision: ReviewDecision }) {
         display: 'inline-flex',
         alignItems: 'center',
         gap: 8,
-        padding: '8px 14px',
-        borderRadius: 12,
-        border: `2.5px solid ${color}`,
-        color,
-        background: isApproved ? 'rgba(233, 239, 250, 0.94)' : 'rgba(251, 232, 232, 0.94)',
+        padding: '10px 16px',
+        borderRadius: 14,
+        border: '3px solid var(--gt-red-hover)',
+        color: 'var(--gt-red-hover)',
+        background: 'rgba(255, 255, 255, 0.94)',
         fontFamily: 'var(--gt-font-display)',
         fontWeight: 800,
-        fontSize: 13,
+        fontSize: 15,
         letterSpacing: '0.08em',
-        boxShadow: '0 8px 20px rgba(53, 22, 27, 0.14)',
+        boxShadow: 'var(--gt-shadow-card)',
       }}
     >
-      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-        {isApproved ? (
-          <path
-            d="M5 13l4 4L19 7"
-            stroke="currentColor"
-            strokeWidth="2.8"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          />
-        ) : (
-          <path
-            d="M12 8v5m0 4h.01M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18Z"
-            stroke="currentColor"
-            strokeWidth="2.4"
-            strokeLinecap="round"
-          />
-        )}
-      </svg>
-      <span>{label}</span>
+      <span>CHANGES REQUESTED</span>
     </div>
   );
+}
+
+export type NavIconName =
+  | 'overview'
+  | 'lifecycle'
+  | 'tasks'
+  | 'calendar'
+  | 'team'
+  | 'focus'
+  | 'meetings'
+  | 'inventory'
+  | 'notifications'
+  | 'profile'
+  | 'review';
+
+export function NavIcon({ name }: { name: NavIconName }) {
+  const common = {
+    width: 18,
+    height: 18,
+    viewBox: '0 0 24 24',
+    fill: 'none',
+    stroke: 'currentColor',
+    strokeWidth: 2,
+    strokeLinecap: 'round' as const,
+    strokeLinejoin: 'round' as const,
+    'aria-hidden': true as const,
+    style: { flexShrink: 0 },
+  };
+  switch (name) {
+    case 'overview':
+      return (
+        <svg {...common}>
+          <path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z" />
+        </svg>
+      );
+    case 'lifecycle':
+      return (
+        <svg {...common}>
+          <circle cx="5" cy="17" r="2" />
+          <circle cx="12" cy="8" r="2" />
+          <circle cx="19" cy="15" r="2" />
+          <path d="M6.5 15.5 10.5 9.6M13.6 9.4l4 4.2" />
+        </svg>
+      );
+    case 'tasks':
+      return (
+        <svg {...common}>
+          <rect x="4" y="4" width="16" height="16" rx="4" />
+          <path d="M8.5 12l2.5 2.5 4.5-5" />
+        </svg>
+      );
+    case 'calendar':
+      return (
+        <svg {...common}>
+          <rect x="3" y="5" width="18" height="16" rx="3" />
+          <path d="M3 10h18M8 3v4M16 3v4" />
+        </svg>
+      );
+    case 'team':
+      return (
+        <svg {...common}>
+          <circle cx="9" cy="8" r="3.5" />
+          <path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 4.5a3.5 3.5 0 0 1 0 7M18 14a6 6 0 0 1 3.5 6" />
+        </svg>
+      );
+    case 'focus':
+      return (
+        <svg {...common}>
+          <circle cx="12" cy="13" r="8" />
+          <path d="M12 9v4l2.5 2M9 2h6" />
+        </svg>
+      );
+    case 'meetings':
+      return (
+        <svg {...common}>
+          <path d="M5 4h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z" />
+          <path d="M7 9h10M7 13h10M7 17h6" />
+        </svg>
+      );
+    case 'inventory':
+      return (
+        <svg {...common}>
+          <path d="M21 8l-9-5-9 5v8l9 5 9-5V8z" />
+          <path d="M3.3 8.2L12 13l8.7-4.8M12 13v8" />
+        </svg>
+      );
+    case 'notifications':
+      return (
+        <svg {...common}>
+          <path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9" />
+          <path d="M13.73 21a2 2 0 0 1-3.46 0" />
+        </svg>
+      );
+    case 'profile':
+      return (
+        <svg {...common}>
+          <circle cx="12" cy="8" r="4" />
+          <path d="M4 20a8 8 0 0 1 16 0" />
+        </svg>
+      );
+    case 'review':
+      return (
+        <svg {...common}>
+          <path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z" />
+          <path d="M14 3v6h6M9 14l2 2 4-4" />
+        </svg>
+      );
+  }
 }

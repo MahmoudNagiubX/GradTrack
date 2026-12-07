@@ -88,7 +88,7 @@ void main() {
               jsonEncode({
                 'id': '11111111-1111-1111-1111-111111111111',
                 'email': 'student@university.edu',
-                'display_name': 'Mariam Adel',
+                'display_name': 'Synthetic Student',
                 'system_role': 'student',
                 'has_avatar': false,
               }),
@@ -115,8 +115,8 @@ void main() {
 
         final me = await auth.fetchMe();
         expect(seenAuthHeader, 'Bearer tok_123');
-        expect(me.displayName, 'Mariam Adel');
-        expect(me.firstName, 'Mariam');
+        expect(me.displayName, 'Synthetic Student');
+        expect(me.firstName, 'Synthetic');
       },
     );
 

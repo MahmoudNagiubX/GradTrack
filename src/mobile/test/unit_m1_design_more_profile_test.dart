@@ -57,8 +57,8 @@ class _M1FakeBackend {
   bool healthOk = true;
   final List<Map<String, dynamic>> extraMembers = [];
 
-  String displayName = 'Mariam Adel';
-  String? studentNumber = '20220417';
+  String displayName = 'Synthetic Student';
+  String? studentNumber = '900000001';
   String? faculty = 'Engineering';
   String? department = 'Computer & Communications';
   String? academicLevel = 'Level 4';
@@ -250,14 +250,14 @@ class _M1FakeBackend {
               'supervisor_id': 'u-sup',
               'members': [
                 {
-                  'user_id': 'u-mariam',
+                  'user_id': 'u-synthetic',
                   'display_name': displayName,
                   'role': isLeader ? 'leader' : 'member',
                   'has_avatar': false,
                 },
                 {
                   'user_id': 'u-nour',
-                  'display_name': 'Nour El-Sayed',
+                  'display_name': 'Synthetic Teammate',
                   'role': isLeader ? 'member' : 'leader',
                   'has_avatar': false,
                 },
@@ -327,7 +327,7 @@ class _M1FakeBackend {
               'milestone_id': 'ms-1',
               'team_id': 'team-1',
               'version_number': 1,
-              'submitted_by': 'u-mariam',
+              'submitted_by': 'u-synthetic',
               'submitted_at': '2026-12-03T12:00:00Z',
               'deadline_at_submission': '2026-12-20T23:59:00Z',
               'is_late': true,
@@ -368,7 +368,7 @@ class _M1FakeBackend {
               'status': 'todo',
               'priority': 'high',
               'created_by': 'u-nour',
-              'assignee_id': 'u-mariam',
+              'assignee_id': 'u-synthetic',
               'updated_by': 'u-nour',
               'completed_by': null,
               'due_at': '2026-12-10T23:59:00Z',
@@ -416,8 +416,8 @@ class _M1FakeBackend {
 
   String _userJson() {
     return jsonEncode({
-      'id': 'u-mariam',
-      'email': 'mariam.adel@university.edu',
+      'id': 'u-synthetic',
+      'email': 'synthetic.student@university.example',
       'display_name': displayName,
       'system_role': 'student',
       'student_number': studentNumber,
@@ -534,7 +534,7 @@ void main() {
     );
 
     test('ProfileDetailScreen.maskStudentNumber masks safely', () {
-      expect(ProfileDetailScreen.maskStudentNumber('20220417'), '••••0417');
+      expect(ProfileDetailScreen.maskStudentNumber('900000001'), '••••0001');
       expect(ProfileDetailScreen.maskStudentNumber('0417'), '••••');
       expect(ProfileDetailScreen.maskStudentNumber('   '), 'Not set');
     });
@@ -579,7 +579,7 @@ void main() {
         final backend = _M1FakeBackend(hasTeams: false);
         final session = _buildSession(backend);
         await session.signIn(
-          email: 'mariam.adel@university.edu',
+          email: 'synthetic.student@university.example',
           password: 'valid_long_passphrase_2026',
         );
         addTearDown(session.dispose);
@@ -618,7 +618,7 @@ void main() {
         final backend = _M1FakeBackend(isLeader: true);
         final session = _buildSession(backend);
         await session.signIn(
-          email: 'mariam.adel@university.edu',
+          email: 'synthetic.student@university.example',
           password: 'valid_long_passphrase_2026',
         );
         final workspace = WorkspaceController(session);
@@ -667,7 +667,7 @@ void main() {
         await tester.tap(find.byKey(const Key('more_tile_team')));
         await tester.pumpAndSettle();
         expect(find.text('Team · Team Helios'), findsOneWidget);
-        expect(find.text('Nour El-Sayed'), findsOneWidget);
+        expect(find.text('Synthetic Teammate'), findsOneWidget);
         expect(
           find.byKey(const Key('team_sheet_add_member_button')),
           findsOneWidget,
@@ -722,7 +722,7 @@ void main() {
         final backend = _M1FakeBackend(isLeader: false);
         final session = _buildSession(backend);
         await session.signIn(
-          email: 'mariam.adel@university.edu',
+          email: 'synthetic.student@university.example',
           password: 'valid_long_passphrase_2026',
         );
         final workspace = WorkspaceController(session);
@@ -752,32 +752,39 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(find.byType(ProfileDetailScreen), findsOneWidget);
-        expect(find.text('Mariam Adel'), findsOneWidget);
+        expect(find.text('Synthetic Student'), findsOneWidget);
         expect(find.text('Engineering'), findsOneWidget);
         expect(find.text('Computer & Communications'), findsOneWidget);
         expect(find.text('Level 4'), findsOneWidget);
-        expect(find.text('mariam.adel@university.edu'), findsOneWidget);
+        expect(
+          find.text('synthetic.student@university.example'),
+          findsOneWidget,
+        );
+        await tester.ensureVisible(
+          find.text('TEAM CONTEXT', skipOffstage: false),
+        );
+        await tester.pumpAndSettle();
         expect(find.text('2 members · Supervisor assigned'), findsOneWidget);
 
         // Masked by default; full number is not shown.
-        expect(find.text('••••0417'), findsOneWidget);
-        expect(find.text('20220417'), findsNothing);
+        expect(find.text('••••0001'), findsOneWidget);
+        expect(find.text('900000001'), findsNothing);
 
         // Reveal student ID.
         await tester.tap(
           find.byKey(const Key('profile_reveal_student_id_button')),
         );
         await tester.pumpAndSettle();
-        expect(find.text('20220417'), findsOneWidget);
-        expect(find.text('••••0417'), findsNothing);
+        expect(find.text('900000001'), findsOneWidget);
+        expect(find.text('••••0001'), findsNothing);
 
         // Hide student ID again.
         await tester.tap(
           find.byKey(const Key('profile_reveal_student_id_button')),
         );
         await tester.pumpAndSettle();
-        expect(find.text('••••0417'), findsOneWidget);
-        expect(find.text('20220417'), findsNothing);
+        expect(find.text('••••0001'), findsOneWidget);
+        expect(find.text('900000001'), findsNothing);
 
         // Edit profile updates existing backend fields only.
         await tester.tap(find.byKey(const Key('profile_edit_button')));
@@ -806,7 +813,7 @@ void main() {
         final tokenStorage = MemoryTokenStorage();
         final session = _buildSession(backend, tokenStorage: tokenStorage);
         await session.signIn(
-          email: 'mariam.adel@university.edu',
+          email: 'synthetic.student@university.example',
           password: 'valid_long_passphrase_2026',
         );
         final workspace = WorkspaceController(session);
@@ -912,7 +919,7 @@ void main() {
         final backend = _M1FakeBackend(hasAvatar: true);
         final session = _buildSession(backend);
         await session.signIn(
-          email: 'mariam.adel@university.edu',
+          email: 'synthetic.student@university.example',
           password: 'valid_long_passphrase_2026',
         );
         addTearDown(session.dispose);
@@ -1001,7 +1008,7 @@ void main() {
         final backend = _M1FakeBackend(hasAvatar: true);
         final session = _buildSession(backend);
         await session.signIn(
-          email: 'mariam.adel@university.edu',
+          email: 'synthetic.student@university.example',
           password: 'valid_long_passphrase_2026',
         );
         addTearDown(session.dispose);
@@ -1111,7 +1118,7 @@ void main() {
         final backend = _M1FakeBackend(isLeader: false);
         final session = _buildSession(backend);
         await session.signIn(
-          email: 'mariam.adel@university.edu',
+          email: 'synthetic.student@university.example',
           password: 'valid_long_passphrase_2026',
         );
         addTearDown(session.dispose);
@@ -1137,7 +1144,7 @@ void main() {
           200,
           scrollable: find.byType(Scrollable).first,
         );
-        final userIdText = tester.widget<Text>(find.text('u-mariam'));
+        final userIdText = tester.widget<Text>(find.text('u-synthetic'));
         expect(userIdText.maxLines, 2);
         expect(userIdText.overflow, TextOverflow.ellipsis);
         await tester.ensureVisible(
@@ -1146,7 +1153,7 @@ void main() {
         await tester.pumpAndSettle();
         await tester.tap(find.byKey(const Key('profile_copy_user_id_button')));
         await tester.pumpAndSettle();
-        expect(copiedClipboardText, 'u-mariam');
+        expect(copiedClipboardText, 'u-synthetic');
         expect(find.text('User ID copied'), findsOneWidget);
 
         // Open Edit profile sheet under simulated Android keyboard insets.
@@ -1167,7 +1174,7 @@ void main() {
         // Valid input with pending gate shows Saving… then handles 422 failure.
         await tester.enterText(
           find.widgetWithText(TextField, 'Display name'),
-          'Mariam A.',
+          'synthetic A.',
         );
         backend.profilePatchGate = Completer<void>();
         backend.profilePatchStatus = 422;
@@ -1186,7 +1193,7 @@ void main() {
         await tester.tap(find.text('Save changes'));
         await tester.pumpAndSettle();
         expect(find.text('Edit profile'), findsNothing);
-        expect(find.text('Mariam A.'), findsOneWidget);
+        expect(find.text('synthetic A.'), findsOneWidget);
         expect(find.text('Profile updated.'), findsOneWidget);
       },
     );
@@ -1201,7 +1208,7 @@ void main() {
         final backend = _M1FakeBackend(isLeader: true);
         final session = _buildSession(backend);
         await session.signIn(
-          email: 'mariam.adel@university.edu',
+          email: 'synthetic.student@university.example',
           password: 'valid_long_passphrase_2026',
         );
         final workspace = WorkspaceController(session);
