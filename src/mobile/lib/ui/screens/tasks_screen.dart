@@ -200,6 +200,143 @@ class TasksScreenState extends State<TasksScreen> {
         final teamDone = widget.workspace.tasks.where((t) => t.isDone).length;
         final teamTotal = widget.workspace.tasks.length;
         final undo = widget.workspace.undoEntry;
+        final showProgress = _mode != TasksTabMode.myTasks || myTotal > 0;
+        final isEmptyTaskView = _mode == TasksTabMode.myTasks
+            ? myTasks.isEmpty
+            : allTasks.isEmpty;
+
+        final taskHeaderChildren = <Widget>[
+          Stack(
+            key: const Key('tasks_page_header'),
+            clipBehavior: Clip.none,
+            children: [
+              const Positioned(
+                top: -14,
+                left: -18,
+                right: -18,
+                child: GtScreenTrackBackdrop(
+                  variant: GtBackdropVariant.tasks,
+                  height: 82,
+                ),
+              ),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  GtRiseIn(
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            'Tasks',
+                            style: GtTheme.display(size: 24),
+                          ),
+                        ),
+                        _TasksHeaderIconButton(
+                          key: const Key('tasks_search_toggle'),
+                          tooltip: _showSearch ? 'Hide search' : 'Search tasks',
+                          active: _showSearch,
+                          icon: _showSearch
+                              ? Icons.search_off_rounded
+                              : Icons.search_rounded,
+                          onPressed: () {
+                            setState(() {
+                              _showSearch = !_showSearch;
+                              if (!_showSearch && _searchQuery.isNotEmpty) {
+                                _searchQuery = '';
+                                _searchController.clear();
+                              }
+                            });
+                          },
+                        ),
+                        if (widget.session.isCurrentUserTeamLeader) ...[
+                          const SizedBox(width: 8),
+                          FilledButton.icon(
+                            key: const Key('tasks_create_button'),
+                            onPressed: openCreateTaskSheet,
+                            style: FilledButton.styleFrom(
+                              minimumSize: const Size(44, 44),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 13,
+                              ),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(14),
+                              ),
+                            ),
+                            icon: const Icon(Icons.add_rounded, size: 18),
+                            label: const Text('New task'),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                  if (_showSearch)
+                    GtRiseIn(
+                      offsetY: 6,
+                      child: Padding(
+                        padding: const EdgeInsets.only(top: 10),
+                        child: TextField(
+                          key: const Key('tasks_search_field'),
+                          controller: _searchController,
+                          onChanged: (value) =>
+                              setState(() => _searchQuery = value),
+                          decoration: InputDecoration(
+                            hintText: 'Search tasks, members, or milestones…',
+                            prefixIcon: const Icon(
+                              Icons.search_rounded,
+                              size: 20,
+                            ),
+                            suffixIcon: _searchQuery.isEmpty
+                                ? null
+                                : IconButton(
+                                    key: const Key('tasks_search_clear'),
+                                    onPressed: () {
+                                      _searchController.clear();
+                                      setState(() => _searchQuery = '');
+                                    },
+                                    icon: const Icon(
+                                      Icons.close_rounded,
+                                      size: 18,
+                                    ),
+                                  ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  const SizedBox(height: 10),
+                ],
+              ),
+            ],
+          ),
+          _buildSegmentedTabs(),
+          const SizedBox(height: 10),
+          if (showProgress) ...[
+            GtRiseIn(
+              delay: const Duration(milliseconds: 45),
+              child: _buildProgressCard(
+                teamName: team.name,
+                myDone: myDone,
+                myTotal: myTotal,
+                teamDone: teamDone,
+                teamTotal: teamTotal,
+                showTeamProgress: _mode != TasksTabMode.myTasks,
+              ),
+            ),
+            const SizedBox(height: 12),
+          ],
+        ];
+        final taskListContent = AnimatedSwitcher(
+          duration: GtMotion.durationOrZero(context, GtMotion.standardDuration),
+          switchInCurve: GtMotion.standard,
+          switchOutCurve: GtMotion.standard,
+          child: KeyedSubtree(
+            key: ValueKey(_mode),
+            child: switch (_mode) {
+              TasksTabMode.board => _buildBoardView(allTasks),
+              TasksTabMode.myTasks => _buildMyTasksView(myTasks),
+              TasksTabMode.allTeam => _buildAllTeamView(allTasks),
+            },
+          ),
+        );
 
         return Stack(
           children: [
@@ -209,170 +346,54 @@ class TasksScreenState extends State<TasksScreen> {
             RefreshIndicator(
               color: GtColors.burgundy,
               onRefresh: widget.workspace.refreshAll,
-              child: ListView(
-                padding: const EdgeInsets.fromLTRB(18, 14, 18, 96),
-                children: [
-                  Stack(
-                    clipBehavior: Clip.none,
-                    children: [
-                      const Positioned(
-                        top: -14,
-                        left: -18,
-                        right: -18,
-                        child: GtScreenTrackBackdrop(
-                          variant: GtBackdropVariant.tasks,
-                          height: 82,
-                        ),
-                      ),
-                      Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          GtRiseIn(
-                            child: Row(
-                              children: [
-                                Expanded(
-                                  child: Text(
-                                    'Tasks',
-                                    style: GtTheme.display(size: 24),
-                                  ),
-                                ),
-                                _TasksHeaderIconButton(
-                                  key: const Key('tasks_search_toggle'),
-                                  tooltip: _showSearch
-                                      ? 'Hide search'
-                                      : 'Search tasks',
-                                  active: _showSearch,
-                                  icon: _showSearch
-                                      ? Icons.search_off_rounded
-                                      : Icons.search_rounded,
-                                  onPressed: () {
-                                    setState(() {
-                                      _showSearch = !_showSearch;
-                                      if (!_showSearch &&
-                                          _searchQuery.isNotEmpty) {
-                                        _searchQuery = '';
-                                        _searchController.clear();
-                                      }
-                                    });
-                                  },
-                                ),
-                                if (widget.session.isCurrentUserTeamLeader) ...[
-                                  const SizedBox(width: 8),
-                                  FilledButton.icon(
-                                    key: const Key('tasks_create_button'),
-                                    onPressed: openCreateTaskSheet,
-                                    style: FilledButton.styleFrom(
-                                      minimumSize: const Size(44, 44),
-                                      padding: const EdgeInsets.symmetric(
-                                        horizontal: 13,
-                                      ),
-                                      shape: RoundedRectangleBorder(
-                                        borderRadius: BorderRadius.circular(14),
-                                      ),
-                                    ),
-                                    icon: const Icon(
-                                      Icons.add_rounded,
-                                      size: 18,
-                                    ),
-                                    label: const Text('New task'),
-                                  ),
-                                ],
-                              ],
+              child: isEmptyTaskView
+                  ? CustomScrollView(
+                      key: const Key('tasks_empty_viewport'),
+                      physics: const AlwaysScrollableScrollPhysics(),
+                      slivers: [
+                        SliverPadding(
+                          padding: const EdgeInsets.fromLTRB(18, 14, 18, 0),
+                          sliver: SliverList(
+                            delegate: SliverChildListDelegate(
+                              taskHeaderChildren,
                             ),
                           ),
-                          if (_showSearch)
-                            GtRiseIn(
-                              offsetY: 6,
-                              child: Padding(
-                                padding: const EdgeInsets.only(top: 10),
-                                child: TextField(
-                                  key: const Key('tasks_search_field'),
-                                  controller: _searchController,
-                                  onChanged: (value) =>
-                                      setState(() => _searchQuery = value),
-                                  decoration: InputDecoration(
-                                    hintText:
-                                        'Search tasks, members, or milestones…',
-                                    prefixIcon: const Icon(
-                                      Icons.search_rounded,
-                                      size: 20,
+                        ),
+                        SliverFillRemaining(
+                          hasScrollBody: false,
+                          child: Padding(
+                            padding: const EdgeInsets.fromLTRB(18, 0, 18, 24),
+                            child: Center(child: taskListContent),
+                          ),
+                        ),
+                      ],
+                    )
+                  : ListView(
+                      padding: const EdgeInsets.fromLTRB(18, 14, 18, 96),
+                      children: [
+                        ...taskHeaderChildren,
+                        taskListContent,
+                        if (_mode == TasksTabMode.myTasks &&
+                            myTasks.length == 1)
+                          Padding(
+                            key: const Key('tasks_sparse_art'),
+                            padding: const EdgeInsets.only(top: 20, bottom: 12),
+                            child: Center(
+                              child: IgnorePointer(
+                                child: ExcludeSemantics(
+                                  child: GtRiseIn(
+                                    delay: const Duration(milliseconds: 90),
+                                    child: const GtEmptyIllustration(
+                                      kind: GtEmptyArtKind.tasks,
+                                      size: 142,
                                     ),
-                                    suffixIcon: _searchQuery.isEmpty
-                                        ? null
-                                        : IconButton(
-                                            key: const Key(
-                                              'tasks_search_clear',
-                                            ),
-                                            onPressed: () {
-                                              _searchController.clear();
-                                              setState(() => _searchQuery = '');
-                                            },
-                                            icon: const Icon(
-                                              Icons.close_rounded,
-                                              size: 18,
-                                            ),
-                                          ),
                                   ),
                                 ),
                               ),
                             ),
-                          const SizedBox(height: 10),
-                        ],
-                      ),
-                    ],
-                  ),
-                  _buildSegmentedTabs(),
-                  const SizedBox(height: 10),
-                  if (_mode != TasksTabMode.myTasks || myTotal > 0) ...[
-                    GtRiseIn(
-                      delay: const Duration(milliseconds: 45),
-                      child: _buildProgressCard(
-                        teamName: team.name,
-                        myDone: myDone,
-                        myTotal: myTotal,
-                        teamDone: teamDone,
-                        teamTotal: teamTotal,
-                        showTeamProgress: _mode != TasksTabMode.myTasks,
-                      ),
-                    ),
-                    const SizedBox(height: 12),
-                  ],
-                  AnimatedSwitcher(
-                    duration: GtMotion.durationOrZero(
-                      context,
-                      GtMotion.standardDuration,
-                    ),
-                    switchInCurve: GtMotion.standard,
-                    switchOutCurve: GtMotion.standard,
-                    child: KeyedSubtree(
-                      key: ValueKey(_mode),
-                      child: switch (_mode) {
-                        TasksTabMode.board => _buildBoardView(allTasks),
-                        TasksTabMode.myTasks => _buildMyTasksView(myTasks),
-                        TasksTabMode.allTeam => _buildAllTeamView(allTasks),
-                      },
-                    ),
-                  ),
-                  if (_mode == TasksTabMode.myTasks && myTasks.length == 1)
-                    Padding(
-                      key: const Key('tasks_sparse_art'),
-                      padding: const EdgeInsets.only(top: 20, bottom: 12),
-                      child: Center(
-                        child: IgnorePointer(
-                          child: ExcludeSemantics(
-                            child: GtRiseIn(
-                              delay: const Duration(milliseconds: 90),
-                              child: const GtEmptyIllustration(
-                                kind: GtEmptyArtKind.tasks,
-                                size: 142,
-                              ),
-                            ),
                           ),
-                        ),
-                      ),
+                      ],
                     ),
-                ],
-              ),
             ),
             if (undo != null)
               Positioned(
@@ -404,6 +425,7 @@ class TasksScreenState extends State<TasksScreen> {
 
   Widget _buildSegmentedTabs() {
     return Container(
+      key: const Key('tasks_empty_tabs'),
       padding: const EdgeInsets.all(3),
       decoration: BoxDecoration(
         color: GtColors.softDivider,
@@ -1031,6 +1053,7 @@ class _TasksCompactEmptyCard extends StatelessWidget {
     return GtRiseIn(
       offsetY: 10,
       child: Container(
+        key: const Key('tasks_empty_card'),
         width: double.infinity,
         padding: EdgeInsets.symmetric(
           horizontal: 18,
