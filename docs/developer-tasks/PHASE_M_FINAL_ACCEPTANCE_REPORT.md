@@ -166,3 +166,18 @@ Separately, the actual React registration flow on PR #32 was exercised in isolat
 ## Final emulator checkpoint — 2026-12-08
 
 After the preceding status snapshot, the existing AVD was restarted without wiping its data. ADB reports `emulator-5554` online with boot complete. The PR #33 debug APK was reinstalled; its SHA-256 matches the artifact recorded above. Launching `edu.gradtrack.gradtrack_mobile/.MainActivity` confirmed that GradTrack is open in the top-most activity. The previously populated registration form was preserved; no data was cleared or submitted during this checkpoint. No physical Samsung Galaxy A54 is connected.
+
+## Offline font startup follow-up — 2026-12-08
+
+Bundled the Inter and Manrope static font weights used by the application, included their OFL license files, and disabled Google Fonts runtime fetching before the app starts. This removes the observed external-network dependency during the first render. The offline-font test loads the bundled assets and pumps the themed app with runtime fetching disabled.
+
+Local verification on the current PR #33 worktree:
+
+- `flutter test --no-pub --coverage`: 73 passed.
+- `python tool/check_coverage.py`: 86.22% application line coverage and 87.48% state-layer coverage.
+- `dart format --output=none --set-exit-if-changed lib test`: passed; 72 files unchanged.
+- `flutter analyze`: passed with no issues.
+- `flutter build apk --debug`: passed; APK at `src/mobile/build/app/outputs/flutter-apk/app-debug.apk`, SHA-256 `5F6AD9752DC7485137EBCA0C05BBF70A24BD41491BB846AEE65C632B945F36B6`.
+- Installed and launched the build in isolated Android emulator user 11 (synthetic profile). After dismissing the emulator keyguard, the branded GradTrack splash/onboarding rendered; no font-fetch exception was found in the launch logs. The user's existing emulator profile and saved form were preserved.
+
+The app uses `GRADTRACK_API_BASE_URL`; an `API_BASE_URL` dart-define is not consumed. The emulator run used the app default URL with `adb reverse` configured. This is emulator startup evidence only; it does not verify registration submission, live API registration, the Samsung A54, or all mobile workflows. Exact-head GitHub Actions must be checked after this follow-up is pushed.

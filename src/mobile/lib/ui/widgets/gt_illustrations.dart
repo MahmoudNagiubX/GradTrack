@@ -750,7 +750,7 @@ class ApprovedSealStamp extends StatefulWidget {
   const ApprovedSealStamp({
     super.key,
     this.size = 188,
-    this.label = 'GRADTRACK',
+    this.label = 'GRADTRACK · APPROVED',
   });
 
   final double size;
@@ -856,22 +856,8 @@ class _ApprovedSealPainter extends CustomPainter {
       );
     }
 
-    // Arc text along top
-    final tp = TextPainter(
-      text: TextSpan(
-        text: label,
-        style: GtTheme.body(
-          size: 10.5,
-          weight: FontWeight.w800,
-          color: GtColors.statusNavy,
-          letterSpacing: 1.4,
-        ),
-      ),
-      textDirection: TextDirection.ltr,
-      maxLines: 1,
-      ellipsis: '…',
-    )..layout(maxWidth: 150);
-    tp.paint(canvas, Offset(100 - tp.width / 2, 46));
+    // Curved arc text along the top of the seal inside the dashed border.
+    _paintArcLabel(canvas, label);
 
     canvas.drawCircle(
       const Offset(100, 114),
@@ -897,6 +883,51 @@ class _ApprovedSealPainter extends CustomPainter {
     }
 
     canvas.restore();
+  }
+
+  void _paintArcLabel(Canvas canvas, String text) {
+    if (text.isEmpty) return;
+    const arcRadius = 61.0;
+    const center = Offset(100, 100);
+    const letterGap = 1.8;
+    final style = GtTheme.body(
+      size: 11.0,
+      weight: FontWeight.w800,
+      color: GtColors.statusNavy,
+    );
+    final painters = <TextPainter>[];
+    final widths = <double>[];
+    var totalWidth = 0.0;
+    for (final rune in text.runes) {
+      final ch = String.fromCharCode(rune);
+      final tp = TextPainter(
+        text: TextSpan(text: ch, style: style),
+        textDirection: TextDirection.ltr,
+      )..layout();
+      painters.add(tp);
+      widths.add(tp.width);
+      totalWidth += tp.width + letterGap;
+    }
+    totalWidth = math.max(1.0, totalWidth - letterGap);
+    final totalAngle = totalWidth / arcRadius;
+    final scale = totalAngle > math.pi * 1.05
+        ? (math.pi * 1.05) / totalAngle
+        : 1.0;
+    var cursor = 0.0;
+    final startAngle = -math.pi / 2 - (totalAngle * scale) / 2;
+    for (var i = 0; i < painters.length; i++) {
+      final w = widths[i];
+      final angle = startAngle + ((cursor + w / 2) / arcRadius) * scale;
+      canvas.save();
+      canvas.translate(
+        center.dx + arcRadius * math.cos(angle),
+        center.dy + arcRadius * math.sin(angle),
+      );
+      canvas.rotate(angle + math.pi / 2);
+      painters[i].paint(canvas, Offset(-w / 2, -painters[i].height / 2));
+      canvas.restore();
+      cursor += w + letterGap;
+    }
   }
 
   @override
@@ -1932,19 +1963,32 @@ class _ScreenTrackBackdropPainter extends CustomPainter {
     final w = size.width;
     final h = size.height;
 
-    // Subtle ascending check-track along the far right margin behind the header
-    // so it never crowds the title or Search / "+ New task" buttons.
+    // Keep the vector check-track strictly in the open center gap between
+    // "Tasks" on the left and the Search / "+ New task" controls on the right.
+    final startX = math.max(106.0, w * 0.285);
+    final endX = math.min(w - 196.0, w * 0.465);
+    if (endX - startX < 36) return;
+
+    final midX = (startX + endX) * 0.5;
+    final baseY = h * 0.48;
     final arc = Path()
-      ..moveTo(w * 0.72, h * 0.88)
-      ..cubicTo(w * 0.80, h * 0.84, w * 0.84, h * 0.58, w * 0.94, h * 0.52);
+      ..moveTo(startX, baseY + 5)
+      ..cubicTo(
+        startX + (midX - startX) * 0.65,
+        baseY - 12,
+        midX + (endX - midX) * 0.35,
+        baseY + 10,
+        endX,
+        baseY - 4,
+      );
 
     final arcMetric = arc.computeMetrics().first;
     canvas.drawPath(
       arcMetric.extractPath(0, arcMetric.length * drawT),
       Paint()
-        ..color = GtColors.burgundy.withValues(alpha: 0.20)
+        ..color = GtColors.burgundy.withValues(alpha: 0.28)
         ..style = PaintingStyle.stroke
-        ..strokeWidth = 1.8
+        ..strokeWidth = 2.0
         ..strokeCap = StrokeCap.round,
     );
 
@@ -1954,68 +1998,71 @@ class _ScreenTrackBackdropPainter extends CustomPainter {
         final fade = math.sin(travelT * math.pi).clamp(0.0, 1.0);
         canvas.drawCircle(
           bead.position,
-          2.8,
-          Paint()..color = GtColors.burgundy.withValues(alpha: 0.35 * fade),
+          3.0,
+          Paint()..color = GtColors.burgundy.withValues(alpha: 0.45 * fade),
         );
       }
     }
 
+    // Node 1: open task dot
     final n1 = arcMetric.getTangentForOffset(0)?.position;
     final p1 = _pop(0.18);
     if (n1 != null && p1 > 0) {
       canvas.drawCircle(
         n1,
-        3.2 * p1,
-        Paint()..color = GtColors.surfaceWhite.withValues(alpha: 0.92),
+        3.6 * p1,
+        Paint()..color = GtColors.surfaceWhite.withValues(alpha: 0.95),
       );
       canvas.drawCircle(
         n1,
-        3.2 * p1,
+        3.6 * p1,
         Paint()
-          ..color = GtColors.outlineInk.withValues(alpha: 0.48)
+          ..color = GtColors.outlineInk.withValues(alpha: 0.65)
           ..style = PaintingStyle.stroke
-          ..strokeWidth = 1.4,
+          ..strokeWidth = 1.6,
       );
     }
 
-    final n2 = arcMetric.getTangentForOffset(arcMetric.length * 0.52)?.position;
+    // Node 2: in-progress cobalt dot
+    final n2 = arcMetric.getTangentForOffset(arcMetric.length * 0.5)?.position;
     final p2 = _pop(0.32);
     if (n2 != null && p2 > 0) {
       canvas.drawCircle(
         n2,
-        3.4 * p2,
-        Paint()..color = GtColors.statusCobalt.withValues(alpha: 0.52),
+        4.0 * p2,
+        Paint()..color = GtColors.statusCobalt.withValues(alpha: 0.72),
       );
     }
 
+    // Node 3: completed check seal + restrained beacon ripple
     final endNode = arcMetric.getTangentForOffset(arcMetric.length)?.position;
     final sealPop = _pop(0.46);
     if (endNode != null && sealPop > 0) {
       if (!reduceMotion && beaconT > 0 && beaconT < 1) {
         canvas.drawCircle(
           endNode,
-          7.5 + 8.0 * beaconT,
+          8.5 + 9.0 * beaconT,
           Paint()
-            ..color = GtColors.burgundy.withValues(alpha: (1 - beaconT) * 0.20)
+            ..color = GtColors.burgundy.withValues(alpha: (1 - beaconT) * 0.24)
             ..style = PaintingStyle.stroke
-            ..strokeWidth = 1.3,
+            ..strokeWidth = 1.4,
         );
       }
       canvas.drawCircle(
         endNode,
-        7.8 * sealPop,
-        Paint()..color = GtColors.burgundy.withValues(alpha: 0.58),
+        9.0 * sealPop,
+        Paint()..color = GtColors.burgundy.withValues(alpha: 0.75),
       );
       final p = Path()
-        ..moveTo(endNode.dx - 3.2, endNode.dy + 0.2)
-        ..lineTo(endNode.dx - 0.8, endNode.dy + 2.4)
-        ..lineTo(endNode.dx + 3.4, endNode.dy - 2.4);
+        ..moveTo(endNode.dx - 3.6, endNode.dy + 0.3)
+        ..lineTo(endNode.dx - 1.0, endNode.dy + 2.8)
+        ..lineTo(endNode.dx + 4.0, endNode.dy - 2.8);
       canvas.drawPath(
         p,
         Paint()
           ..color = GtColors.surfaceWhite
           ..style = PaintingStyle.stroke
-          ..strokeWidth = 1.7
+          ..strokeWidth = 1.8
           ..strokeCap = StrokeCap.round
           ..strokeJoin = StrokeJoin.round,
       );

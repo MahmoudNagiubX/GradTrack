@@ -617,6 +617,20 @@ void main() {
           await tester.pumpAndSettle();
         }
 
+        // Empty state with no day selected shows contextual schedule guidance.
+        await tester.ensureVisible(
+          find.byKey(const Key('calendar_filter_milestone')),
+        );
+        await tester.tap(find.byKey(const Key('calendar_filter_milestone')));
+        await tester.pumpAndSettle();
+        expect(find.text('No scheduled items'), findsOneWidget);
+        expect(
+          find.text('Milestones, task dates, and reminders appear here.'),
+          findsOneWidget,
+        );
+        await tester.tap(find.byKey(const Key('calendar_filter_all')));
+        await tester.pumpAndSettle();
+
         // Filter to Reminders only and tap reminder -> opens linked TaskDetailSheet.
         await tester.ensureVisible(
           find.byKey(const Key('calendar_filter_reminder')),

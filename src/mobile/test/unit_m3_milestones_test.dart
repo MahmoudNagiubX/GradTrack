@@ -723,7 +723,10 @@ void main() {
         );
         await tester.pumpAndSettle();
         expect(find.text('MILESTONE APPROVED'), findsOneWidget);
-        expect(find.byType(ApprovedSealStamp), findsOneWidget);
+        final seal = tester.widget<ApprovedSealStamp>(
+          find.byType(ApprovedSealStamp),
+        );
+        expect(seal.label, 'GRADTRACK · APPROVED');
         expect(find.text('Start'), findsOneWidget);
         expect(find.textContaining('Stage'), findsOneWidget);
         expect(find.text('Finish'), findsOneWidget);
