@@ -1163,6 +1163,24 @@ void main() {
           await tester.tap(find.text('Board'));
           await tester.pumpAndSettle();
           expect(tester.takeException(), isNull);
+          expect(
+            find.byKey(const Key('tasks_board_filter_wrap')),
+            findsOneWidget,
+          );
+          for (final chipText in const [
+            'All (2)',
+            'To do (1)',
+            'In progress (1)',
+            'Done (0)',
+          ]) {
+            final chipRect = tester.getRect(find.text(chipText));
+            expect(chipRect.left, greaterThanOrEqualTo(0));
+            expect(
+              chipRect.right,
+              lessThanOrEqualTo(size.width),
+              reason: '$chipText should fit within $size',
+            );
+          }
           expect(find.text('Team Lead'), findsWidgets);
           expect(find.text('Teammate One'), findsWidgets);
 

@@ -323,9 +323,14 @@ class GtInitialsAvatar extends StatelessWidget {
   final double? fontSize;
 
   static String initialsFor(String name) {
+    final stripEdgePunctuation = RegExp(
+      r'^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$',
+      unicode: true,
+    );
     final parts = name
         .trim()
         .split(RegExp(r'\s+'))
+        .map((p) => p.replaceAll(stripEdgePunctuation, ''))
         .where((p) => p.isNotEmpty)
         .toList();
     if (parts.isEmpty) return '?';

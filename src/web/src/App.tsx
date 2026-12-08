@@ -16,6 +16,7 @@ import {
   GRingSpinner,
   NavIcon,
   StatusChip,
+  WorkspaceBackdrop,
   type NavIconName,
 } from './components/BrandMark';
 import { CalendarView } from './components/CalendarView';
@@ -271,6 +272,7 @@ export function App({ apiClient }: AppProps) {
     const navId = 'gt-supervisor-sidebar';
     return (
       <div className="gt-workspace-shell">
+        <WorkspaceBackdrop />
         <div className="gt-mobile-bar">
           <GradTrackWordmark size={18} />
           <button
@@ -412,6 +414,7 @@ export function App({ apiClient }: AppProps) {
     const navId = 'gt-coordinator-sidebar';
     return (
       <div className="gt-workspace-shell">
+        <WorkspaceBackdrop />
         <div className="gt-mobile-bar">
           <GradTrackWordmark size={18} />
           <button
@@ -558,6 +561,7 @@ export function App({ apiClient }: AppProps) {
   const studentSidebarId = 'gt-student-sidebar';
   return (
     <div className="gt-workspace-shell">
+      <WorkspaceBackdrop />
       <div className="gt-mobile-bar">
         <GradTrackWordmark size={18} />
         <button

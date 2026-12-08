@@ -208,30 +208,21 @@ export function SupervisorReviewView({
   const safeLink = activeItem ? isSafeHttpsUrl(activeItem.url) : null;
 
   return (
-    <div style={{ display: 'grid', gap: 22 }}>
-      <header
-        className="gt-rise"
-        style={{
-          display: 'flex',
-          flexWrap: 'wrap',
-          justifyContent: 'space-between',
-          alignItems: 'flex-end',
-          gap: 16,
-        }}
-      >
+    <div style={{ display: 'grid', gap: 18 }}>
+      <header className="gt-page-header gt-rise">
         <div>
-          <div className="gt-eyebrow">Assigned Supervisor Workspace</div>
-          <h1 className="gt-h1" style={{ fontSize: 'clamp(26px, 3vw, 34px)', marginTop: 6 }}>
+          <div className="gt-eyebrow">Assigned Supervisor</div>
+          <h1 className="gt-h1" style={{ fontSize: 'clamp(26px, 3vw, 34px)', marginTop: 4 }}>
             Submission Review Queue
           </h1>
-          <p style={{ margin: '6px 0 0', fontSize: 14, color: 'var(--gt-muted-ink)' }}>
-            {pending.length} pending submission{pending.length === 1 ? '' : 's'} across {teamsProgress.length} assigned team{teamsProgress.length === 1 ? '' : 's'}.
+          <p className="gt-page-subtitle gt-tabular">
+            {pending.length} pending submission{pending.length === 1 ? '' : 's'} across {teamsProgress.length} assigned team{teamsProgress.length === 1 ? '' : 's'}
           </p>
         </div>
 
         <button
           type="button"
-          className="gt-btn-outline"
+          className="gt-btn-outline gt-btn-sm"
           onClick={() => void loadQueue()}
           disabled={loading}
         >
@@ -266,14 +257,21 @@ export function SupervisorReviewView({
       )}
 
       {pending.length === 0 ? (
-        <section className="gt-card gt-rise">
-          <div className="gt-eyebrow">Queue Clear</div>
-          <h2 className="gt-h2" style={{ fontSize: 22, marginTop: 6 }}>
-            No pending submissions waiting for review
-          </h2>
-          <p style={{ margin: '8px 0 0', color: 'var(--gt-muted-ink)', fontSize: 14 }}>
-            All current submissions from your assigned teams have been reviewed.
-          </p>
+        <section className="gt-card gt-rise" style={{ display: 'flex', alignItems: 'center', gap: 18, flexWrap: 'wrap' }}>
+          <svg width="64" height="64" viewBox="0 0 88 88" fill="none" aria-hidden="true">
+            <circle cx="44" cy="44" r="38" fill="#E9EFFA" />
+            <circle cx="44" cy="44" r="24" fill="#FFFFFF" stroke="#001F5B" strokeWidth="2.5" />
+            <path className="gt-draw" pathLength={100} d="M33 44.5l7.5 7.5L55 37" stroke="#001F5B" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round" />
+          </svg>
+          <div>
+            <div className="gt-eyebrow">Queue Clear</div>
+            <h2 className="gt-h2" style={{ fontSize: 20, marginTop: 4 }}>
+              No pending submissions waiting for review
+            </h2>
+            <p style={{ margin: '6px 0 0', color: 'var(--gt-muted-ink)', fontSize: 14 }}>
+              All current submissions from your assigned teams have been reviewed.
+            </p>
+          </div>
         </section>
       ) : (
         <>
@@ -290,8 +288,10 @@ export function SupervisorReviewView({
                     className={isSelected ? 'gt-btn-primary' : 'gt-btn-outline'}
                     style={{
                       height: 'auto',
+                      maxWidth: '100%',
                       padding: '10px 14px',
                       textAlign: 'left',
+                      whiteSpace: 'normal',
                       display: 'grid',
                       gap: 2,
                     }}
@@ -388,11 +388,18 @@ export function SupervisorReviewView({
                         borderRadius: 16,
                         border: '1px solid var(--gt-border)',
                         padding: 18,
+                        display: 'grid',
+                        gap: 14,
                       }}
                     >
-                      <div className="gt-eyebrow">Deliverable Payload</div>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+                        <div className="gt-eyebrow">Deliverable Payload</div>
+                        <span style={{ fontSize: 12, color: 'var(--gt-muted-ink)' }}>
+                          {activeItem.source_type === 'link' ? 'External URL' : 'Uploaded File'}
+                        </span>
+                      </div>
                       {activeItem.source_type === 'link' ? (
-                        <div style={{ marginTop: 10 }}>
+                        <div>
                           {safeLink ? (
                             <a href={safeLink} target="_blank" rel="noreferrer" style={{ fontWeight: 700, wordBreak: 'break-all' }}>
                               Open external deliverable ({safeLink})
@@ -406,7 +413,6 @@ export function SupervisorReviewView({
                       ) : (
                         <div
                           style={{
-                            marginTop: 10,
                             display: 'flex',
                             flexWrap: 'wrap',
                             justifyContent: 'space-between',
@@ -456,7 +462,7 @@ export function SupervisorReviewView({
                         </div>
                       )}
                       {downloadError && (
-                        <div role="alert" className="gt-alert-error" style={{ marginTop: 10 }}>
+                        <div role="alert" className="gt-alert-error">
                           {downloadError}
                         </div>
                       )}
@@ -632,9 +638,15 @@ export function SupervisorReviewView({
                     </button>
                   </div>
 
-                  <p style={{ margin: '12px 0 0', fontSize: 12, color: 'var(--gt-muted-ink)' }}>
-                    Only you, as {activeItem.team_name}&rsquo;s assigned supervisor, can approve or return this milestone.
-                  </p>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 12, fontSize: 12, color: 'var(--gt-muted-ink)' }}>
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" style={{ flexShrink: 0 }}>
+                      <rect x="5" y="11" width="14" height="10" rx="2" />
+                      <path d="M8 11V7a4 4 0 0 1 8 0v4" />
+                    </svg>
+                    <span>
+                      Only you, as {activeItem.team_name}&rsquo;s assigned supervisor, can approve or return this milestone.
+                    </span>
+                  </div>
                 </section>
               </aside>
             </div>
@@ -707,6 +719,19 @@ export function SupervisorReviewView({
           className="gt-modal-backdrop"
         >
           <div className="gt-card gt-dialog gt-modal-panel" style={{ maxWidth: 460 }}>
+            <svg viewBox="0 0 64 64" width="48" height="48" aria-hidden="true" style={{ marginBottom: 10 }}>
+              <circle cx="32" cy="32" r="32" fill="#E9EFFA" />
+              <path
+                className="gt-draw"
+                pathLength={100}
+                d="M20 33l8 8 16-17"
+                stroke="#001F5B"
+                strokeWidth="5"
+                fill="none"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+            </svg>
             <div className="gt-eyebrow">Confirm Approval</div>
             <h2 id="gt-confirm-approve-title" className="gt-h2" style={{ fontSize: 22, marginTop: 6 }}>
               Approve {activeItem.milestone_name}?

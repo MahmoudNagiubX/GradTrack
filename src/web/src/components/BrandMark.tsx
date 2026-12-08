@@ -13,6 +13,155 @@ interface LogoProps {
   inverse?: boolean;
 }
 
+export function WorkspaceBackdrop() {
+  return (
+    <div className="gt-shell-backdrop" aria-hidden="true">
+      <svg
+        viewBox="0 0 1440 900"
+        preserveAspectRatio="xMidYMid slice"
+        width="100%"
+        height="100%"
+        fill="none"
+      >
+        <circle
+          cx="1320"
+          cy="110"
+          r="260"
+          stroke="#A60405"
+          strokeOpacity="0.055"
+          strokeWidth="2"
+        />
+        <circle
+          cx="1320"
+          cy="110"
+          r="190"
+          stroke="#A60405"
+          strokeOpacity="0.04"
+          strokeWidth="1.5"
+          strokeDasharray="6 10"
+        />
+        <path
+          d="M200 840C420 750 640 880 880 790S1240 690 1480 760"
+          stroke="#8C6E72"
+          strokeOpacity="0.08"
+          strokeWidth="2"
+        />
+        <path
+          d="M200 885C420 795 640 925 880 835S1240 735 1480 805"
+          stroke="#A60405"
+          strokeOpacity="0.045"
+          strokeWidth="1.5"
+        />
+      </svg>
+    </div>
+  );
+}
+
+export function HeroTrackBackdrop({
+  variant = 'overview',
+}: {
+  variant?: 'overview' | 'rings';
+}) {
+  if (variant === 'rings') {
+    return (
+      <svg
+        aria-hidden="true"
+        viewBox="0 0 320 220"
+        style={{
+          position: 'absolute',
+          right: -18,
+          bottom: -24,
+          width: 210,
+          pointerEvents: 'none',
+        }}
+        fill="none"
+      >
+        <circle
+          cx="210"
+          cy="160"
+          r="92"
+          stroke="#F5ECEB"
+          strokeOpacity="0.14"
+          strokeWidth="2"
+        />
+        <circle
+          cx="210"
+          cy="160"
+          r="60"
+          stroke="#F5ECEB"
+          strokeOpacity="0.1"
+          strokeWidth="2"
+          strokeDasharray="4 6"
+        />
+        <circle cx="210" cy="160" r="10" fill="#F5ECEB" fillOpacity="0.18" />
+      </svg>
+    );
+  }
+  return (
+    <svg
+      aria-hidden="true"
+      viewBox="0 0 1000 240"
+      preserveAspectRatio="none"
+      style={{
+        position: 'absolute',
+        inset: 0,
+        width: '100%',
+        height: '100%',
+        pointerEvents: 'none',
+      }}
+      fill="none"
+    >
+      <path
+        d="M0 200C160 140 260 250 420 190S700 110 1000 160"
+        stroke="#F5ECEB"
+        strokeOpacity="0.14"
+        strokeWidth="2"
+      />
+      <circle
+        cx="910"
+        cy="34"
+        r="110"
+        stroke="#F5ECEB"
+        strokeOpacity="0.08"
+        strokeWidth="1.5"
+      />
+    </svg>
+  );
+}
+
+export function SubmissionConfirmBadge({ size = 44 }: { size?: number }) {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 64 64"
+      fill="none"
+      aria-hidden="true"
+      style={{ flexShrink: 0 }}
+    >
+      <circle cx="32" cy="32" r="28" fill="#E9EFFA" />
+      <path
+        className="gt-draw"
+        pathLength={100}
+        d="M44.7 19.3A18 18 0 1 0 50 32"
+        stroke="#001F5B"
+        strokeWidth="4.5"
+        strokeLinecap="round"
+      />
+      <path
+        className="gt-draw"
+        pathLength={100}
+        d="M23 32.5l6.5 6.5L42 25"
+        stroke="#001F5B"
+        strokeWidth="4.5"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        style={{ animationDelay: '0.2s', animationDuration: '0.42s' }}
+      />
+    </svg>
+  );
+}
+
 export function GradTrackLogo({ size = 36, inverse = false }: LogoProps) {
   const tile = inverse ? '#F5ECEB' : '#A60405';
   const stroke = inverse ? '#A60405' : '#F5ECEB';
@@ -125,7 +274,7 @@ export function ProgressRing({
 
     let rafId = 0;
     const start = performance.now();
-    const duration = 900;
+    const duration = 1050;
     const tick = (now: number) => {
       const x = Math.max(0, Math.min(1, (now - start) / duration));
       const eased = x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
@@ -188,7 +337,7 @@ export function ProgressRing({
         {subLabel && (
           <span
             style={{
-              fontSize: 10,
+              fontSize: 11,
               fontWeight: 700,
               letterSpacing: '0.09em',
               textTransform: 'uppercase',

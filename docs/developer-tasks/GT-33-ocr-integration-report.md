@@ -29,7 +29,7 @@
 | `POST /auth/university-id/scan` | Public, optional registration aid | Editable English name and student-number suggestions, field confidence and manual-entry guidance |
 | `POST /auth/register` | Existing public registration | Persists values submitted by the user through the existing registration contract |
 
-Install Tesseract 5 with English language data on the host. Set `GRADTRACK_TESSERACT_CMD` if the executable is not on `PATH`. If the executable or English data is unavailable, the endpoint returns HTTP 503 with manual-entry guidance; OCR timeout returns HTTP 504. OCR is assisted data extraction only. It does not verify identity, university enrollment, or graduation eligibility. A client review screen remains outside this backend task.
+Install Tesseract 5 with English language data on the host. Set `GRADTRACK_TESSERACT_CMD` if the executable is not on `PATH`. Tesseract normally discovers its data directory from the installation. For nonstandard installations, set `GRADTRACK_TESSDATA_DIR` to the absolute `tessdata` directory containing `eng.traineddata`; a validated value overrides inherited `TESSDATA_PREFIX`. GradTrack removes an inherited empty or whitespace-only `TESSDATA_PREFIX` before invoking Tesseract so an empty process variable cannot redirect language discovery to a nonexistent directory. Invalid explicit data directories return HTTP 503 with manual-entry guidance; OCR timeout returns HTTP 504. `.env.example` documents the optional path, but the API reads process environment variables directly and does not load `.env` files itself. OCR is assisted data extraction only. It does not verify identity, university enrollment, or graduation eligibility. A client review screen remains outside this backend task.
 
 ## ECU template and local reference check
 
@@ -68,3 +68,17 @@ Environment: PostgreSQL 16, repository backend virtual environment, and Tesserac
 | `ef8f927c40713d58184283dc868eb73d3ac80488` | ECU template and English-only parser tests |
 
 The documentation commit is recorded in branch history. Jira remains In Progress pending human review and the team's Definition of Done.
+
+## Final local OCR runtime verification - 2026-12-08
+
+The OCR runtime correction removes an inherited empty or whitespace-only `TESSDATA_PREFIX` before calling Tesseract. An optional `GRADTRACK_TESSDATA_DIR` must be an absolute directory containing `eng.traineddata`; when valid, it sets the process prefix. No machine-specific path is embedded in tracked application code. Recognition remains English-only and the endpoint still returns suggestions for user review; it does not save profile data.
+
+Verified against Tesseract 5.4.0 and the committed synthetic English ECU-style fixture:
+
+- Actual OCR extraction passed with `TESSDATA_PREFIX` absent and with it set to an empty string.
+- A valid explicit English data directory also produced a successful synthetic OCR response; invalid directories map to the existing service-unavailable/manual-entry response.
+- `POST /auth/university-id/scan` returned HTTP 200 against the local PR #32-branch API and dedicated synthetic PostgreSQL database. This is branch-level local evidence, not main-branch or real-card accuracy evidence.
+- OCR module: 58 passed. Full PostgreSQL backend suite: 423 passed, 1 skipped (Windows symlink permission limitation), 89.38% application coverage. Alembic reports one head, `gt38_0012`; upgrade and migration round-trip tests passed. Ruff, formatting, Python compilation, `pip check`, and `git diff --check` passed.
+- Executable acceptance tests: 12 scenarios and 48 steps passed against the same dedicated synthetic `_test` database. The Behave process must receive the same `GRADTRACK_DATABASE_URL` as the API because its scenario setup promotes synthetic roles directly in PostgreSQL. An earlier run without that environment variable updated the default database instead and produced setup-only 403s; rerunning with the matching test database passed without changing authorization code.
+
+No genuine card, extracted private data, or personal information was used or logged. The two PRs still require human review; these local results do not establish main-branch integration.

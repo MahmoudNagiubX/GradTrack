@@ -1,4 +1,4 @@
-﻿# Phase M Final Acceptance Report
+# Phase M Final Acceptance Report
 
 **Date:** 2026-12-07
 **Decision:** **NO-GO for full Phase M acceptance.** The Flutter app builds and its automated quality gates pass. Selected Samsung A54 and live API flows were exercised, but the complete device workflow matrix, exact-head CI for the newest report commit, and human PR review are still required.
@@ -119,3 +119,65 @@ The Flutter client contains corresponding screens and API integrations, but the 
 ## Recommendation
 
 **NO-GO for full Phase M acceptance.** The app and local Flutter quality gates are in good condition, and selected A54 workflows succeeded. Keep PR #24 in Draft until exact-head CI is green and the physical supervisor/submission/review workflow is verified. Human review is still required before merge.
+
+## Closure update — 2026-12-08
+
+This addendum supersedes the earlier PR #24 Draft status above. PR #24 is merged. The current mobile follow-up is PR #33, not PR #24.
+
+### Latest Flutter follow-up
+
+- Branch: `feature/phase-m-final-visual`.
+- Base: `develop` at `8792901b8f5036463ba926b1014563e75b53e9c6`.
+- Commit: `2a786d8fc9cbbe044337091b8f4db2cc5c035d76` (`fix(mobile): refine task, calendar and approval visuals`).
+- PR #33: https://github.com/MahmoudNagiubX/GradTrack/pull/33 — open for human review; all four jobs passed on exact head in [run 47928201649](https://github.com/MahmoudNagiubX/GradTrack/actions/runs/47928201649).
+
+The follow-up wraps task-board filters on narrow screens, refines the vector task track and curved approval-seal label, handles punctuation in avatar initials, and clarifies the calendar empty state. It adds regression tests for those behaviors.
+
+### Current verification
+
+| Check | Result |
+|---|---|
+| `flutter test --coverage --concurrency=1 --reporter compact` | 72 passed |
+| `python tool/check_coverage.py` | 86.24% app; 87.48% state layer |
+| `dart format --output=none --set-exit-if-changed lib test` | Passed; 71 files, no changes |
+| `flutter analyze --no-pub` | Passed; no issues (90.3 seconds) |
+| `flutter build apk --debug --dart-define=GRADTRACK_API_BASE_URL=http://10.0.2.2:8000` | Passed |
+| `git diff --check` | Passed before commit |
+| PR #33 Actions | All four jobs passed on `2a786d8` |
+
+The exact PR #33 CI reported 72 tests, 86.23% app coverage, and 87.48% state coverage. The local rerun measured 86.24% app coverage. The debug APK is `C:\Users\mahmo\Desktop\GradTrack-mobile-visual-final\src\mobile\build\app\outputs\flutter-apk\app-debug.apk` with SHA-256 `0F89E73DEFAD134278093A2C8A3DF8BF69FD2EE64B54A82CDFA10E834D9D0D32`.
+
+### Emulator and live-service evidence
+
+The APK was installed successfully with `adb install -r` on the Android 35 `GradTrack_API_35` emulator and launched to the branded splash screen; [android-emulator-splash.png](evidence/phase-m/android-emulator-splash.png) is the safe synthetic-free capture. The emulator later disconnected from ADB. No physical Samsung A54 was connected. The app build uses `10.0.2.2:8000` for the emulator API route.
+
+FastAPI from main SHA `40bdc45ebdf0618dd6082dd3a9db0322310bc639` remained healthy on port 8000; application and PostgreSQL health returned HTTP 200. Earlier emulator work exercised selecting a synthetic ECU-style image and reviewing/editing OCR suggestions. In this closeout, the app restored a previously populated registration form; it was preserved without submission or clearing. A new mobile registration submission is not claimed as verified here.
+
+Separately, the actual React registration flow on PR #32 was exercised in isolated headless Chrome against the same API. A committed synthetic card produced both suggestions; the form accepted corrections and preserved a leading-zero ID; synthetic registration and authenticated workspace entry succeeded. No values or credentials are included in this report. The React sign-in screen was captured at 1440 × 1000 in [react-pr32-sign-in-1440.png](evidence/phase-w/react-pr32-sign-in-1440.png). The browser access host for interactive CUA was unavailable; the capture and flow used a local isolated headless Chrome session.
+
+### Integration and remaining gates
+
+- Current remote `main` is `40bdc45`; `develop` is `8792901`. The accepted application source directories match. PR #32 (React refinement) and PR #33 (this Flutter follow-up) remain open and are not included in those branch heads.
+- The emulator package was installed from PR #33, not built from `main`. The physical device workflow and comprehensive screen-by-screen acceptance remain unverified.
+- No public deployment, release tag, or `main` merge is claimed. Human review is still required before protected merges.
+
+**Current recommendation: NO-GO for final Phase M/system acceptance.** The latest Flutter code is built, locally verified, installed on the emulator, and CI-green; emulator reconnection for a fresh mobile registration submission and the protected PR reviews/merges remain outstanding.
+
+## Final emulator checkpoint — 2026-12-08
+
+After the preceding status snapshot, the existing AVD was restarted without wiping its data. ADB reports `emulator-5554` online with boot complete. The PR #33 debug APK was reinstalled; its SHA-256 matches the artifact recorded above. Launching `edu.gradtrack.gradtrack_mobile/.MainActivity` confirmed that GradTrack is open in the top-most activity. The previously populated registration form was preserved; no data was cleared or submitted during this checkpoint. No physical Samsung Galaxy A54 is connected.
+
+## Offline font startup follow-up — 2026-12-08
+
+Bundled the Inter and Manrope static font weights used by the application, included their OFL license files, and disabled Google Fonts runtime fetching before the app starts. This removes the observed external-network dependency during the first render. The offline-font test loads the bundled assets and pumps the themed app with runtime fetching disabled.
+
+Local verification on the current PR #33 worktree:
+
+- `flutter test --no-pub --coverage`: 73 passed.
+- `python tool/check_coverage.py`: 86.22% application line coverage and 87.48% state-layer coverage.
+- `dart format --output=none --set-exit-if-changed lib test`: passed; 72 files unchanged.
+- `flutter analyze`: passed with no issues.
+- `flutter build apk --debug`: passed; APK at `src/mobile/build/app/outputs/flutter-apk/app-debug.apk`, SHA-256 `5F6AD9752DC7485137EBCA0C05BBF70A24BD41491BB846AEE65C632B945F36B6`.
+- Installed and launched the build in isolated Android emulator user 11 (synthetic profile). After dismissing the emulator keyguard, the branded GradTrack splash/onboarding rendered; no font-fetch exception was found in the launch logs. The user's existing emulator profile and saved form were preserved.
+
+The app uses `GRADTRACK_API_BASE_URL`; an `API_BASE_URL` dart-define is not consumed. The emulator run used the app default URL with `adb reverse` configured. This is emulator startup evidence only; it does not verify registration submission, live API registration, the Samsung A54, or all mobile workflows. Exact-head GitHub Actions must be checked after this follow-up is pushed.

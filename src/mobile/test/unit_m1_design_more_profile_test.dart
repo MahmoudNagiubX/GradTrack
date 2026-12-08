@@ -539,6 +539,19 @@ void main() {
       expect(ProfileDetailScreen.maskStudentNumber('   '), 'Not set');
     });
 
+    test(
+      'GtInitialsAvatar.initialsFor handles punctuation and spacing safely',
+      () {
+        expect(
+          GtInitialsAvatar.initialsFor('Synthetic Leader (Updated)'),
+          'SU',
+        );
+        expect(GtInitialsAvatar.initialsFor('Synthetic Student'), 'SS');
+        expect(GtInitialsAvatar.initialsFor('  (only)  '), 'ON');
+        expect(GtInitialsAvatar.initialsFor('...'), '?');
+      },
+    );
+
     testWidgets(
       'GtEmptyState art kinds, GtStageTrack empty state, and TeamSetupScreen render vector artwork with concise copy',
       (tester) async {

@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 export type EmptyStateVariant =
   | 'tasks'
   | 'filter'
+  | 'calendar'
   | 'meetings'
   | 'inventory'
   | 'focus'
@@ -147,6 +148,34 @@ function EmptyIllustration({
             strokeWidth="3.2"
             strokeLinecap="round"
           />
+        </svg>
+      );
+
+    case 'calendar':
+      return (
+        <svg {...common}>
+          <rect x="6" y="6" width="76" height="76" rx="22" fill="#F9E6E4" />
+          <rect
+            x="19"
+            y="22"
+            width="50"
+            height="46"
+            rx="9"
+            fill="#FFFFFF"
+            stroke="#E6D8D7"
+            strokeWidth="1.5"
+          />
+          <path
+            d="M19 34h50M32 17v8M56 17v8"
+            stroke="#8C6E72"
+            strokeWidth="2.2"
+            strokeLinecap="round"
+          />
+          <rect x="27" y="42" width="10" height="8" rx="2.5" fill="#F0E3E2" />
+          <rect x="41" y="42" width="10" height="8" rx="2.5" fill="#A60405" />
+          <rect x="55" y="42" width="7" height="8" rx="2.5" fill="#E9EFFA" />
+          <rect x="27" y="54" width="10" height="7" rx="2.5" fill="#F0E3E2" />
+          <rect x="41" y="54" width="10" height="7" rx="2.5" fill="#F0E3E2" />
         </svg>
       );
 

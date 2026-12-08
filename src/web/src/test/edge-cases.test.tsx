@@ -3,11 +3,13 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { App } from '../App';
+import { CalendarView } from '../components/CalendarView';
 import { CoordinatorView } from '../components/CoordinatorView';
 import { FocusView } from '../components/FocusView';
 import { InventoryView } from '../components/InventoryView';
 import { LifecycleView } from '../components/LifecycleView';
 import { NotificationsView } from '../components/NotificationsView';
+import { ProgressRing, WorkspaceBackdrop } from '../components/BrandMark';
 import { TasksView } from '../components/TasksView';
 import { TeamView } from '../components/TeamView';
 import {
@@ -1838,5 +1840,202 @@ describe('Concurrent FocusView sessions', () => {
         'POST /focus-sessions/fs-concurrent-1/finish',
       ]),
     );
+  });
+});
+
+describe('Refined visual states, filters, stepper, and reduced motion', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it('renders ProgressRing immediately at target value when prefers-reduced-motion is reduce', () => {
+    const originalMatchMedia = window.matchMedia;
+    window.matchMedia = vi.fn().mockImplementation((query: string) => ({
+      matches: query === '(prefers-reduced-motion: reduce)',
+      media: query,
+      onchange: null,
+      addListener: vi.fn(),
+      removeListener: vi.fn(),
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+      dispatchEvent: vi.fn(),
+    }));
+
+    try {
+      const { container } = render(
+        <>
+          <WorkspaceBackdrop />
+          <ProgressRing percent={68} subLabel="OVERALL" />
+        </>,
+      );
+      expect(screen.getByText('68%')).toBeInTheDocument();
+      expect(screen.getByLabelText('68% progress')).toBeInTheDocument();
+      const backdrop = container.querySelector('.gt-shell-backdrop');
+      expect(backdrop).toHaveAttribute('aria-hidden', 'true');
+    } finally {
+      window.matchMedia = originalMatchMedia;
+    }
+  });
+
+  it('supports CalendarView kind filter, day focus, All month reset, and empty month state', async () => {
+    const user = userEvent.setup();
+    const todayIso = new Date().toISOString().slice(0, 10) + 'T14:00:00Z';
+    const todayDay = new Date().getUTCDate();
+    let returnEmpty = false;
+
+    const fetchMock = vi.fn<typeof fetch>(async (input) => {
+      const url = typeof input === 'string' ? input : input.toString();
+      if (url.includes('/calendar')) {
+        if (returnEmpty) return jsonResponse([]);
+        return jsonResponse([
+          {
+            kind: 'milestone',
+            id: 'ms-cal-1',
+            team_id: TEAM_ALPHA.id,
+            title: 'SRS Sign-off',
+            due_at: todayIso,
+            deadline_status: 'due_soon',
+            review_status: 'pending_review',
+          },
+          {
+            kind: 'task',
+            id: 't-cal-1',
+            team_id: TEAM_ALPHA.id,
+            title: 'Verify PCB traces',
+            due_at: todayIso,
+            status: 'in_progress',
+            priority: 'high',
+            assignee_id: LEADER_USER.id,
+            milestone_id: null,
+            parent_task_id: null,
+          },
+          {
+            kind: 'task',
+            id: 't-cal-2',
+            team_id: TEAM_ALPHA.id,
+            title: 'Write test cases',
+            due_at: todayIso,
+            status: 'todo',
+            priority: 'medium',
+            assignee_id: LEADER_USER.id,
+            milestone_id: null,
+            parent_task_id: null,
+          },
+        ]);
+      }
+      return jsonResponse({ detail: 'Not found' }, 404);
+    });
+    const client = new GradTrackApiClient({ baseUrl: '', fetchImpl: fetchMock });
+
+    render(
+      <CalendarView
+        client={client}
+        teams={[TEAM_ALPHA]}
+        selectedTeamId={TEAM_ALPHA.id}
+        onSelectTeam={vi.fn()}
+        onOpenLifecycle={vi.fn()}
+        onOpenTasks={vi.fn()}
+        onUnauthorized={vi.fn()}
+      />,
+    );
+
+    expect(await screen.findByText(/\+1 more/i)).toBeInTheDocument();
+
+    await user.click(screen.getByRole('tab', { name: /^milestones$/i }));
+    expect(screen.getByText('SRS Sign-off')).toBeInTheDocument();
+    expect(screen.queryByText('Verify PCB traces')).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('tab', { name: /^all$/i }));
+    await user.click(screen.getByRole('button', { name: new RegExp(`^Day ${todayDay},`, 'i') }));
+    expect(screen.getByRole('heading', { name: new RegExp(`Day ${todayDay}`, 'i') })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /all month/i }));
+    expect(screen.getByRole('heading', { name: /agenda/i })).toBeInTheDocument();
+
+    returnEmpty = true;
+    await user.click(screen.getByRole('button', { name: /next →/i }));
+    expect(await screen.findByRole('heading', { name: /clear month/i })).toBeInTheDocument();
+  });
+
+  it('supports LifecycleView Prev/Next milestone stepper and TasksView toolbar Clear + drawer Close', async () => {
+    const user = userEvent.setup();
+    const milestones: MilestoneResponse[] = [
+      MILESTONE_ALPHA,
+      {
+        ...MILESTONE_ALPHA,
+        id: '44444444-4444-4444-4444-444444444442',
+        name: 'Final Defense',
+        due_at: new Date(Date.now() + 86400000).toISOString().slice(0, 10) + 'T18:00:00Z',
+      },
+    ];
+    const tasks: TaskResponse[] = [
+      {
+        id: 't-step-1',
+        team_id: TEAM_ALPHA.id,
+        title: 'Bench test firmware',
+        description: null,
+        status: 'todo',
+        priority: 'medium',
+        created_by: LEADER_USER.id,
+        assignee_id: LEADER_USER.id,
+        updated_by: LEADER_USER.id,
+        completed_by: null,
+        due_at: null,
+        estimated_minutes: null,
+        milestone_id: null,
+        parent_task_id: null,
+        completed_at: null,
+        created_at: '2026-12-01T10:00:00Z',
+        updated_at: '2026-12-01T10:00:00Z',
+      },
+    ];
+
+    const fetchMock = vi.fn<typeof fetch>(async (input) => {
+      const url = typeof input === 'string' ? input : input.toString();
+      if (url === `/teams/${TEAM_ALPHA.id}/milestones`) return jsonResponse(milestones);
+      if (url.startsWith(`/teams/${TEAM_ALPHA.id}/milestones/`)) return jsonResponse([]);
+      if (url === `/teams/${TEAM_ALPHA.id}/tasks`) return jsonResponse(tasks);
+      if (url === `/teams/${TEAM_ALPHA.id}/tasks/t-step-1`) {
+        return jsonResponse({ ...tasks[0], checklist_items: [], subtasks: [] });
+      }
+      if (url.startsWith(`/teams/${TEAM_ALPHA.id}/tasks/t-step-1/`)) return jsonResponse([]);
+      return jsonResponse({ detail: 'Not found' }, 404);
+    });
+    const client = new GradTrackApiClient({ baseUrl: '', fetchImpl: fetchMock });
+
+    const lc = render(
+      <LifecycleView
+        client={client}
+        teams={[TEAM_ALPHA]}
+        selectedTeamId={TEAM_ALPHA.id}
+        onSelectTeam={vi.fn()}
+        onUnauthorized={vi.fn()}
+      />,
+    );
+    expect(await lc.findByRole('heading', { name: 'Architecture Spec' })).toBeInTheDocument();
+    await user.click(lc.getByRole('button', { name: /next →/i }));
+    expect(await lc.findByRole('heading', { name: 'Final Defense' })).toBeInTheDocument();
+    await user.click(lc.getByRole('button', { name: /← prev/i }));
+    expect(await lc.findByRole('heading', { name: 'Architecture Spec' })).toBeInTheDocument();
+    lc.unmount();
+
+    render(
+      <TasksView
+        client={client}
+        user={LEADER_USER}
+        teams={[TEAM_ALPHA]}
+        selectedTeamId={TEAM_ALPHA.id}
+        onSelectTeam={vi.fn()}
+        onUnauthorized={vi.fn()}
+      />,
+    );
+    expect(await screen.findByText('Bench test firmware')).toBeInTheDocument();
+    await user.type(screen.getByLabelText(/search tasks/i), 'Bench');
+    await user.click(screen.getByRole('button', { name: /^clear$/i }));
+    expect((screen.getByLabelText(/search tasks/i) as HTMLInputElement).value).toBe('');
+
+    await user.click(screen.getByRole('button', { name: /^details$/i }));
+    expect(await screen.findByLabelText(/selected task details/i)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /^close$/i }));
+    expect(screen.queryByLabelText(/selected task details/i)).not.toBeInTheDocument();
   });
 });

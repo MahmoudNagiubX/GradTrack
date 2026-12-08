@@ -147,14 +147,14 @@ export function ProfileView({
   }
 
   return (
-    <div style={{ display: 'grid', gap: 20, maxWidth: 860 }}>
+    <div style={{ display: 'grid', gap: 18, maxWidth: 860 }}>
       <header className="gt-rise">
-        <div className="gt-eyebrow">Account &amp; Identity</div>
-        <h1 className="gt-h1" style={{ fontSize: 'clamp(26px, 3vw, 34px)', marginTop: 6 }}>
+        <div className="gt-eyebrow">Account</div>
+        <h1 className="gt-h1" style={{ fontSize: 'clamp(26px, 3vw, 34px)', marginTop: 4 }}>
           Profile Settings
         </h1>
-        <p style={{ margin: '6px 0 0', fontSize: 14, color: 'var(--gt-muted-ink)' }}>
-          Edit personal profile fields and photo. System roles cannot be changed from profile settings.
+        <p className="gt-page-subtitle">
+          Edit personal fields and photo. System roles cannot be changed here.
         </p>
       </header>
 
@@ -214,8 +214,7 @@ export function ProfileView({
       </section>
 
       <section className="gt-card">
-        <div className="gt-eyebrow">Editable Fields</div>
-        <h2 className="gt-h2" style={{ fontSize: 19, marginTop: 4 }}>
+        <h2 className="gt-h2" style={{ fontSize: 18 }}>
           Personal &amp; Academic Details
         </h2>
         <form onSubmit={handleSave} style={{ marginTop: 14, display: 'grid', gap: 14 }}>

@@ -549,7 +549,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
                                 : 'No scheduled items',
                             message: _selectedDay != null
                                 ? 'Tap another day or show the whole month.'
-                                : 'Try another date.',
+                                : 'Milestones, task dates, and reminders appear here.',
                             actionLabel: _selectedDay != null
                                 ? 'Show whole month'
                                 : null,
