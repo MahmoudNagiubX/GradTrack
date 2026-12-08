@@ -222,6 +222,40 @@ def test_tesseract_is_configured_for_english_only(
     assert captured["config"] == "--oem 1 --psm 6"
 
 
+def test_blank_inherited_tessdata_prefix_is_removed(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.delenv("GRADTRACK_TESSDATA_DIR", raising=False)
+    monkeypatch.setenv("TESSDATA_PREFIX", "   ")
+
+    ocr._configure_tesseract_data_directory()
+
+    assert "TESSDATA_PREFIX" not in os.environ
+
+
+def test_explicit_tessdata_directory_overrides_blank_prefix(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    data_dir = tmp_path / "tessdata"
+    data_dir.mkdir()
+    (data_dir / "eng.traineddata").write_bytes(b"synthetic test marker")
+    monkeypatch.setenv("GRADTRACK_TESSDATA_DIR", str(data_dir))
+    monkeypatch.setenv("TESSDATA_PREFIX", "")
+
+    ocr._configure_tesseract_data_directory()
+
+    assert os.environ["TESSDATA_PREFIX"] == str(data_dir.resolve())
+
+
+def test_invalid_explicit_tessdata_directory_is_unavailable(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    monkeypatch.setenv("GRADTRACK_TESSDATA_DIR", str(tmp_path / "missing"))
+
+    with pytest.raises(ocr.OCREngineUnavailableError):
+        ocr._configure_tesseract_data_directory()
+
+
 def test_text_region_targets_ecu_labels_and_excludes_other_fields() -> None:
     image = Image.new("RGB", (600, 300), color="white")
     data: dict[str, list[object]] = {
@@ -499,6 +533,28 @@ def test_real_tesseract_synthetic_english_cards(
     assert result.manual_entry_required is (
         result.suggested_full_name is None or result.suggested_student_number is None
     )
+
+
+@pytest.mark.parametrize("tessdata_prefix", [None, ""])
+def test_synthetic_ocr_with_unset_and_empty_tessdata_prefix(
+    monkeypatch: pytest.MonkeyPatch,
+    tessdata_prefix: str | None,
+) -> None:
+    monkeypatch.delenv("TESSDATA_PREFIX", raising=False)
+    monkeypatch.delenv("GRADTRACK_TESSDATA_DIR", raising=False)
+    if not _tesseract_ready():
+        pytest.skip("Tesseract 5 with English (eng) language data is unavailable")
+
+    if tessdata_prefix is not None:
+        monkeypatch.setenv("TESSDATA_PREFIX", tessdata_prefix)
+
+    result = ocr.process_university_id_image(
+        _fixture("english_clean_synthetic.png"), "image/png"
+    )
+
+    assert result.suggested_full_name == "Alexander Clark"
+    assert result.suggested_student_number == "20240182"
+    assert "TESSDATA_PREFIX" not in os.environ
 
 
 def test_upload_validation_rejects_unsupported_mime_and_signature(

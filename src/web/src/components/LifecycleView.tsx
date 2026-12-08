@@ -22,8 +22,10 @@ import type {
 import {
   DeadlineStatusChip,
   GRingSpinner,
+  HeroTrackBackdrop,
   ReviewStatusChip,
   StatusChip,
+  SubmissionConfirmBadge,
 } from './BrandMark';
 import { EmptyState } from './EmptyState';
 
@@ -455,28 +457,19 @@ export function LifecycleView({
     : -1;
 
   return (
-    <div style={{ display: 'grid', gap: 22 }}>
-      <header
-        className="gt-rise"
-        style={{
-          display: 'flex',
-          flexWrap: 'wrap',
-          justifyContent: 'space-between',
-          alignItems: 'flex-end',
-          gap: 16,
-        }}
-      >
+    <div style={{ display: 'grid', gap: 18 }}>
+      <header className="gt-page-header gt-rise">
         <div>
           <div className="gt-eyebrow">Project Lifecycle</div>
-          <h1 className="gt-h1" style={{ fontSize: 'clamp(26px, 3vw, 34px)', marginTop: 6 }}>
+          <h1 className="gt-h1" style={{ fontSize: 'clamp(26px, 3vw, 34px)', marginTop: 4 }}>
             {selectedTeam.name} Milestone Track
           </h1>
-          <p style={{ margin: '6px 0 0', fontSize: 14, color: 'var(--gt-muted-ink)' }}>
-            {approvedCount} of {nodes.length} milestone{nodes.length === 1 ? '' : 's'} approved · Derived directly from backend milestone &amp; submission records
+          <p className="gt-page-subtitle gt-tabular">
+            {approvedCount} of {nodes.length} milestone{nodes.length === 1 ? '' : 's'} approved · Select a node to inspect deliverables
           </p>
         </div>
 
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 14, alignItems: 'center' }}>
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12, alignItems: 'center' }}>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12, fontSize: 12, color: 'var(--gt-muted-ink)' }}>
             <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
               <i style={{ width: 10, height: 10, borderRadius: '50%', background: 'var(--gt-burgundy)' }} />
@@ -494,10 +487,10 @@ export function LifecycleView({
           {teams.length > 1 && (
             <select
               aria-label="Select team"
-              className="gt-select"
+              className="gt-select gt-select-sm"
               value={selectedTeam.id}
               onChange={(e) => onSelectTeam(e.target.value)}
-              style={{ width: 'auto', minWidth: 190 }}
+              style={{ width: 'auto', minWidth: 180 }}
             >
               {teams.map((team) => (
                 <option key={team.id} value={team.id}>
@@ -508,7 +501,7 @@ export function LifecycleView({
           )}
           <button
             type="button"
-            className="gt-btn-outline"
+            className="gt-btn-outline gt-btn-sm"
             onClick={() => void loadLifecycle(selectedTeam.id)}
             disabled={loading}
           >
@@ -594,12 +587,12 @@ export function LifecycleView({
                 return (
                   <g
                     key={node.milestone.id}
+                    className="gt-road-node"
                     transform={`translate(${pos.x}, ${pos.y})`}
                     role="button"
                     tabIndex={0}
                     aria-pressed={isSelected}
                     aria-label={`Milestone ${index + 1}: ${node.milestone.name}`}
-                    style={{ cursor: 'pointer' }}
                     onClick={() => {
                       setSelectedMilestoneId(node.milestone.id);
                       setSubmitError(null);
@@ -614,42 +607,47 @@ export function LifecycleView({
                       }
                     }}
                   >
-                    {isSelected && (
+                    <g
+                      className="gt-pop"
+                      style={{ animationDelay: `${0.12 + index * 0.08}s` }}
+                    >
+                      {isSelected && (
+                        <circle
+                          className="gt-pulse"
+                          r="27"
+                          fill="rgba(166, 4, 5, 0.24)"
+                        />
+                      )}
                       <circle
-                        className="gt-pulse"
-                        r="27"
-                        fill="rgba(166, 4, 5, 0.24)"
+                        r={isSelected ? 22 : 19}
+                        fill={palette.fill}
+                        stroke={isSelected ? '#A60405' : palette.stroke}
+                        strokeWidth={isSelected ? 4 : 3}
                       />
-                    )}
-                    <circle
-                      r={isSelected ? 22 : 19}
-                      fill={palette.fill}
-                      stroke={isSelected ? '#A60405' : palette.stroke}
-                      strokeWidth={isSelected ? 4 : 3}
-                    />
-                    {isDone ? (
-                      <path
-                        d="M-6 0l4 4 8-8"
-                        stroke="#FFFFFF"
-                        strokeWidth="2.8"
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                        fill="none"
-                      />
-                    ) : (
-                      <text
-                        y="5"
-                        textAnchor="middle"
-                        fill={palette.text}
-                        style={{
-                          fontFamily: 'var(--gt-font-display)',
-                          fontWeight: 800,
-                          fontSize: 13,
-                        }}
-                      >
-                        {index + 1}
-                      </text>
-                    )}
+                      {isDone ? (
+                        <path
+                          d="M-6 0l4 4 8-8"
+                          stroke="#FFFFFF"
+                          strokeWidth="2.8"
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                          fill="none"
+                        />
+                      ) : (
+                        <text
+                          y="5"
+                          textAnchor="middle"
+                          fill={palette.text}
+                          style={{
+                            fontFamily: 'var(--gt-font-display)',
+                            fontWeight: 800,
+                            fontSize: 13,
+                          }}
+                        >
+                          {index + 1}
+                        </text>
+                      )}
+                    </g>
                     <text
                       y={pos.y > 110 ? 40 : -32}
                       textAnchor="middle"
@@ -664,27 +662,6 @@ export function LifecycleView({
                 );
               })}
             </svg>
-
-            {/* Accessible milestone selector strip */}
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 8 }}>
-              {nodes.map((node, index) => {
-                const isSelected = activeNode?.milestone.id === node.milestone.id;
-                return (
-                  <button
-                    key={node.milestone.id}
-                    type="button"
-                    className={isSelected ? 'gt-btn-primary gt-btn-sm' : 'gt-btn-outline gt-btn-sm'}
-                    onClick={() => {
-                      setSelectedMilestoneId(node.milestone.id);
-                      setSubmitError(null);
-                      setSubmitReceipt(null);
-                    }}
-                  >
-                    {index + 1}. {node.milestone.name}
-                  </button>
-                );
-              })}
-            </div>
           </section>
 
           {activeNode && (
@@ -701,15 +678,7 @@ export function LifecycleView({
                     color: '#FFFFFF',
                   }}
                 >
-                  <svg
-                    aria-hidden="true"
-                    viewBox="0 0 300 220"
-                    style={{ position: 'absolute', right: -20, bottom: -30, width: 200 }}
-                    fill="none"
-                  >
-                    <circle cx="200" cy="160" r="90" stroke="#F5ECEB" strokeOpacity="0.12" strokeWidth="2" />
-                    <circle cx="200" cy="160" r="60" stroke="#F5ECEB" strokeOpacity="0.1" strokeWidth="2" />
-                  </svg>
+                  <HeroTrackBackdrop variant="rings" />
 
                   <div
                     style={{
@@ -725,11 +694,11 @@ export function LifecycleView({
                       <div className="gt-eyebrow" style={{ color: 'var(--gt-rose-text)' }}>
                         Milestone {activeIdx + 1} of {nodes.length}
                       </div>
-                      <h2 className="gt-h2" style={{ fontSize: 26, color: '#FFFFFF', marginTop: 6 }}>
+                      <h2 className="gt-h2" style={{ fontSize: 24, color: '#FFFFFF', marginTop: 4 }}>
                         {activeNode.milestone.name}
                       </h2>
                     </div>
-                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}>
                       <DeadlineStatusChip status={activeNode.milestone.deadline_status} />
                       <ReviewStatusChip
                         status={activeNode.latest?.review_status ?? 'not_submitted'}
@@ -737,18 +706,71 @@ export function LifecycleView({
                     </div>
                   </div>
 
-                  <p style={{ position: 'relative', margin: '12px 0 0', color: 'var(--gt-rose-text)', lineHeight: 1.55, fontSize: 14 }}>
+                  <p style={{ position: 'relative', margin: '10px 0 0', color: 'var(--gt-rose-text)', lineHeight: 1.5, fontSize: 14 }}>
                     {activeNode.milestone.description || 'No description provided for this milestone.'}
                   </p>
-                  <div style={{ position: 'relative', marginTop: 12, fontSize: 13, color: '#FFFFFF' }}>
-                    Deadline: <strong>{formatDateTime(activeNode.milestone.due_at)}</strong>
+                  <div
+                    style={{
+                      position: 'relative',
+                      marginTop: 14,
+                      display: 'flex',
+                      flexWrap: 'wrap',
+                      justifyContent: 'space-between',
+                      alignItems: 'center',
+                      gap: 10,
+                    }}
+                  >
+                    <div style={{ fontSize: 13, color: '#FFFFFF' }}>
+                      Deadline: <strong>{formatDateTime(activeNode.milestone.due_at)}</strong>
+                    </div>
+                    {nodes.length > 1 && (
+                      <div style={{ display: 'inline-flex', gap: 6 }}>
+                        <button
+                          type="button"
+                          className="gt-btn-outline gt-btn-sm"
+                          style={{
+                            borderColor: 'rgba(255, 255, 255, 0.45)',
+                            background: 'rgba(53, 22, 27, 0.25)',
+                            color: '#FFFFFF',
+                          }}
+                          disabled={activeIdx <= 0}
+                          onClick={() => {
+                            if (activeIdx > 0) {
+                              setSelectedMilestoneId(nodes[activeIdx - 1].milestone.id);
+                              setSubmitError(null);
+                              setSubmitReceipt(null);
+                            }
+                          }}
+                        >
+                          ← Prev
+                        </button>
+                        <button
+                          type="button"
+                          className="gt-btn-outline gt-btn-sm"
+                          style={{
+                            borderColor: 'rgba(255, 255, 255, 0.45)',
+                            background: 'rgba(53, 22, 27, 0.25)',
+                            color: '#FFFFFF',
+                          }}
+                          disabled={activeIdx >= nodes.length - 1}
+                          onClick={() => {
+                            if (activeIdx < nodes.length - 1) {
+                              setSelectedMilestoneId(nodes[activeIdx + 1].milestone.id);
+                              setSubmitError(null);
+                              setSubmitReceipt(null);
+                            }
+                          }}
+                        >
+                          Next →
+                        </button>
+                      </div>
+                    )}
                   </div>
                 </section>
 
                 {/* Complete Version History & Per-Version Reviews */}
                 <section className="gt-card">
-                  <div className="gt-eyebrow">Submission Versions</div>
-                  <h3 className="gt-h2" style={{ fontSize: 19, marginTop: 4 }}>
+                  <h3 className="gt-h2" style={{ fontSize: 18 }}>
                     Version History ({activeNode.versions.length})
                   </h3>
 
@@ -894,8 +916,7 @@ export function LifecycleView({
               <aside className="gt-review-aside">
                 {canSubmit && (
                   <section className="gt-card">
-                    <div className="gt-eyebrow">Deliverable Action</div>
-                    <h3 className="gt-h2" style={{ fontSize: 19, marginTop: 4 }}>
+                    <h3 className="gt-h2" style={{ fontSize: 18 }}>
                       {activeNode.latest?.review_status === 'approved'
                         ? 'Milestone Approved'
                         : activeNode.latest?.review_status === 'pending_review'
@@ -1019,12 +1040,15 @@ export function LifecycleView({
                       <div
                         role="status"
                         className="gt-alert-success gt-rise"
-                        style={{ marginTop: 12, display: 'grid', gap: 4 }}
+                        style={{ marginTop: 12, display: 'flex', alignItems: 'center', gap: 10 }}
                       >
-                        <div>{submitReceipt.message}</div>
-                        <div style={{ fontSize: 12 }}>
-                          Sent {formatDateTime(submitReceipt.version.submitted_at)} ·{' '}
-                          {submitReceipt.version.is_late ? 'Marked Late' : 'On Time'}
+                        <SubmissionConfirmBadge size={36} />
+                        <div style={{ display: 'grid', gap: 3 }}>
+                          <div>{submitReceipt.message}</div>
+                          <div style={{ fontSize: 12 }}>
+                            Sent {formatDateTime(submitReceipt.version.submitted_at)} ·{' '}
+                            {submitReceipt.version.is_late ? 'Marked Late' : 'On Time'}
+                          </div>
                         </div>
                       </div>
                     )}
@@ -1033,8 +1057,7 @@ export function LifecycleView({
 
                 {canManageMilestones && (
                   <section className="gt-card">
-                    <div className="gt-eyebrow">Deadline Control</div>
-                    <h3 className="gt-h2" style={{ fontSize: 18, marginTop: 4 }}>
+                    <h3 className="gt-h2" style={{ fontSize: 17 }}>
                       Adjust Milestone Deadline
                     </h3>
                     <form onSubmit={handleUpdateDue} style={{ display: 'grid', gap: 10, marginTop: 12 }}>
@@ -1063,8 +1086,7 @@ export function LifecycleView({
 
       {canManageMilestones && (
         <section className="gt-card">
-          <div className="gt-eyebrow">Milestone Setup</div>
-          <h2 className="gt-h2" style={{ fontSize: 19, marginTop: 4 }}>
+          <h2 className="gt-h2" style={{ fontSize: 18 }}>
             Add Milestone for {selectedTeam.name}
           </h2>
           <form

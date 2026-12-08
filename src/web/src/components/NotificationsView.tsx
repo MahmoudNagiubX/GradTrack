@@ -86,28 +86,19 @@ export function NotificationsView({
   }
 
   return (
-    <div style={{ display: 'grid', gap: 20 }}>
-      <header
-        className="gt-rise"
-        style={{
-          display: 'flex',
-          flexWrap: 'wrap',
-          justifyContent: 'space-between',
-          alignItems: 'flex-end',
-          gap: 14,
-        }}
-      >
+    <div style={{ display: 'grid', gap: 18 }}>
+      <header className="gt-page-header gt-rise">
         <div>
-          <div className="gt-eyebrow">In-App Reminders</div>
-          <h1 className="gt-h1" style={{ fontSize: 'clamp(26px, 3vw, 34px)', marginTop: 6 }}>
+          <div className="gt-eyebrow">Reminders</div>
+          <h1 className="gt-h1" style={{ fontSize: 'clamp(26px, 3vw, 34px)', marginTop: 4 }}>
             Notifications
           </h1>
-          <p style={{ margin: '6px 0 0', fontSize: 14, color: 'var(--gt-muted-ink)' }}>
-            Deadline reminders derived from your assigned tasks and team milestones.
+          <p className="gt-page-subtitle">
+            Upcoming and overdue deadlines from your tasks and milestones.
           </p>
         </div>
 
-        <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
+        <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
           <div role="tablist" aria-label="Notification filter" className="gt-segmented">
             <button
               type="button"
@@ -130,7 +121,7 @@ export function NotificationsView({
           </div>
           <button
             type="button"
-            className="gt-btn-outline"
+            className="gt-btn-outline gt-btn-sm"
             onClick={() => void loadNotifications(unreadOnly)}
             disabled={loading}
           >

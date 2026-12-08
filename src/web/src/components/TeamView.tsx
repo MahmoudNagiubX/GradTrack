@@ -147,23 +147,14 @@ export function TeamView({
   }
 
   return (
-    <div style={{ display: 'grid', gap: 20 }}>
-      <header
-        className="gt-rise"
-        style={{
-          display: 'flex',
-          flexWrap: 'wrap',
-          justifyContent: 'space-between',
-          alignItems: 'flex-end',
-          gap: 14,
-        }}
-      >
+    <div style={{ display: 'grid', gap: 18 }}>
+      <header className="gt-page-header gt-rise">
         <div>
-          <div className="gt-eyebrow">Team &amp; Membership</div>
-          <h1 className="gt-h1" style={{ fontSize: 'clamp(26px, 3vw, 34px)', marginTop: 6 }}>
+          <div className="gt-eyebrow">Team</div>
+          <h1 className="gt-h1" style={{ fontSize: 'clamp(26px, 3vw, 34px)', marginTop: 4 }}>
             {selectedTeam ? selectedTeam.name : 'Project Teams'}
           </h1>
-          <p style={{ margin: '6px 0 0', fontSize: 14, color: 'var(--gt-muted-ink)' }}>
+          <p className="gt-page-subtitle">
             {selectedTeam
               ? `Created ${formatDate(selectedTeam.created_at)} · ${
                   selectedTeam.supervisor_id
@@ -177,7 +168,7 @@ export function TeamView({
         {teams.length > 1 && selectedTeam && (
           <select
             aria-label="Select team"
-            className="gt-select"
+            className="gt-select gt-select-sm"
             value={selectedTeam.id}
             onChange={(e) => {
               inspectSeqRef.current += 1;
@@ -186,7 +177,7 @@ export function TeamView({
               setProfileError(null);
               onSelectTeam(e.target.value);
             }}
-            style={{ width: 'auto', minWidth: 200 }}
+            style={{ width: 'auto', minWidth: 190 }}
           >
             {teams.map((t) => (
               <option key={t.id} value={t.id}>
@@ -200,8 +191,7 @@ export function TeamView({
       {selectedTeam && (
         <div className="gt-grid-2">
           <section className="gt-card">
-            <div className="gt-eyebrow">Roster</div>
-            <h2 className="gt-h2" style={{ fontSize: 19, marginTop: 4 }}>
+            <h2 className="gt-h2" style={{ fontSize: 18 }}>
               Members ({selectedTeam.members.length})
             </h2>
             <ul style={{ listStyle: 'none', padding: 0, margin: '14px 0 0', display: 'grid', gap: 10 }}>
@@ -257,9 +247,8 @@ export function TeamView({
 
           <section className="gt-card" style={{ display: 'grid', gap: 16, alignContent: 'start' }}>
             <div>
-              <div className="gt-eyebrow">Member Profile</div>
-              <h2 className="gt-h2" style={{ fontSize: 19, marginTop: 4 }}>
-                Selected Teammate Details
+              <h2 className="gt-h2" style={{ fontSize: 18 }}>
+                Member Profile
               </h2>
               {profileLoading ? (
                 <div style={{ marginTop: 12 }}>
@@ -346,8 +335,7 @@ export function TeamView({
 
       {user.system_role === 'student' && (
         <section className="gt-card">
-          <div className="gt-eyebrow">Create Another Team</div>
-          <h2 className="gt-h2" style={{ fontSize: 19, marginTop: 4 }}>
+          <h2 className="gt-h2" style={{ fontSize: 18 }}>
             Start a New Team
           </h2>
           <form onSubmit={handleCreateTeam} style={{ marginTop: 12, display: 'flex', flexWrap: 'wrap', gap: 10 }}>

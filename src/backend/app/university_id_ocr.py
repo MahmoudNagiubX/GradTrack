@@ -17,6 +17,7 @@ from collections import deque
 from dataclasses import dataclass
 from io import BytesIO
 from math import atan2, degrees
+from pathlib import Path
 from statistics import mean
 from time import monotonic
 from typing import TypedDict
@@ -55,6 +56,27 @@ class OCREngineUnavailableError(RuntimeError):
 
 class OCRProcessingTimeoutError(RuntimeError):
     """The local OCR process exceeded its bounded execution time."""
+
+
+def _configure_tesseract_data_directory() -> None:
+    """Use an explicit English data directory or discard a blank inherited prefix."""
+    configured_directory = os.getenv("GRADTRACK_TESSDATA_DIR", "").strip()
+    if configured_directory:
+        directory = Path(configured_directory).expanduser()
+        try:
+            if not directory.is_absolute():
+                raise OCREngineUnavailableError
+            directory = directory.resolve(strict=True)
+            if not directory.is_dir() or not (directory / "eng.traineddata").is_file():
+                raise OCREngineUnavailableError
+        except (OSError, RuntimeError, ValueError):
+            raise OCREngineUnavailableError from None
+        os.environ["TESSDATA_PREFIX"] = str(directory)
+        return
+
+    inherited_prefix = os.environ.get("TESSDATA_PREFIX")
+    if inherited_prefix is not None and not inherited_prefix.strip():
+        os.environ.pop("TESSDATA_PREFIX", None)
 
 
 @dataclass(frozen=True, slots=True)
@@ -551,6 +573,7 @@ def _ocr_data(
     timeout_seconds: float = TESSERACT_TIMEOUT_SECONDS,
 ) -> dict[str, list[object]]:
     """Run local English Tesseract without exposing stderr or OCR text."""
+    _configure_tesseract_data_directory()
     command = os.getenv("GRADTRACK_TESSERACT_CMD", "tesseract").strip()
     if not command:
         raise OCREngineUnavailableError from None

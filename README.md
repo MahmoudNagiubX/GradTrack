@@ -98,7 +98,7 @@ Install Tesseract 5 and its English (`eng`) language data in addition to the Pyt
 sudo apt-get install tesseract-ocr tesseract-ocr-eng
 ```
 
-If the executable is not on `PATH`, set `GRADTRACK_TESSERACT_CMD` to its absolute path before starting the API. If Tesseract or its English language data is unavailable, scanning returns HTTP 503 with manual-registration guidance; manual registration remains usable. The committed OCR fixtures are fictional synthetic cards and can be checked from `src/backend` with `python -m pytest tests/test_university_id_ocr.py`. Owner-supplied real reference cards, if used locally, belong only in the ignored `src/backend/tests/fixtures/private/ecu_id/` folder and must not be committed or logged.
+If the executable is not on `PATH`, set `GRADTRACK_TESSERACT_CMD` to its absolute path before starting the API. Tesseract normally discovers its installed English data automatically. If its installation uses a nonstandard location, set `GRADTRACK_TESSDATA_DIR` to the absolute `tessdata` directory containing `eng.traineddata`; see `.env.example`. Before each OCR call, GradTrack removes an inherited blank `TESSDATA_PREFIX`, while a configured `GRADTRACK_TESSDATA_DIR` explicitly overrides that prefix. A configured data directory without `eng.traineddata` returns HTTP 503 with manual-registration guidance. Manual registration remains usable if Tesseract or its English data is unavailable. The API reads process environment variables directly and does not load `.env` files itself. The committed OCR fixtures are fictional synthetic cards and can be checked from `src/backend` with `python -m pytest tests/test_university_id_ocr.py`. Owner-supplied real reference cards, if used locally, belong only in the ignored `src/backend/tests/fixtures/private/ecu_id/` folder and must not be committed or logged.
 
 Send the login token in `Authorization: Bearer <access_token>` when calling `/auth/me`. Password hashes and plaintext passwords are never included in response schemas. Unknown accounts and wrong passwords use the same generic login error. A disabled account cannot log in or use a previously issued token. The shared auth module also provides server-side system-role and team-membership/leader dependencies for protected routes; no public supervisor/coordinator provisioning or role-elevation endpoint exists. Privileged-role accounts are created only by synthetic database fixtures in tests.
 
@@ -478,6 +478,7 @@ Configuration is read from environment variables. Defaults are safe for local de
 | `GRADTRACK_AUTH_SECRET_KEY` | No default | Required for authentication; at least 32 UTF-8 bytes |
 | `GRADTRACK_PRIVATE_UPLOAD_DIR` | No default | Required for private file uploads/downloads; absolute path outside the repository and public roots |
 | `GRADTRACK_TESSERACT_CMD` | `tesseract` | Optional absolute path to the local Tesseract executable; install English (`eng`) data |
+| `GRADTRACK_TESSDATA_DIR` | Tesseract default | Optional absolute `tessdata` directory containing `eng.traineddata`; overrides inherited `TESSDATA_PREFIX` |
 
 For example, in PowerShell set `$env:GRADTRACK_DEBUG = "true"` before starting Uvicorn to enable local debug mode. Do not commit `.env` files or real database credentials.
 

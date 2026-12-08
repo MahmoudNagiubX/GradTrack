@@ -39,10 +39,11 @@ select:focus-visible,
   outline-offset: 2px;
 }
 
+/* Approved GradTrack motion keyframes (Standard 220-260ms, Draw 350-1400ms, Settle <=14% overshoot) */
 @keyframes gtRise {
   from {
     opacity: 0;
-    transform: translateY(16px);
+    transform: translateY(12px);
   }
 }
 
@@ -66,7 +67,7 @@ select:focus-visible,
 
 @keyframes gtPop {
   0% {
-    transform: scale(0);
+    transform: scale(0.4);
   }
   65% {
     transform: scale(1.14);
@@ -88,14 +89,8 @@ select:focus-visible,
     opacity: 0.55;
   }
   100% {
-    transform: scale(2.2);
+    transform: scale(2.1);
     opacity: 0;
-  }
-}
-
-@keyframes gtFloat {
-  50% {
-    transform: translateY(-7px);
   }
 }
 
@@ -119,13 +114,13 @@ select:focus-visible,
 @keyframes gtStamp {
   0% {
     opacity: 0;
-    transform: scale(2.1) rotate(-28deg);
+    transform: scale(2.1) rotate(-26deg);
   }
-  55% {
+  58% {
     opacity: 1;
-    transform: scale(0.92) rotate(-10deg);
+    transform: scale(0.93) rotate(-10deg);
   }
-  75% {
+  78% {
     transform: scale(1.03) rotate(-10deg);
   }
   100% {
@@ -136,7 +131,7 @@ select:focus-visible,
 @keyframes gtDialog {
   from {
     opacity: 0;
-    transform: translateY(12px) scale(0.96);
+    transform: translateY(10px) scale(0.97);
   }
 }
 
@@ -152,39 +147,38 @@ select:focus-visible,
 }
 
 .gt-rise {
-  animation: gtRise 0.25s var(--gt-ease-standard) both;
+  animation: gtRise 0.24s var(--gt-ease-standard) both;
 }
 
 .gt-fade {
-  animation: gtFade 0.22s ease both;
+  animation: gtFade 0.22s var(--gt-ease-standard) both;
 }
 
 .gt-ring {
-  animation: gtRing 1.4s var(--gt-ease-draw) 0.2s both;
+  animation: gtRing 1.15s var(--gt-ease-draw) 0.15s both;
 }
 
 .gt-draw {
   stroke-dasharray: 100;
-  animation: gtDraw 0.6s var(--gt-ease-draw) both;
+  animation: gtDraw 0.65s var(--gt-ease-draw) both;
 }
 
 .gt-pop {
-  animation: gtPop 0.45s var(--gt-ease-settle) backwards;
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: gtPop 0.42s var(--gt-ease-settle) backwards;
 }
 
 .gt-grow {
   transform-origin: left;
-  animation: gtGrow 1s var(--gt-ease-draw) both;
+  animation: gtGrow 0.9s var(--gt-ease-draw) both;
 }
 
+/* Finite orientation pulse (stops after 2 cycles; no continuous decorative loop) */
 .gt-pulse {
-  animation: gtPulse 1.8s ease-out infinite;
-}
-
-.gt-float {
-  animation:
-    gtRise 0.55s var(--gt-ease-standard) both,
-    gtFloat 5.2s ease-in-out 0.8s infinite;
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: gtPulse 1.5s var(--gt-ease-standard) 0.4s 2 both;
 }
 
 .gt-spin {
@@ -196,11 +190,11 @@ select:focus-visible,
 }
 
 .gt-stamp {
-  animation: gtStamp 0.7s var(--gt-ease-standard) both;
+  animation: gtStamp 0.65s var(--gt-ease-standard) both;
 }
 
 .gt-dialog {
-  animation: gtDialog 0.26s var(--gt-ease-standard) both;
+  animation: gtDialog 0.25s var(--gt-ease-standard) both;
 }
 
 .gt-spark {
@@ -212,7 +206,7 @@ select:focus-visible,
   margin: -3px 0 0 -2px;
   border-radius: 2px;
   pointer-events: none;
-  animation: gtSpark 0.55s var(--gt-ease-standard) both;
+  animation: gtSpark 0.5s var(--gt-ease-standard) both;
 }
 
 .gt-tabular {
@@ -231,18 +225,26 @@ select:focus-visible,
   color: var(--gt-ink);
   font-size: 15px;
   transition:
-    border-color 0.15s,
-    box-shadow 0.15s;
+    border-color 0.2s var(--gt-ease-standard),
+    box-shadow 0.2s var(--gt-ease-standard);
 }
 
 .gt-input,
 .gt-select {
-  height: 48px;
-  padding: 0 14px;
+  height: 44px;
+  padding: 0 13px;
+}
+
+.gt-input-sm,
+.gt-select-sm {
+  height: 38px;
+  padding: 0 11px;
+  border-radius: 11px;
+  font-size: 14px;
 }
 
 .gt-textarea {
-  min-height: 110px;
+  min-height: 104px;
   padding: 12px 14px;
   line-height: 1.5;
   resize: vertical;
@@ -253,7 +255,7 @@ select:focus-visible,
 .gt-select:focus {
   outline: none;
   border-color: var(--gt-burgundy);
-  box-shadow: 0 0 0 4px rgba(166, 4, 5, 0.14);
+  box-shadow: var(--gt-ring-focus);
 }
 
 .gt-input-error {
@@ -263,9 +265,9 @@ select:focus-visible,
 .gt-btn-primary,
 .gt-btn-outline,
 .gt-btn-danger-outline {
-  height: 44px;
+  height: 42px;
   padding: 0 16px;
-  border-radius: 14px;
+  border-radius: 13px;
   font-weight: 700;
   font-size: 14px;
   cursor: pointer;
@@ -276,16 +278,17 @@ select:focus-visible,
   text-decoration: none;
   white-space: nowrap;
   transition:
-    transform 0.15s,
-    background 0.15s,
-    box-shadow 0.2s;
+    transform 0.16s var(--gt-ease-standard),
+    background 0.2s var(--gt-ease-standard),
+    box-shadow 0.22s var(--gt-ease-standard),
+    border-color 0.2s var(--gt-ease-standard);
 }
 
 .gt-btn-sm {
   height: 36px;
   padding: 0 12px;
-  border-radius: 11px;
-  font-size: 13px;
+  border-radius: 10px;
+  font-size: 14px;
 }
 
 .gt-btn-primary {
@@ -296,7 +299,7 @@ select:focus-visible,
 
 .gt-btn-primary:hover:not(:disabled) {
   background: var(--gt-red-hover);
-  box-shadow: 0 8px 24px rgba(166, 4, 5, 0.24);
+  box-shadow: 0 8px 20px rgba(166, 4, 5, 0.22);
 }
 
 .gt-btn-primary:disabled {
@@ -312,7 +315,8 @@ select:focus-visible,
 }
 
 .gt-btn-outline:hover:not(:disabled) {
-  background: var(--gt-off-white);
+  background: var(--gt-blush-soft);
+  border-color: var(--gt-burgundy);
 }
 
 .gt-btn-outline:disabled,
@@ -340,14 +344,18 @@ select:focus-visible,
 .gt-card {
   background: var(--gt-white);
   border: 1px solid var(--gt-border);
-  border-radius: 22px;
-  padding: 20px;
+  border-radius: 20px;
+  padding: 18px 20px;
   min-width: 0;
-  transition: box-shadow 0.2s var(--gt-ease-standard);
+  transition:
+    box-shadow 0.22s var(--gt-ease-standard),
+    border-color 0.22s var(--gt-ease-standard),
+    transform 0.22s var(--gt-ease-standard);
 }
 
 .gt-card-interactive:hover {
   box-shadow: var(--gt-shadow-card);
+  border-color: var(--gt-border-muted);
 }
 
 .gt-chip {
@@ -362,7 +370,7 @@ select:focus-visible,
 }
 
 .gt-eyebrow {
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 700;
   letter-spacing: 0.12em;
   text-transform: uppercase;
@@ -375,6 +383,7 @@ select:focus-visible,
   font-weight: 800;
   letter-spacing: -0.03em;
   line-height: 1.1;
+  text-wrap: balance;
 }
 
 .gt-h2 {
@@ -382,6 +391,41 @@ select:focus-visible,
   font-family: var(--gt-font-display);
   font-weight: 800;
   letter-spacing: -0.02em;
+  text-wrap: balance;
+}
+
+.gt-page-header {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 14px;
+}
+
+.gt-page-subtitle {
+  margin: 4px 0 0;
+  font-size: 14px;
+  color: var(--gt-muted-ink);
+  line-height: 1.45;
+  text-wrap: pretty;
+}
+
+.gt-card-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+}
+
+.gt-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 14px;
+  background: var(--gt-white);
+  border: 1px solid var(--gt-border);
+  border-radius: 16px;
 }
 
 .gt-alert-error {
@@ -415,18 +459,18 @@ select:focus-visible,
   overflow: hidden;
   background: var(--gt-burgundy);
   color: var(--gt-white);
-  padding: 40px clamp(24px, 4vw, 56px);
+  padding: 36px clamp(24px, 4vw, 52px);
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  gap: 32px;
+  gap: 28px;
   min-height: 520px;
 }
 
 .gt-signin-stage {
   position: relative;
-  height: 360px;
-  max-width: 600px;
+  height: 350px;
+  max-width: 580px;
   width: 100%;
   align-self: center;
 }
@@ -436,12 +480,13 @@ select:focus-visible,
   background: var(--gt-white);
   color: var(--gt-ink);
   border-radius: 22px;
-  padding: 18px;
+  padding: 16px 18px;
   box-shadow: var(--gt-shadow-dialog);
 }
 
 .gt-signin-form-pane {
   flex: 1 1 420px;
+  position: relative;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -450,9 +495,19 @@ select:focus-visible,
 
 /* Workspace sidebar layout (w_overview.dc.html) */
 .gt-workspace-shell {
+  position: relative;
   min-height: 100vh;
   display: flex;
   align-items: stretch;
+  isolation: isolate;
+}
+
+.gt-shell-backdrop {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+  overflow: hidden;
 }
 
 .gt-mobile-bar {
@@ -460,27 +515,28 @@ select:focus-visible,
 }
 
 .gt-sidebar {
-  width: 258px;
-  flex: 0 0 258px;
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  width: 248px;
+  flex: 0 0 248px;
   background: var(--gt-white);
   border-right: 1px solid var(--gt-border);
   padding: 20px 14px;
   display: flex;
   flex-direction: column;
   gap: 14px;
-  position: sticky;
-  top: 0;
   height: 100vh;
   overflow-y: auto;
 }
 
 .gt-nav-section-label {
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 700;
   letter-spacing: 0.12em;
   text-transform: uppercase;
   color: var(--gt-muted-ink);
-  padding: 8px 12px 4px;
+  padding: 10px 12px 4px;
 }
 
 .gt-nav-btn {
@@ -490,7 +546,7 @@ select:focus-visible,
   display: flex;
   align-items: center;
   gap: 10px;
-  height: 40px;
+  height: 38px;
   padding: 0 12px;
   border-radius: 12px;
   color: var(--gt-ink);
@@ -498,7 +554,9 @@ select:focus-visible,
   font-weight: 500;
   cursor: pointer;
   text-align: left;
-  transition: background 0.15s;
+  transition:
+    background 0.2s var(--gt-ease-standard),
+    color 0.2s var(--gt-ease-standard);
 }
 
 .gt-nav-btn:hover {
@@ -517,7 +575,7 @@ select:focus-visible,
   height: 20px;
   padding: 0 6px;
   border-radius: 99px;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 700;
   display: inline-flex;
   align-items: center;
@@ -532,12 +590,14 @@ select:focus-visible,
 }
 
 .gt-main-content {
+  position: relative;
+  z-index: 1;
   flex: 1 1 0%;
   min-width: 0;
-  padding: 28px clamp(16px, 3vw, 40px) 48px;
+  padding: 24px clamp(16px, 3vw, 36px) 44px;
   display: flex;
   flex-direction: column;
-  gap: 22px;
+  gap: 20px;
 }
 
 .gt-main-inner {
@@ -546,54 +606,47 @@ select:focus-visible,
   margin: 0 auto;
   display: flex;
   flex-direction: column;
-  gap: 22px;
-}
-
-/* Top bar for standalone shells */
-.gt-topbar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 12px;
-  padding: 14px clamp(16px, 3vw, 36px);
-  background: var(--gt-white);
-  border-bottom: 1px solid var(--gt-border);
-}
-
-.gt-page-container {
-  max-width: 1360px;
-  margin: 0 auto;
-  padding: 28px clamp(16px, 3vw, 36px) 48px;
-  display: flex;
-  flex-direction: column;
-  gap: 24px;
-  width: 100%;
+  gap: 20px;
 }
 
 /* Grid helpers */
 .gt-grid-3 {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
-  gap: 18px;
+  gap: 16px;
 }
 
 .gt-grid-2 {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(310px, 1fr));
-  gap: 18px;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  gap: 16px;
 }
 
 .gt-kanban {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 16px;
+  gap: 14px;
   align-items: start;
+}
+
+.gt-tasks-split {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 400px;
+  gap: 18px;
+  align-items: start;
+}
+
+.gt-tasks-detail-pane {
+  position: sticky;
+  top: 20px;
+  max-height: calc(100vh - 40px);
+  overflow-y: auto;
 }
 
 .gt-review-layout {
   display: flex;
   flex-wrap: wrap;
-  gap: 24px;
+  gap: 20px;
   align-items: flex-start;
 }
 
@@ -617,7 +670,7 @@ select:focus-visible,
   display: inline-flex;
   background: var(--gt-divider);
   padding: 4px;
-  border-radius: 14px;
+  border-radius: 13px;
   gap: 4px;
   flex-wrap: wrap;
 }
@@ -626,12 +679,15 @@ select:focus-visible,
   border: 0;
   background: transparent;
   color: var(--gt-muted-ink);
-  height: 36px;
-  padding: 0 14px;
-  border-radius: 11px;
+  height: 34px;
+  padding: 0 13px;
+  border-radius: 10px;
   font-size: 13px;
   font-weight: 600;
   cursor: pointer;
+  transition:
+    background 0.2s var(--gt-ease-standard),
+    color 0.2s var(--gt-ease-standard);
 }
 
 .gt-segmented-btn[aria-selected='true'],
@@ -645,7 +701,7 @@ select:focus-visible,
 .gt-modal-backdrop {
   position: fixed;
   inset: 0;
-  background: rgba(53, 22, 27, 0.56);
+  background: rgba(53, 22, 27, 0.54);
   display: grid;
   place-items: center;
   padding: 16px;
@@ -661,43 +717,85 @@ select:focus-visible,
   box-shadow: var(--gt-shadow-dialog);
 }
 
+/* Calendar split layout & aligned grid */
+.gt-calendar-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.45fr) minmax(300px, 1fr);
+  gap: 18px;
+  align-items: start;
+}
+
+.gt-calendar-weekdays {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 6px;
+  margin-bottom: 6px;
+}
+
+.gt-calendar-weekday {
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--gt-muted-ink);
+  text-align: center;
+  padding: 2px 0;
+}
+
 .gt-calendar-grid {
   display: grid;
   grid-template-columns: repeat(7, minmax(0, 1fr));
-  gap: 8px;
+  gap: 6px;
 }
 
 .gt-calendar-cell {
   background: var(--gt-white);
   border: 1px solid var(--gt-border);
-  border-radius: 14px;
-  padding: 8px;
-  min-height: 92px;
+  border-radius: 13px;
+  padding: 7px;
+  min-height: 74px;
   display: flex;
   flex-direction: column;
   gap: 4px;
   min-width: 0;
+  transition: border-color 0.2s var(--gt-ease-standard);
 }
 
-/* Student Overview burgundy progress hero */
+.gt-calendar-cell-pad {
+  background: transparent;
+  border: 1px dashed var(--gt-divider);
+  border-radius: 13px;
+  min-height: 74px;
+}
+
+.gt-calendar-cell-empty {
+  background: var(--gt-blush-soft);
+}
+
+.gt-calendar-cell-selected {
+  border-color: var(--gt-burgundy);
+  box-shadow: 0 0 0 2px rgba(166, 4, 5, 0.14);
+}
+
+/* Student Overview burgundy progress hero (w_overview.dc.html) */
 .gt-overview-hero {
   position: relative;
   overflow: hidden;
   background: var(--gt-burgundy);
   border-color: var(--gt-burgundy);
   color: #ffffff;
-  padding: 26px 28px;
+  padding: 24px 26px;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 28px;
+  gap: 26px;
 }
 
 .gt-overview-hero-summary {
   position: relative;
   display: flex;
   align-items: center;
-  gap: 20px;
+  gap: 18px;
   min-width: 0;
 }
 
@@ -706,7 +804,7 @@ select:focus-visible,
 }
 
 .gt-overview-hero-title {
-  font-size: 24px;
+  font-size: 22px;
   color: #ffffff;
   margin-top: 4px;
 }
@@ -723,24 +821,104 @@ select:focus-visible,
   min-width: 0;
 }
 
-.gt-overview-milestones-list {
+.gt-stage-track {
+  position: relative;
   display: flex;
-  flex-wrap: wrap;
-  gap: 10px;
-  align-items: center;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+  overflow-x: auto;
+  padding: 4px 2px 2px;
 }
 
-.gt-overview-milestone-chip {
+.gt-stage-track-rail {
+  position: absolute;
+  left: 44px;
+  right: 44px;
+  top: 15px;
+  height: 2px;
+  background: rgba(245, 236, 235, 0.25);
+  border-radius: 2px;
+  pointer-events: none;
+}
+
+.gt-stage-track-fill {
+  height: 100%;
+  background: var(--gt-off-white);
+  border-radius: 2px;
+}
+
+.gt-stage-node-btn {
   position: relative;
+  z-index: 1;
+  border: 0;
+  background: transparent;
   color: #ffffff;
-  border-radius: 14px;
-  padding: 8px 12px;
-  cursor: pointer;
-  text-align: left;
-  display: inline-flex;
+  padding: 0 4px;
+  min-width: 68px;
+  max-width: 110px;
+  flex: 1 0 auto;
+  display: flex;
+  flex-direction: column;
   align-items: center;
-  gap: 8px;
-  min-width: 0;
+  gap: 7px;
+  cursor: pointer;
+  text-align: center;
+}
+
+.gt-stage-node-dot {
+  position: relative;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  box-sizing: border-box;
+  display: inline-grid;
+  place-items: center;
+  font-family: var(--gt-font-display);
+  font-size: 12px;
+  font-weight: 800;
+  transition: transform 0.2s var(--gt-ease-settle);
+}
+
+.gt-stage-node-btn:hover .gt-stage-node-dot {
+  transform: scale(1.1);
+}
+
+/* Lifecycle road interactive node */
+.gt-road-node {
+  cursor: pointer;
+  transition: transform 0.2s var(--gt-ease-settle);
+}
+
+.gt-road-node:focus-visible {
+  outline: none;
+}
+
+.gt-road-node:focus-visible circle:nth-of-type(1) {
+  stroke: var(--gt-cobalt);
+  stroke-width: 4;
+}
+
+/* Task completion subtle wipe */
+.gt-task-title-done {
+  color: var(--gt-muted-ink);
+  text-decoration: line-through;
+  transition: color 0.24s var(--gt-ease-standard);
+}
+
+@media (max-width: 1180px) {
+  .gt-tasks-split {
+    grid-template-columns: 1fr;
+  }
+
+  .gt-tasks-detail-pane {
+    position: static;
+    max-height: none;
+  }
+
+  .gt-calendar-layout {
+    grid-template-columns: 1fr;
+  }
 }
 
 @media (max-width: 1024px) {
@@ -755,6 +933,9 @@ select:focus-visible,
   }
 
   .gt-mobile-bar {
+    position: sticky;
+    top: 0;
+    z-index: 40;
     display: flex;
     align-items: center;
     justify-content: space-between;
@@ -762,9 +943,6 @@ select:focus-visible,
     padding: 12px 16px;
     background: var(--gt-white);
     border-bottom: 1px solid var(--gt-border);
-    position: sticky;
-    top: 0;
-    z-index: 40;
   }
 
   .gt-sidebar {
@@ -785,15 +963,50 @@ select:focus-visible,
     display: none;
   }
 
+  .gt-calendar-weekdays {
+    display: none;
+  }
+
+  .gt-calendar-cell-pad {
+    display: none;
+  }
+
   .gt-calendar-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .gt-calendar-cell {
+    min-height: 52px;
   }
 }
 
 @media (max-width: 560px) {
+  .gt-signin-hero {
+    flex: 0 1 auto;
+    width: 100%;
+    min-width: 0;
+    min-height: 0;
+    justify-content: flex-start;
+    gap: 24px;
+    padding: 24px 20px;
+  }
+
+  .gt-signin-hero > div:last-child {
+    width: 100%;
+    min-width: 0;
+  }
+
+  .gt-signin-form-pane {
+    flex: 0 1 auto;
+    width: 100%;
+    min-width: 0;
+    padding: 20px 16px;
+  }
+
   .gt-calendar-grid {
     grid-template-columns: 1fr;
   }
+
   .gt-grid-2,
   .gt-grid-3 {
     grid-template-columns: 1fr;
@@ -817,7 +1030,7 @@ select:focus-visible,
   }
 
   .gt-overview-hero-meta {
-    font-size: 13px;
+    font-size: 14px;
   }
 
   .gt-overview-milestones {
@@ -825,15 +1038,23 @@ select:focus-visible,
     width: 100%;
   }
 
-  .gt-overview-milestones-list {
+  .gt-stage-track {
     display: grid;
-    grid-template-columns: 1fr;
-    gap: 8px;
+    grid-template-columns: repeat(auto-fit, minmax(90px, 1fr));
+    gap: 10px;
+    overflow-x: visible;
   }
 
-  .gt-overview-milestone-chip {
+  .gt-stage-track-rail {
+    display: none;
+  }
+
+  .gt-stage-node-btn {
+    max-width: none;
     width: 100%;
-    padding: 9px 12px;
+    padding: 6px 4px;
+    border-radius: 12px;
+    background: rgba(53, 22, 27, 0.22);
   }
 }
 
