@@ -147,3 +147,51 @@ The canonical integrated application code commit is main merge commit `b70918690
 ## Final synchronization decision
 
 **GO for code synchronization.** PRs #24, #26, #27, #28, and #29 are merged and their exact-head checks passed. Physical-device/browser acceptance and public deployment remain deferred as stated above.
+
+## Refreshed integration status — 2026-12-08
+
+This continuation supersedes the earlier “no open feature PRs” and “GO for code synchronization” statements above. The current main consolidation is **not complete**.
+
+### Remote branch and PR state
+
+- `origin/main`: `40bdc45ebdf0618dd6082dd3a9db0322310bc639`.
+- `origin/develop`: `8792901b8f5036463ba926b1014563e75b53e9c6`.
+- `develop` is an ancestor of `main`. A source diff over `src/backend`, `src/mobile`, `src/web`, and `.github` returned no differences. The branches currently contain the same accepted application source.
+- PR #24 is merged. Its approved Flutter changes are present through the later develop-to-main synchronization.
+- PR #32 is open, ready for review, targeting `develop`, head `891602ba1f92002df519bf64661f6ef68a147cba`. All four jobs passed in [run 47919132060](https://github.com/MahmoudNagiubX/GradTrack/actions/runs/47919132060).
+- PR #33 is open, targeting `develop`, head `2a786d8fc9cbbe044337091b8f4db2cc5c035d76`. All four jobs passed in [run 47928201649](https://github.com/MahmoudNagiubX/GradTrack/actions/runs/47928201649).
+- Neither PR has a submitted review. The only open PRs at the refreshed check are #32 and #33. No develop-to-main PR should be opened until they are reviewed and integrated.
+
+Exact-commit CI is also green for main `40bdc45` in [run 47863449901](https://github.com/MahmoudNagiubX/GradTrack/actions/runs/47863449901) and develop `8792901` in [run 47861806845](https://github.com/MahmoudNagiubX/GradTrack/actions/runs/47861806845).
+
+### Current verification evidence
+
+- PR #32 backend job: 419 tests passed, 89.45% coverage; Ruff passed; 12 Gherkin scenarios and 48 steps passed.
+- PR #32 React job: 45 tests passed; 83.86% line coverage, 81.71% statements, 85.95% functions, and 72.67% branches.
+- PR #33 Flutter job: 72 tests passed; 86.23% app coverage and 87.48% state coverage; analyzer, formatter and debug APK build passed. Local verification on the branch measured 86.24% app and 87.48% state coverage.
+- Main-checkout Alembic inspection returned one head: `gt38_0012`. Full fresh-database and round-trip evidence remains in the earlier Phase I report; it was not rerun in this continuation.
+
+### Runtime and OCR evidence
+
+- The canonical local FastAPI process ran from main SHA `40bdc45` on port 8000 against the isolated `gradtrack_emulator` PostgreSQL database. `/health` and `/health/database` returned HTTP 200.
+- Tesseract 5.4.0.20240606 had English data available. The failure was an inherited stale `TESSDATA_PREFIX`; unsetting it restored lookup. The local executable override was process configuration only; no machine-specific path was added to source.
+- A real React registration flow in an isolated headless Chrome profile uploaded the committed synthetic ECU-style fixture through PR #32 and the port-8000 API. Both suggestions appeared, edits (including a leading-zero ID) were accepted, registration succeeded, and the app entered its authenticated workspace. No extracted values or credentials are recorded.
+- React at `127.0.0.1:5177` and the PR #32 preview at `127.0.0.1:5176` returned HTTP 200. A sign-in screenshot is stored at [react-pr32-sign-in-1440.png](evidence/phase-w/react-pr32-sign-in-1440.png).
+- The Flutter APK built from PR #33 was installed successfully on the Android 35 `GradTrack_API_35` emulator. APK SHA-256: `0F89E73DEFAD134278093A2C8A3DF8BF69FD2EE64B54A82CDFA10E834D9D0D32`. At the last ADB check, no emulator was connected, so the current connected-device state is not verified. Physical Samsung A54 testing remains deferred.
+- The emulator restored a previously populated registration form. It was preserved without submission or clearing. Mobile registration from the latest APK is therefore not claimed as verified in this continuation.
+
+### Preserved worktrees and excluded changes
+
+- The `feature/backend-hardening` worktree remains at `ebb2b3e5d0b651a62f5764e60443595be16de45f`, 76 commits behind develop, with its existing uncommitted Docker/readiness changes preserved. Docker is not installed in this environment, so that work was not verified or integrated.
+- The stale `feature/phase-m-visual-pass` Agy worktree retains its pre-existing uncommitted UI files and was not touched.
+- The primary `feature/GT-33-ocr-integration` worktree's untracked design references, audit report and `experiments/` remain untouched. Other user-generated A54 evidence and the prior `.coverage` artifact remain in their original worktrees.
+- PR #33 contains the reviewed Flutter follow-up commit; its worktree is clean. No changes were made to `main`, `develop`, or the backend hardening worktree.
+
+### Required next actions
+
+1. A human teammate must review and approve PR #32 and PR #33. This agent did not merge either PR or bypass repository protection.
+2. After both merges, run exact-head CI on updated develop and confirm the single Alembic head.
+3. Create the develop-to-main PR, obtain its required human review, merge through the protected workflow, and verify exact-main CI.
+4. Reconnect an emulator for a fresh synthetic mobile OCR/registration run; do not overwrite the preserved form data. Physical A54, public deployment, and Docker verification remain separate gates.
+
+**Current decision: NO-GO for final main consolidation.** The accepted source is synchronized, but PRs #32 and #33 are not yet in either branch. Human reviews and protected merges remain required.

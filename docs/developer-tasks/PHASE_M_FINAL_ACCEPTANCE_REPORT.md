@@ -119,3 +119,46 @@ The Flutter client contains corresponding screens and API integrations, but the 
 ## Recommendation
 
 **NO-GO for full Phase M acceptance.** The app and local Flutter quality gates are in good condition, and selected A54 workflows succeeded. Keep PR #24 in Draft until exact-head CI is green and the physical supervisor/submission/review workflow is verified. Human review is still required before merge.
+
+## Closure update — 2026-12-08
+
+This addendum supersedes the earlier PR #24 Draft status above. PR #24 is merged. The current mobile follow-up is PR #33, not PR #24.
+
+### Latest Flutter follow-up
+
+- Branch: `feature/phase-m-final-visual`.
+- Base: `develop` at `8792901b8f5036463ba926b1014563e75b53e9c6`.
+- Commit: `2a786d8fc9cbbe044337091b8f4db2cc5c035d76` (`fix(mobile): refine task, calendar and approval visuals`).
+- PR #33: https://github.com/MahmoudNagiubX/GradTrack/pull/33 — open for human review; all four jobs passed on exact head in [run 47928201649](https://github.com/MahmoudNagiubX/GradTrack/actions/runs/47928201649).
+
+The follow-up wraps task-board filters on narrow screens, refines the vector task track and curved approval-seal label, handles punctuation in avatar initials, and clarifies the calendar empty state. It adds regression tests for those behaviors.
+
+### Current verification
+
+| Check | Result |
+|---|---|
+| `flutter test --coverage --concurrency=1 --reporter compact` | 72 passed |
+| `python tool/check_coverage.py` | 86.24% app; 87.48% state layer |
+| `dart format --output=none --set-exit-if-changed lib test` | Passed; 71 files, no changes |
+| `flutter analyze --no-pub` | Passed; no issues (90.3 seconds) |
+| `flutter build apk --debug --dart-define=GRADTRACK_API_BASE_URL=http://10.0.2.2:8000` | Passed |
+| `git diff --check` | Passed before commit |
+| PR #33 Actions | All four jobs passed on `2a786d8` |
+
+The exact PR #33 CI reported 72 tests, 86.23% app coverage, and 87.48% state coverage. The local rerun measured 86.24% app coverage. The debug APK is `C:\Users\mahmo\Desktop\GradTrack-mobile-visual-final\src\mobile\build\app\outputs\flutter-apk\app-debug.apk` with SHA-256 `0F89E73DEFAD134278093A2C8A3DF8BF69FD2EE64B54A82CDFA10E834D9D0D32`.
+
+### Emulator and live-service evidence
+
+The APK was installed successfully with `adb install -r` on the Android 35 `GradTrack_API_35` emulator and launched to the branded splash screen; [android-emulator-splash.png](evidence/phase-m/android-emulator-splash.png) is the safe synthetic-free capture. The emulator later disconnected from ADB. No physical Samsung A54 was connected. The app build uses `10.0.2.2:8000` for the emulator API route.
+
+FastAPI from main SHA `40bdc45ebdf0618dd6082dd3a9db0322310bc639` remained healthy on port 8000; application and PostgreSQL health returned HTTP 200. Earlier emulator work exercised selecting a synthetic ECU-style image and reviewing/editing OCR suggestions. In this closeout, the app restored a previously populated registration form; it was preserved without submission or clearing. A new mobile registration submission is not claimed as verified here.
+
+Separately, the actual React registration flow on PR #32 was exercised in isolated headless Chrome against the same API. A committed synthetic card produced both suggestions; the form accepted corrections and preserved a leading-zero ID; synthetic registration and authenticated workspace entry succeeded. No values or credentials are included in this report. The React sign-in screen was captured at 1440 × 1000 in [react-pr32-sign-in-1440.png](evidence/phase-w/react-pr32-sign-in-1440.png). The browser access host for interactive CUA was unavailable; the capture and flow used a local isolated headless Chrome session.
+
+### Integration and remaining gates
+
+- Current remote `main` is `40bdc45`; `develop` is `8792901`. The accepted application source directories match. PR #32 (React refinement) and PR #33 (this Flutter follow-up) remain open and are not included in those branch heads.
+- The emulator package was installed from PR #33, not built from `main`. The physical device workflow and comprehensive screen-by-screen acceptance remain unverified.
+- No public deployment, release tag, or `main` merge is claimed. Human review is still required before protected merges.
+
+**Current recommendation: NO-GO for final Phase M/system acceptance.** The latest Flutter code is built, locally verified, installed on the emulator, and CI-green; emulator reconnection for a fresh mobile registration submission and the protected PR reviews/merges remain outstanding.
