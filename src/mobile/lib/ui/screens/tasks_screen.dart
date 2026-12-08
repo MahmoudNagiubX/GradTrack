@@ -734,34 +734,28 @@ class TasksScreenState extends State<TasksScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          child: Row(
-            children: [
-              Padding(
-                padding: const EdgeInsets.only(right: 6),
-                child: _TasksFilterPill(
-                  label: 'All (${allTasks.length})',
-                  selected: _boardStatusFilter == null,
-                  onTap: () => setState(() => _boardStatusFilter = null),
+        Wrap(
+          key: const Key('tasks_board_filter_wrap'),
+          spacing: 6,
+          runSpacing: 8,
+          children: [
+            _TasksFilterPill(
+              label: 'All (${allTasks.length})',
+              selected: _boardStatusFilter == null,
+              onTap: () => setState(() => _boardStatusFilter = null),
+            ),
+            ...TaskStatus.values.map((status) {
+              final count = allTasks.where((t) => t.status == status).length;
+              final selected = _boardStatusFilter == status;
+              return _TasksFilterPill(
+                label: '${status.label} ($count)',
+                selected: selected,
+                onTap: () => setState(
+                  () => _boardStatusFilter = selected ? null : status,
                 ),
-              ),
-              ...TaskStatus.values.map((status) {
-                final count = allTasks.where((t) => t.status == status).length;
-                final selected = _boardStatusFilter == status;
-                return Padding(
-                  padding: const EdgeInsets.only(right: 6),
-                  child: _TasksFilterPill(
-                    label: '${status.label} ($count)',
-                    selected: selected,
-                    onTap: () => setState(
-                      () => _boardStatusFilter = selected ? null : status,
-                    ),
-                  ),
-                );
-              }),
-            ],
-          ),
+              );
+            }),
+          ],
         ),
         const SizedBox(height: 10),
         ...visibleStatuses.map((status) {
