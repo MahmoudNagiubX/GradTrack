@@ -158,7 +158,7 @@ This continuation supersedes the earlier “no open feature PRs” and “GO for
 - `origin/develop`: `8792901b8f5036463ba926b1014563e75b53e9c6`.
 - `develop` is an ancestor of `main`. A source diff over `src/backend`, `src/mobile`, `src/web`, and `.github` returned no differences. The branches currently contain the same accepted application source.
 - PR #24 is merged. Its approved Flutter changes are present through the later develop-to-main synchronization.
-- PR #32 is open, ready for review, targeting `develop`, head `891602ba1f92002df519bf64661f6ef68a147cba`. All four jobs passed in [run 47919132060](https://github.com/MahmoudNagiubX/GradTrack/actions/runs/47919132060).
+- PR #32 is open, ready for review, targeting `develop`. The latest source candidate checked before these report-only updates was `12f400ed292321f665f49c7a3497ba37977fc4bb`; all four jobs passed on that exact SHA in [run 47950508293](https://github.com/MahmoudNagiubX/GradTrack/actions/runs/47950508293). The current documentation-only head is checked separately in the PR's current status checks.
 - PR #33 is open, targeting `develop`, head `2a786d8fc9cbbe044337091b8f4db2cc5c035d76`. All four jobs passed in [run 47928201649](https://github.com/MahmoudNagiubX/GradTrack/actions/runs/47928201649).
 - Neither PR has a submitted review. The only open PRs at the refreshed check are #32 and #33. No develop-to-main PR should be opened until they are reviewed and integrated.
 
@@ -177,7 +177,7 @@ Exact-commit CI is also green for main `40bdc45` in [run 47863449901](https://gi
 - Tesseract 5.4.0.20240606 had English data available. The failure was an inherited stale `TESSDATA_PREFIX`; unsetting it restored lookup. The local executable override was process configuration only; no machine-specific path was added to source.
 - A real React registration flow in an isolated headless Chrome profile uploaded the committed synthetic ECU-style fixture through PR #32 and the port-8000 API. Both suggestions appeared, edits (including a leading-zero ID) were accepted, registration succeeded, and the app entered its authenticated workspace. No extracted values or credentials are recorded.
 - React at `127.0.0.1:5177` and the PR #32 preview at `127.0.0.1:5176` returned HTTP 200. A sign-in screenshot is stored at [react-pr32-sign-in-1440.png](evidence/phase-w/react-pr32-sign-in-1440.png).
-- The Flutter APK built from PR #33 was installed successfully on the Android 35 `GradTrack_API_35` emulator. APK SHA-256: `0F89E73DEFAD134278093A2C8A3DF8BF69FD2EE64B54A82CDFA10E834D9D0D32`. At the last ADB check, no emulator was connected, so the current connected-device state is not verified. Physical Samsung A54 testing remains deferred.
+- The Flutter APK built from PR #33 was installed successfully on the Android 35 `GradTrack_API_35` emulator. APK SHA-256: `0F89E73DEFAD134278093A2C8A3DF8BF69FD2EE64B54A82CDFA10E834D9D0D32`. The later emulator checkpoint below verifies the AVD is online and this exact package is installed. Physical Samsung A54 testing remains deferred.
 - The emulator restored a previously populated registration form. It was preserved without submission or clearing. Mobile registration from the latest APK is therefore not claimed as verified in this continuation.
 
 ### Preserved worktrees and excluded changes
@@ -195,3 +195,7 @@ Exact-commit CI is also green for main `40bdc45` in [run 47863449901](https://gi
 4. Reconnect an emulator for a fresh synthetic mobile OCR/registration run; do not overwrite the preserved form data. Physical A54, public deployment, and Docker verification remain separate gates.
 
 **Current decision: NO-GO for final main consolidation.** The accepted source is synchronized, but PRs #32 and #33 are not yet in either branch. Human reviews and protected merges remain required.
+
+## Final emulator checkpoint — 2026-12-08
+
+After the preceding status snapshot, the existing AVD was restarted without wiping its data. ADB reports `emulator-5554` online with boot complete. The PR #33 debug APK was reinstalled; its SHA-256 matches the artifact recorded above. Launching `edu.gradtrack.gradtrack_mobile/.MainActivity` confirmed that GradTrack is open in the top-most activity. The previously populated registration form was preserved; no data was cleared or submitted during this checkpoint. No physical Samsung Galaxy A54 is connected.

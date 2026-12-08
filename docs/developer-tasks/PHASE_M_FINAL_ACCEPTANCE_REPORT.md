@@ -1,4 +1,4 @@
-﻿# Phase M Final Acceptance Report
+# Phase M Final Acceptance Report
 
 **Date:** 2026-12-07
 **Decision:** **NO-GO for full Phase M acceptance.** The Flutter app builds and its automated quality gates pass. Selected Samsung A54 and live API flows were exercised, but the complete device workflow matrix, exact-head CI for the newest report commit, and human PR review are still required.
@@ -162,3 +162,7 @@ Separately, the actual React registration flow on PR #32 was exercised in isolat
 - No public deployment, release tag, or `main` merge is claimed. Human review is still required before protected merges.
 
 **Current recommendation: NO-GO for final Phase M/system acceptance.** The latest Flutter code is built, locally verified, installed on the emulator, and CI-green; emulator reconnection for a fresh mobile registration submission and the protected PR reviews/merges remain outstanding.
+
+## Final emulator checkpoint — 2026-12-08
+
+After the preceding status snapshot, the existing AVD was restarted without wiping its data. ADB reports `emulator-5554` online with boot complete. The PR #33 debug APK was reinstalled; its SHA-256 matches the artifact recorded above. Launching `edu.gradtrack.gradtrack_mobile/.MainActivity` confirmed that GradTrack is open in the top-most activity. The previously populated registration form was preserved; no data was cleared or submitted during this checkpoint. No physical Samsung Galaxy A54 is connected.
