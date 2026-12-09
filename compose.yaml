@@ -120,10 +120,7 @@ services:
         ipv4_address: ${GRADTRACK_NGINX_IP:-172.31.240.2}
     healthcheck:
       test:
-        [
-          "CMD-SHELL",
-          "wget -q -O /dev/null http://127.0.0.1:8080/ && wget -q -O /dev/null http://127.0.0.1:8080/api/health/database",
-        ]
+        ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/healthz"]
       interval: 10s
       timeout: 5s
       retries: 12
