@@ -457,6 +457,13 @@ class _BridgedTokenStorage implements TokenStorage {
     _SyncTokenBridge.tokens[_inner] = token;
     await _inner.writeToken(token);
   }
+
+  @override
+  Future<String?> readTokenApiBaseUrl() => _inner.readTokenApiBaseUrl();
+
+  @override
+  Future<void> writeTokenApiBaseUrl(String? apiBaseUrl) =>
+      _inner.writeTokenApiBaseUrl(apiBaseUrl);
 }
 
 _ControllableBackend _seedStandardBackend() {
@@ -1005,6 +1012,7 @@ void main() {
         final backend = _seedStandardBackend();
         final tokenStorage = MemoryTokenStorage();
         await tokenStorage.writeToken('tok-coord');
+        await tokenStorage.writeTokenApiBaseUrl('http://127.0.0.1:8000');
         final session = _buildTestSession(backend, tokenStorage: tokenStorage);
         final workspace = WorkspaceController(session);
         addTearDown(() {

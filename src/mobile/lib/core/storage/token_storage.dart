@@ -4,6 +4,8 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 abstract interface class TokenStorage {
   Future<String?> readToken();
   Future<void> writeToken(String token);
+  Future<String?> readTokenApiBaseUrl();
+  Future<void> writeTokenApiBaseUrl(String? apiBaseUrl);
   Future<void> clearToken();
 }
 
@@ -17,6 +19,8 @@ class SecureTokenStorage implements TokenStorage {
           );
 
   static const String _tokenKey = 'gradtrack_access_token';
+  static const String _tokenApiBaseUrlKey =
+      'gradtrack_access_token_api_base_url';
   final FlutterSecureStorage _storage;
 
   @override
@@ -27,12 +31,29 @@ class SecureTokenStorage implements TokenStorage {
       _storage.write(key: _tokenKey, value: token);
 
   @override
-  Future<void> clearToken() => _storage.delete(key: _tokenKey);
+  Future<String?> readTokenApiBaseUrl() =>
+      _storage.read(key: _tokenApiBaseUrlKey);
+
+  @override
+  Future<void> writeTokenApiBaseUrl(String? apiBaseUrl) async {
+    if (apiBaseUrl == null || apiBaseUrl.trim().isEmpty) {
+      await _storage.delete(key: _tokenApiBaseUrlKey);
+    } else {
+      await _storage.write(key: _tokenApiBaseUrlKey, value: apiBaseUrl);
+    }
+  }
+
+  @override
+  Future<void> clearToken() async {
+    await _storage.delete(key: _tokenKey);
+    await _storage.delete(key: _tokenApiBaseUrlKey);
+  }
 }
 
 /// In-memory token storage for unit and widget tests.
 class MemoryTokenStorage implements TokenStorage {
   String? _token;
+  String? _apiBaseUrl;
 
   @override
   Future<String?> readToken() async => _token;
@@ -43,7 +64,16 @@ class MemoryTokenStorage implements TokenStorage {
   }
 
   @override
+  Future<String?> readTokenApiBaseUrl() async => _apiBaseUrl;
+
+  @override
+  Future<void> writeTokenApiBaseUrl(String? apiBaseUrl) async {
+    _apiBaseUrl = apiBaseUrl;
+  }
+
+  @override
   Future<void> clearToken() async {
     _token = null;
+    _apiBaseUrl = null;
   }
 }
