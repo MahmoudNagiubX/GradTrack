@@ -15,6 +15,7 @@ RUN apt-get update \
     && useradd --system --gid gradtrack --home-dir /nonexistent \
         --shell /usr/sbin/nologin gradtrack \
     && mkdir -p /var/lib/gradtrack/private \
+    && chmod 700 /var/lib/gradtrack/private \
     && chown -R gradtrack:gradtrack /var/lib/gradtrack
 
 WORKDIR /app/src/backend
