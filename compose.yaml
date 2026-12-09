@@ -1,0 +1,140 @@
+name: gradtrack
+
+services:
+  db:
+    image: postgres:16.16-alpine3.25
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-gradtrack}
+      POSTGRES_USER: ${POSTGRES_USER:-gradtrack}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    networks:
+      - database
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}",
+        ]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+
+  migrate:
+    profiles: ["tools"]
+    build:
+      context: .
+      dockerfile: Dockerfile
+    command: ["python", "-m", "alembic", "upgrade", "head"]
+    environment:
+      GRADTRACK_DATABASE_URL: "postgresql+psycopg://${POSTGRES_USER:-gradtrack}:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}@db:5432/${POSTGRES_DB:-gradtrack}"
+    depends_on:
+      db:
+        condition: service_healthy
+    networks:
+      - database
+    restart: "no"
+
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    init: true
+    restart: unless-stopped
+    read_only: true
+    cap_drop: ["ALL"]
+    security_opt:
+      - no-new-privileges:true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=256m
+    command:
+      [
+        "python",
+        "-m",
+        "uvicorn",
+        "app.main:app",
+        "--host",
+        "0.0.0.0",
+        "--port",
+        "8000",
+        "--proxy-headers",
+        "--forwarded-allow-ips=${GRADTRACK_NGINX_IP:-172.31.240.2}",
+        "--root-path",
+        "/api",
+      ]
+    environment:
+      GRADTRACK_DATABASE_URL: "postgresql+psycopg://${POSTGRES_USER:-gradtrack}:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}@db:5432/${POSTGRES_DB:-gradtrack}"
+      GRADTRACK_AUTH_SECRET_KEY: ${GRADTRACK_AUTH_SECRET_KEY:?Set GRADTRACK_AUTH_SECRET_KEY in .env}
+      GRADTRACK_DEBUG: ${GRADTRACK_DEBUG:-false}
+      GRADTRACK_LOG_LEVEL: ${GRADTRACK_LOG_LEVEL:-INFO}
+      GRADTRACK_PRIVATE_UPLOAD_DIR: /var/lib/gradtrack/private
+      GRADTRACK_TESSERACT_CMD: /usr/bin/tesseract
+      GRADTRACK_TESSDATA_DIR: /usr/share/tesseract-ocr/5/tessdata
+      # Exercise the hardened empty-prefix case; GRADTRACK_TESSDATA_DIR is authoritative.
+      TESSDATA_PREFIX: ""
+    volumes:
+      - private_uploads:/var/lib/gradtrack/private
+    depends_on:
+      db:
+        condition: service_healthy
+    networks:
+      database: {}
+      proxy:
+        ipv4_address: ${GRADTRACK_API_IP:-172.31.240.3}
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "python",
+          "-c",
+          "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health/database', timeout=3)",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 20s
+
+  web:
+    build:
+      context: ./src/web
+      dockerfile: Dockerfile
+      args:
+        VITE_GRADTRACK_API_BASE_URL: /api
+    init: true
+    restart: unless-stopped
+    read_only: true
+    cap_drop: ["ALL"]
+    security_opt:
+      - no-new-privileges:true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=256m,mode=1777
+      - /var/cache/nginx:rw,noexec,nosuid,size=16m,mode=0755,uid=101,gid=101
+    ports:
+      - "${GRADTRACK_WEB_BIND_ADDRESS:-127.0.0.1}:${GRADTRACK_WEB_PORT:-8080}:8080"
+    depends_on:
+      api:
+        condition: service_healthy
+    networks:
+      proxy:
+        ipv4_address: ${GRADTRACK_NGINX_IP:-172.31.240.2}
+    healthcheck:
+      test:
+        ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/healthz"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 10s
+
+networks:
+  database:
+    internal: true
+  proxy:
+    ipam:
+      config:
+        - subnet: ${GRADTRACK_PROXY_SUBNET:-172.31.240.0/24}
+
+volumes:
+  postgres_data:
+  private_uploads:

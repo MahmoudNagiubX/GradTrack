@@ -138,7 +138,7 @@ export function CalendarView({
     selectedDay !== null ? itemsByDay.get(selectedDay) ?? [] : filteredItems;
 
   return (
-    <div style={{ display: 'grid', gap: 18 }}>
+    <div className="gt-page">
       <header className="gt-page-header gt-rise">
         <div>
           <div className="gt-eyebrow">Schedule</div>
@@ -150,7 +150,7 @@ export function CalendarView({
           </p>
         </div>
 
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}>
+        <div className="gt-page-actions">
           {teams.length > 1 && (
             <select
               aria-label="Select team"
@@ -393,8 +393,8 @@ export function CalendarView({
                   >
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 8 }}>
                       <div style={{ minWidth: 0 }}>
-                        <div style={{ fontWeight: 700, fontSize: 14 }}>{item.title}</div>
-                        <div style={{ fontSize: 12, color: 'var(--gt-muted-ink)', marginTop: 2 }}>
+                        <div style={{ fontWeight: 700, fontSize: 15 }}>{item.title}</div>
+                        <div style={{ fontSize: 13, color: 'var(--gt-muted-ink)', marginTop: 2 }}>
                           {item.kind === 'milestone' ? 'Milestone' : 'Task'} · {formatDateTime(item.due_at)}
                         </div>
                       </div>

@@ -18,7 +18,9 @@ import {
   ReviewStamp,
   ReviewStatusChip,
   StatusChip,
+  UiIcon,
 } from './BrandMark';
+import { EmptyState } from './EmptyState';
 
 interface SupervisorReviewViewProps {
   client: GradTrackApiClient;
@@ -208,7 +210,7 @@ export function SupervisorReviewView({
   const safeLink = activeItem ? isSafeHttpsUrl(activeItem.url) : null;
 
   return (
-    <div style={{ display: 'grid', gap: 18 }}>
+    <div className="gt-page">
       <header className="gt-page-header gt-rise">
         <div>
           <div className="gt-eyebrow">Assigned Supervisor</div>
@@ -220,14 +222,23 @@ export function SupervisorReviewView({
           </p>
         </div>
 
-        <button
-          type="button"
-          className="gt-btn-outline gt-btn-sm"
-          onClick={() => void loadQueue()}
-          disabled={loading}
-        >
-          {loading ? <GRingSpinner label="Refreshing..." /> : 'Refresh queue'}
-        </button>
+        <div className="gt-page-actions">
+          <button
+            type="button"
+            className="gt-btn-outline gt-btn-sm"
+            onClick={() => void loadQueue()}
+            disabled={loading}
+          >
+            {loading ? (
+              <GRingSpinner label="Refreshing..." />
+            ) : (
+              <>
+                <UiIcon name="refresh" size={15} />
+                <span>Refresh queue</span>
+              </>
+            )}
+          </button>
+        </div>
       </header>
 
       {toastMessage && (
@@ -257,22 +268,13 @@ export function SupervisorReviewView({
       )}
 
       {pending.length === 0 ? (
-        <section className="gt-card gt-rise" style={{ display: 'flex', alignItems: 'center', gap: 18, flexWrap: 'wrap' }}>
-          <svg width="64" height="64" viewBox="0 0 88 88" fill="none" aria-hidden="true">
-            <circle cx="44" cy="44" r="38" fill="#E9EFFA" />
-            <circle cx="44" cy="44" r="24" fill="#FFFFFF" stroke="#001F5B" strokeWidth="2.5" />
-            <path className="gt-draw" pathLength={100} d="M33 44.5l7.5 7.5L55 37" stroke="#001F5B" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round" />
-          </svg>
-          <div>
-            <div className="gt-eyebrow">Queue Clear</div>
-            <h2 className="gt-h2" style={{ fontSize: 20, marginTop: 4 }}>
-              No pending submissions waiting for review
-            </h2>
-            <p style={{ margin: '6px 0 0', color: 'var(--gt-muted-ink)', fontSize: 14 }}>
-              All current submissions from your assigned teams have been reviewed.
-            </p>
-          </div>
-        </section>
+        <EmptyState
+          variant="review"
+          eyebrow="Queue Clear"
+          title="No pending submissions waiting for review"
+          description="All current submissions from your assigned teams have been reviewed."
+          minHeight={240}
+        />
       ) : (
         <>
           {/* Pending queue selector */}
@@ -346,11 +348,11 @@ export function SupervisorReviewView({
 
                     <dl
                       style={{
-                        margin: '14px 0 0',
+                        margin: '16px 0 0',
                         display: 'grid',
                         gridTemplateColumns: 'repeat(auto-fit, minmax(175px, 1fr))',
                         gap: 12,
-                        fontSize: 13,
+                        fontSize: 14,
                       }}
                     >
                       <div>
@@ -436,10 +438,10 @@ export function SupervisorReviewView({
                               <path d="M14 3v6h6" />
                             </svg>
                             <div>
-                              <div style={{ fontWeight: 700 }}>
+                              <div style={{ fontWeight: 700, fontSize: 15 }}>
                                 {activeItem.original_filename ?? 'Uploaded file'}
                               </div>
-                              <div style={{ fontSize: 12, color: 'var(--gt-muted-ink)', marginTop: 2 }}>
+                              <div style={{ fontSize: 13, color: 'var(--gt-muted-ink)', marginTop: 2 }}>
                                 {activeItem.media_type ?? 'application/octet-stream'}
                                 {activeItem.file_size_bytes !== null
                                   ? ` · ${formatBytes(activeItem.file_size_bytes)}`
@@ -456,7 +458,10 @@ export function SupervisorReviewView({
                             {downloadingId === activeItem.id ? (
                               <GRingSpinner label="Downloading..." />
                             ) : (
-                              'Download deliverable'
+                              <>
+                                <UiIcon name="download" size={16} />
+                                <span>Download deliverable</span>
+                              </>
                             )}
                           </button>
                         </div>
@@ -576,13 +581,8 @@ export function SupervisorReviewView({
 
                   <label
                     htmlFor="gt-review-feedback"
-                    style={{
-                      display: 'block',
-                      fontSize: 13,
-                      fontWeight: 700,
-                      marginTop: 14,
-                      marginBottom: 6,
-                    }}
+                    className="gt-field-label"
+                    style={{ marginTop: 14 }}
                   >
                     Feedback (required when returning; optional when approving)
                   </label>
@@ -638,11 +638,8 @@ export function SupervisorReviewView({
                     </button>
                   </div>
 
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 12, fontSize: 12, color: 'var(--gt-muted-ink)' }}>
-                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" style={{ flexShrink: 0 }}>
-                      <rect x="5" y="11" width="14" height="10" rx="2" />
-                      <path d="M8 11V7a4 4 0 0 1 8 0v4" />
-                    </svg>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 12, fontSize: 13, color: 'var(--gt-muted-ink)' }}>
+                    <UiIcon name="lock" size={14} />
                     <span>
                       Only you, as {activeItem.team_name}&rsquo;s assigned supervisor, can approve or return this milestone.
                     </span>
@@ -664,17 +661,21 @@ export function SupervisorReviewView({
         </div>
 
         {teamsProgress.length === 0 ? (
-          <div className="gt-card" style={{ color: 'var(--gt-muted-ink)', fontSize: 14 }}>
-            No teams are currently assigned to you.
-          </div>
+          <EmptyState
+            compact
+            variant="team"
+            headingLevel="h3"
+            title="No assigned teams"
+            description="No teams are currently assigned to you."
+          />
         ) : (
           <div className="gt-grid-3">
             {teamsProgress.map((team) => (
-              <article key={team.team_id} className="gt-card">
-                <h3 className="gt-h2" style={{ fontSize: 17 }}>
+              <article key={team.team_id} className="gt-card gt-card-interactive">
+                <h3 className="gt-h2" style={{ fontSize: 18 }}>
                   {team.team_name}
                 </h3>
-                <div className="gt-tabular" style={{ marginTop: 10, fontSize: 13, color: 'var(--gt-muted-ink)', display: 'grid', gap: 4 }}>
+                <div className="gt-tabular" style={{ marginTop: 10, fontSize: 14, color: 'var(--gt-muted-ink)', display: 'grid', gap: 4 }}>
                   <span>
                     Milestones approved:{' '}
                     <strong>

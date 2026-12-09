@@ -7,7 +7,13 @@ import {
   validateUploadFile,
 } from '../api/client';
 import type { RegistrationRequest, UniversityIdOCRResponse } from '../api/types';
-import { GradTrackWordmark, GRingSpinner, StatusChip } from './BrandMark';
+import {
+  FileUploadControl,
+  GradTrackWordmark,
+  GRingSpinner,
+  StatusChip,
+  UiIcon,
+} from './BrandMark';
 
 interface SignInViewProps {
   onSignIn: (email: string, password: string) => Promise<void>;
@@ -38,6 +44,7 @@ export function SignInView({
   const [ocrBusy, setOcrBusy] = useState(false);
   const [ocrError, setOcrError] = useState<string | null>(null);
   const [ocrResult, setOcrResult] = useState<UniversityIdOCRResponse | null>(null);
+  const [ocrFile, setOcrFile] = useState<File | null>(null);
 
   const [submitting, setSubmitting] = useState(false);
   const [fieldError, setFieldError] = useState<string | null>(null);
@@ -94,6 +101,7 @@ export function SignInView({
   async function handleOcrFileChange(file: File | null) {
     setOcrError(null);
     setOcrResult(null);
+    setOcrFile(file);
     if (!file || !onScanUniversityId) return;
 
     const validationMessage = validateUploadFile(file, {
@@ -420,8 +428,9 @@ export function SignInView({
           className={fieldError || serverError ? 'gt-card gt-shake' : 'gt-card gt-rise'}
           style={{
             width: '100%',
-            maxWidth: 'min(440px, calc(100vw - 64px))',
-            padding: 28,
+            maxWidth: 'min(456px, calc(100vw - 48px))',
+            padding: 30,
+            borderRadius: 24,
             boxShadow: 'var(--gt-shadow-card)',
           }}
         >
@@ -458,13 +467,13 @@ export function SignInView({
           {mode === 'signin' ? (
             <>
               <div style={{ marginBottom: 18 }}>
-                <h2 className="gt-h2" style={{ fontSize: 28 }}>
+                <h2 className="gt-h2" style={{ fontSize: 30 }}>
                   Welcome back
                 </h2>
                 <p
                   style={{
                     margin: '6px 0 0',
-                    fontSize: 14,
+                    fontSize: 15,
                     color: 'var(--gt-muted-ink)',
                     lineHeight: 1.5,
                   }}
@@ -475,10 +484,7 @@ export function SignInView({
 
               <form onSubmit={handleSignInSubmit} noValidate style={{ display: 'grid', gap: 16 }}>
                 <div>
-                  <label
-                    htmlFor="gt-signin-email"
-                    style={{ display: 'block', fontSize: 13, fontWeight: 700, marginBottom: 6 }}
-                  >
+                  <label htmlFor="gt-signin-email" className="gt-field-label">
                     Email address
                   </label>
                   <input
@@ -495,10 +501,7 @@ export function SignInView({
                 </div>
 
                 <div>
-                  <label
-                    htmlFor="gt-signin-password"
-                    style={{ display: 'block', fontSize: 13, fontWeight: 700, marginBottom: 6 }}
-                  >
+                  <label htmlFor="gt-signin-password" className="gt-field-label">
                     Password
                   </label>
                   <div style={{ display: 'flex', gap: 8 }}>
@@ -519,9 +522,10 @@ export function SignInView({
                       onClick={() => setShowPassword((prev) => !prev)}
                       disabled={submitting}
                       aria-label={showPassword ? 'Hide password' : 'Show password'}
-                      style={{ flexShrink: 0 }}
+                      style={{ flexShrink: 0, height: 44 }}
                     >
-                      {showPassword ? 'Hide' : 'Show'}
+                      <UiIcon name={showPassword ? 'eyeOff' : 'eye'} size={16} />
+                      <span>{showPassword ? 'Hide' : 'Show'}</span>
                     </button>
                   </div>
                 </div>
@@ -548,7 +552,7 @@ export function SignInView({
                 </button>
 
                 {onRegister && (
-                  <p style={{ margin: 0, fontSize: 13, color: 'var(--gt-muted-ink)', textAlign: 'center' }}>
+                  <p style={{ margin: 0, fontSize: 14, color: 'var(--gt-muted-ink)', textAlign: 'center' }}>
                     New to GradTrack?{' '}
                     <button
                       type="button"
@@ -571,13 +575,13 @@ export function SignInView({
           ) : (
             <>
               <div style={{ marginBottom: 16 }}>
-                <h2 className="gt-h2" style={{ fontSize: 26 }}>
+                <h2 className="gt-h2" style={{ fontSize: 28 }}>
                   Create student account
                 </h2>
                 <p
                   style={{
                     margin: '6px 0 0',
-                    fontSize: 13,
+                    fontSize: 15,
                     color: 'var(--gt-muted-ink)',
                     lineHeight: 1.5,
                   }}
@@ -592,33 +596,35 @@ export function SignInView({
                     marginBottom: 16,
                     padding: 14,
                     borderRadius: 16,
-                    border: '1px dashed var(--gt-border-muted)',
+                    border: '1px solid var(--gt-border)',
                     background: 'var(--gt-off-white)',
                     display: 'grid',
-                    gap: 8,
+                    gap: 10,
                   }}
                 >
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
                     <label
                       htmlFor="gt-ocr-upload"
-                      style={{ fontSize: 13, fontWeight: 700 }}
+                      className="gt-field-label"
+                      style={{ marginBottom: 0 }}
                     >
                       Scan University ID (optional)
                     </label>
                     <StatusChip label="Assisted Entry" tone="neutral" />
                   </div>
-                  <div style={{ fontSize: 12, color: 'var(--gt-muted-ink)', lineHeight: 1.45 }}>
+                  <div className="gt-helper-text">
                     Extracts English full name and student ID as editable suggestions. Images are not stored and OCR does not verify eligibility.
                   </div>
-                  <input
+                  <FileUploadControl
                     id="gt-ocr-upload"
-                    type="file"
                     accept=".png,.jpg,.jpeg,.webp"
                     disabled={ocrBusy || submitting}
-                    onChange={(e) => {
-                      const file = e.target.files?.[0] ?? null;
-                      void handleOcrFileChange(file);
-                    }}
+                    busy={ocrBusy}
+                    busyLabel="Scanning ID card..."
+                    selectedFile={ocrFile}
+                    buttonLabel="Choose university ID image"
+                    hint="PNG, JPEG, or WebP"
+                    onFileSelect={(file) => void handleOcrFileChange(file)}
                   />
                   {ocrBusy && <GRingSpinner label="Scanning ID card..." />}
                   {ocrError && (
@@ -653,10 +659,7 @@ export function SignInView({
 
               <form onSubmit={handleRegisterSubmit} noValidate style={{ display: 'grid', gap: 14 }}>
                 <div>
-                  <label
-                    htmlFor="gt-reg-name"
-                    style={{ display: 'block', fontSize: 13, fontWeight: 700, marginBottom: 6 }}
-                  >
+                  <label htmlFor="gt-reg-name" className="gt-field-label">
                     Full name
                   </label>
                   <input
@@ -673,10 +676,7 @@ export function SignInView({
                 </div>
 
                 <div>
-                  <label
-                    htmlFor="gt-reg-student-number"
-                    style={{ display: 'block', fontSize: 13, fontWeight: 700, marginBottom: 6 }}
-                  >
+                  <label htmlFor="gt-reg-student-number" className="gt-field-label">
                     Student ID (optional)
                   </label>
                   <input
@@ -691,10 +691,7 @@ export function SignInView({
                 </div>
 
                 <div>
-                  <label
-                    htmlFor="gt-reg-email"
-                    style={{ display: 'block', fontSize: 13, fontWeight: 700, marginBottom: 6 }}
-                  >
+                  <label htmlFor="gt-reg-email" className="gt-field-label">
                     Email address
                   </label>
                   <input
@@ -711,10 +708,7 @@ export function SignInView({
                 </div>
 
                 <div>
-                  <label
-                    htmlFor="gt-reg-password"
-                    style={{ display: 'block', fontSize: 13, fontWeight: 700, marginBottom: 6 }}
-                  >
+                  <label htmlFor="gt-reg-password" className="gt-field-label">
                     Password (exactly 8 characters)
                   </label>
                   <div style={{ display: 'flex', gap: 8 }}>
@@ -735,12 +729,13 @@ export function SignInView({
                       onClick={() => setShowRegPassword((prev) => !prev)}
                       disabled={submitting}
                       aria-label={showRegPassword ? 'Hide registration password' : 'Show registration password'}
-                      style={{ flexShrink: 0 }}
+                      style={{ flexShrink: 0, height: 44 }}
                     >
-                      {showRegPassword ? 'Hide' : 'Show'}
+                      <UiIcon name={showRegPassword ? 'eyeOff' : 'eye'} size={16} />
+                      <span>{showRegPassword ? 'Hide' : 'Show'}</span>
                     </button>
                   </div>
-                  <div style={{ fontSize: 12, color: 'var(--gt-muted-ink)', marginTop: 4 }}>
+                  <div className="gt-helper-text" style={{ marginTop: 4 }}>
                     Character count: <strong className="gt-tabular">{regPasswordCharacterCount}/8</strong>
                   </div>
                 </div>

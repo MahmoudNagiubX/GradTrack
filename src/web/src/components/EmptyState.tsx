@@ -10,7 +10,8 @@ export type EmptyStateVariant =
   | 'notifications'
   | 'milestones'
   | 'submissions'
-  | 'team';
+  | 'team'
+  | 'review';
 
 interface EmptyStateProps {
   variant: EmptyStateVariant;
@@ -408,6 +409,38 @@ function EmptyIllustration({
           />
         </svg>
       );
+
+    case 'review':
+      return (
+        <svg {...common}>
+          <circle cx="44" cy="44" r="38" fill="#E9EFFA" />
+          <circle
+            cx="44"
+            cy="44"
+            r="32"
+            stroke="#0D4ABC"
+            strokeOpacity="0.18"
+            strokeWidth="1.5"
+            strokeDasharray="4 5"
+          />
+          <circle
+            cx="44"
+            cy="44"
+            r="23"
+            fill="#FFFFFF"
+            stroke="#001F5B"
+            strokeWidth="2.4"
+          />
+          <path
+            d="M34 44.5l6.8 6.8L54.5 37"
+            stroke="#001F5B"
+            strokeWidth="3.2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+          <circle cx="65" cy="24" r="5" fill="#A60405" />
+        </svg>
+      );
   }
 }
 
@@ -423,7 +456,7 @@ export function EmptyState({
 }: EmptyStateProps) {
   const HeadingTag = headingLevel;
   const headingClass = headingLevel === 'h1' ? 'gt-h1' : 'gt-h2';
-  const headingFontSize = headingLevel === 'h1' ? 24 : compact ? 16 : 20;
+  const headingFontSize = headingLevel === 'h1' ? 24 : compact ? 17 : 21;
 
   return (
     <div
@@ -435,7 +468,7 @@ export function EmptyState({
         justifyContent: 'center',
         textAlign: 'center',
         gap: compact ? 10 : 12,
-        padding: compact ? '22px 16px' : '36px 24px',
+        padding: compact ? '22px 18px' : '36px 24px',
         minHeight,
         marginTop: compact ? 12 : undefined,
         borderRadius: compact ? 16 : undefined,
@@ -443,7 +476,7 @@ export function EmptyState({
         border: compact ? '1px dashed var(--gt-border-muted)' : undefined,
       }}
     >
-      <EmptyIllustration variant={variant} size={compact ? 64 : 80} />
+      <EmptyIllustration variant={variant} size={compact ? 64 : 84} />
       <div style={{ display: 'grid', gap: 6, maxWidth: '46ch' }}>
         {eyebrow && <div className="gt-eyebrow">{eyebrow}</div>}
         <HeadingTag className={headingClass} style={{ fontSize: headingFontSize }}>
@@ -453,7 +486,7 @@ export function EmptyState({
           style={{
             margin: 0,
             color: 'var(--gt-muted-ink)',
-            fontSize: compact ? 13 : 14,
+            fontSize: compact ? 14 : 15,
             lineHeight: 1.55,
           }}
         >

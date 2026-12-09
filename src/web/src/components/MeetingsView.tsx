@@ -349,7 +349,7 @@ export function MeetingsView({
   }
 
   return (
-    <div style={{ display: 'grid', gap: 18 }}>
+    <div className="gt-page">
       <header className="gt-page-header gt-rise">
         <div>
           <div className="gt-eyebrow">Meetings</div>
@@ -357,7 +357,7 @@ export function MeetingsView({
             {selectedTeam.name} Meetings
           </h1>
           <p className="gt-page-subtitle">
-            Notes, decisions, and action items. File attachments are not exposed by the API.
+            Capture discussion notes and turn decisions into clear next steps.
           </p>
         </div>
         {teams.length > 1 && (
@@ -387,7 +387,7 @@ export function MeetingsView({
         <form onSubmit={handleCreateMeeting} style={{ marginTop: 12, display: 'grid', gap: 12 }}>
           <div className="gt-grid-2">
             <div>
-              <label htmlFor="gt-meeting-title" style={{ display: 'block', fontSize: 13, fontWeight: 700, marginBottom: 6 }}>
+              <label htmlFor="gt-meeting-title" className="gt-field-label">
                 Meeting title
               </label>
               <input
@@ -401,7 +401,7 @@ export function MeetingsView({
               />
             </div>
             <div>
-              <label htmlFor="gt-meeting-at" style={{ display: 'block', fontSize: 13, fontWeight: 700, marginBottom: 6 }}>
+              <label htmlFor="gt-meeting-at" className="gt-field-label">
                 Date &amp; time
               </label>
               <input
@@ -415,7 +415,7 @@ export function MeetingsView({
             </div>
           </div>
           <div>
-            <label htmlFor="gt-meeting-notes" style={{ display: 'block', fontSize: 13, fontWeight: 700, marginBottom: 6 }}>
+            <label htmlFor="gt-meeting-notes" className="gt-field-label">
               Notes
             </label>
             <textarea
@@ -455,9 +455,9 @@ export function MeetingsView({
       ) : meetings.length === 0 ? (
         <EmptyState
           variant="meetings"
-          eyebrow="No Meetings Yet"
+          eyebrow="Meeting log"
           title="No meetings logged yet"
-          description="Record your first team or supervisor meeting above to capture notes, decisions, and action items."
+          description="Record your first meeting to capture notes, decisions, and next steps."
           minHeight={240}
         />
       ) : (
@@ -484,8 +484,8 @@ export function MeetingsView({
                       }}
                       onClick={() => setSelectedMeetingId(m.id)}
                     >
-                      <span style={{ fontWeight: 700, fontSize: 14 }}>{m.title}</span>
-                      <span style={{ fontSize: 12, opacity: 0.85 }}>{formatDateTime(m.meeting_at)}</span>
+                      <span style={{ fontWeight: 700, fontSize: 15 }}>{m.title}</span>
+                      <span style={{ fontSize: 13, opacity: 0.85 }}>{formatDateTime(m.meeting_at)}</span>
                     </button>
                   );
                 })}
@@ -500,7 +500,7 @@ export function MeetingsView({
                   <div>
                     <div className="gt-eyebrow">Meeting Notes</div>
                     <h2 className="gt-h2" style={{ fontSize: 22, marginTop: 4 }}>{activeMeeting.title}</h2>
-                    <div style={{ fontSize: 12, color: 'var(--gt-muted-ink)', marginTop: 2 }}>
+                    <div style={{ fontSize: 13, color: 'var(--gt-muted-ink)', marginTop: 3 }}>
                       {formatDateTime(activeMeeting.meeting_at)}
                     </div>
                   </div>
@@ -546,7 +546,7 @@ export function MeetingsView({
                     </div>
                   </form>
                 ) : (
-                  <p style={{ margin: '12px 0 0', whiteSpace: 'pre-wrap', lineHeight: 1.55, fontSize: 14 }}>
+                  <p style={{ margin: '12px 0 0', whiteSpace: 'pre-wrap', lineHeight: 1.55, fontSize: 15 }}>
                     {activeMeeting.notes || 'No meeting notes recorded.'}
                   </p>
                 )}
@@ -562,13 +562,13 @@ export function MeetingsView({
                       Decisions ({decisions.length})
                     </h3>
                     {decisions.length === 0 ? (
-                      <p style={{ margin: 0, fontSize: 13, color: 'var(--gt-muted-ink)' }}>No decisions recorded.</p>
+                      <p style={{ margin: 0, fontSize: 14, color: 'var(--gt-muted-ink)' }}>No decisions recorded.</p>
                     ) : (
                       <ul style={{ listStyle: 'none', padding: 0, margin: 0, display: 'grid', gap: 8 }}>
                         {decisions.map((d) => (
-                          <li key={d.id} style={{ padding: 10, borderRadius: 12, background: 'var(--gt-off-white)', fontSize: 13 }}>
+                          <li key={d.id} style={{ padding: 11, borderRadius: 12, background: 'var(--gt-off-white)', fontSize: 14 }}>
                             <div>{d.description}</div>
-                            <div style={{ fontSize: 12, color: 'var(--gt-muted-ink)', marginTop: 4 }}>
+                            <div style={{ fontSize: 13, color: 'var(--gt-muted-ink)', marginTop: 4 }}>
                               {memberNameById.get(d.created_by) ?? 'Member'} · {formatDate(d.created_at)}
                             </div>
                           </li>
@@ -598,7 +598,7 @@ export function MeetingsView({
                       Action Items ({actionItems.length})
                     </h3>
                     {actionItems.length === 0 ? (
-                      <p style={{ margin: 0, fontSize: 13, color: 'var(--gt-muted-ink)' }}>No action items yet.</p>
+                      <p style={{ margin: 0, fontSize: 14, color: 'var(--gt-muted-ink)' }}>No action items yet.</p>
                     ) : (
                       <ul style={{ listStyle: 'none', padding: 0, margin: 0, display: 'grid', gap: 8 }}>
                         {actionItems.map((item) => {
@@ -607,19 +607,19 @@ export function MeetingsView({
                             <li
                               key={item.id}
                               style={{
-                                padding: 10,
+                                padding: 11,
                                 borderRadius: 12,
                                 border: '1px solid var(--gt-border)',
                                 display: 'flex',
                                 justifyContent: 'space-between',
                                 alignItems: 'center',
                                 gap: 8,
-                                fontSize: 13,
+                                fontSize: 14,
                               }}
                             >
                               <div>
                                 <div style={{ fontWeight: 600 }}>{item.description}</div>
-                                <div style={{ fontSize: 12, color: 'var(--gt-muted-ink)', marginTop: 2 }}>
+                                <div style={{ fontSize: 13, color: 'var(--gt-muted-ink)', marginTop: 2 }}>
                                   {memberNameById.get(item.assignee_id) ?? 'Assignee'} · Due {formatDate(item.due_at)}
                                 </div>
                                 {item.task_id && <StatusChip label="Linked to task" tone="navy" />}

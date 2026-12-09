@@ -1,0 +1,32 @@
+.git/
+.github/
+.venv/
+**/.venv/
+**/__pycache__/
+**/*.py[cod]
+**/node_modules/
+**/dist/
+**/build/
+**/coverage/
+.pytest_cache/
+.ruff_cache/
+.coverage
+coverage.xml
+htmlcov/
+src/backend/tests/
+features/
+experiments/
+docs/
+src/mobile/
+src/web/node_modules/
+src/web/dist/
+src/web/coverage/
+.env
+.env.*
+*.log
+*.sqlite3
+.gradtrack-private-uploads/
+.gradtrack-upload-staging/
+GradTrack Screens.html
+GradTrack Screens.pdf
+GradTrack_Refined_Screens.zip
