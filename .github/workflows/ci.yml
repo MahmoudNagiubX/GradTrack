@@ -216,3 +216,100 @@ jobs:
           path: src/web/coverage/lcov.info
           if-no-files-found: error
           retention-days: 14
+
+  docker-stack:
+    name: Docker Compose integration
+    runs-on: ubuntu-latest
+    env:
+      COMPOSE_PROJECT_NAME: gradtrack-ci-${{ github.run_id }}-${{ github.run_attempt }}
+      COMPOSE_FILE: compose.yaml:compose.ci.yaml
+      POSTGRES_DB: gradtrack_ci
+      POSTGRES_USER: gradtrack_ci
+      POSTGRES_PASSWORD: ci-only-not-a-secret
+      GRADTRACK_AUTH_SECRET_KEY: synthetic-only-ci-auth-key-with-at-least-32-bytes
+      GRADTRACK_DEBUG: "false"
+      GRADTRACK_LOG_LEVEL: WARNING
+      GRADTRACK_WEB_BIND_ADDRESS: 127.0.0.1
+      GRADTRACK_WEB_PORT: 8080
+      GRADTRACK_PROXY_SUBNET: 172.31.240.0/24
+      GRADTRACK_NGINX_IP: 172.31.240.2
+      GRADTRACK_API_IP: 172.31.240.3
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Validate Compose configuration
+        run: docker compose config --quiet
+
+      - name: Build the backend and production web images
+        run: docker compose build
+
+      - name: Start database, migrate, and start the web/API stack
+        run: |
+          docker compose up -d --wait --wait-timeout 120 db
+          docker compose --profile tools run --build --rm migrate
+          docker compose up -d --wait --wait-timeout 120 api web || {
+            docker compose ps --all
+            docker compose logs --no-color api web
+            exit 1
+          }
+
+      - name: Verify proxy, OCR, Gherkin workflows, persistence, and backup restore
+        run: |
+          set -euo pipefail
+          curl --fail --silent --show-error http://127.0.0.1:8080/ >/dev/null
+          curl --fail --silent --show-error http://127.0.0.1:8080/projects | grep -q '<div id="root">'
+          curl --fail --silent --show-error http://127.0.0.1:8080/api/health/database | grep -q '"status":"ok"'
+          curl --fail --silent --show-error http://127.0.0.1:8080/api/docs | grep -q 'Swagger UI'
+          curl --fail --silent --show-error http://127.0.0.1:8080/api/openapi.json | grep -q '"openapi"'
+          migration_heads="$(docker compose exec -T api python -m alembic heads | grep -c ' (head)')"
+          test "$migration_heads" -eq 1
+          docker compose up -d --force-recreate --wait --wait-timeout 120 api
+          proxy_recovered=false
+          for attempt in $(seq 1 20); do
+            if curl --fail --silent --show-error http://127.0.0.1:8080/api/health/database | grep -q '"status":"ok"'; then
+              proxy_recovered=true
+              break
+            fi
+            sleep 1
+          done
+          test "$proxy_recovered" = true
+          ocr_files_before="$(docker compose exec -T api python -c "from pathlib import Path; print(sum(path.is_file() for path in Path('/var/lib/gradtrack/private').rglob('*')))")"
+          python scripts/docker_smoke_check.py
+          ocr_files_after="$(docker compose exec -T api python -c "from pathlib import Path; print(sum(path.is_file() for path in Path('/var/lib/gradtrack/private').rglob('*')))")"
+          test "$ocr_files_after" = "$ocr_files_before"
+          if ! docker compose --profile acceptance run --rm acceptance; then
+            docker compose logs --no-color api web
+            exit 1
+          fi
+
+          user_count_before="$(docker compose exec -T db psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -Atqc 'SELECT count(*) FROM users')"
+          file_count_before="$(docker compose exec -T api python -c "from pathlib import Path; print(sum(path.is_file() for path in Path('/var/lib/gradtrack/private').rglob('*')))")"
+          test "$user_count_before" -gt 0
+          test "$file_count_before" -gt 0
+
+          docker compose up -d --force-recreate --wait --wait-timeout 120 db
+          docker compose up -d --force-recreate --wait --wait-timeout 120 api web
+          user_count_after="$(docker compose exec -T db psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -Atqc 'SELECT count(*) FROM users')"
+          file_count_after="$(docker compose exec -T api python -c "from pathlib import Path; print(sum(path.is_file() for path in Path('/var/lib/gradtrack/private').rglob('*')))")"
+          test "$user_count_after" = "$user_count_before"
+          test "$file_count_after" = "$file_count_before"
+
+          docker compose exec -T db pg_dump -U "$POSTGRES_USER" -Fc -d "$POSTGRES_DB" > "$RUNNER_TEMP/gradtrack-ci.dump"
+          docker compose exec -T db createdb -U "$POSTGRES_USER" gradtrack_restore_check
+          docker compose exec -T db pg_restore --exit-on-error --no-owner -U "$POSTGRES_USER" -d gradtrack_restore_check < "$RUNNER_TEMP/gradtrack-ci.dump"
+          restored_users="$(docker compose exec -T db psql -U "$POSTGRES_USER" -d gradtrack_restore_check -Atqc 'SELECT count(*) FROM users')"
+          test "$restored_users" -eq "$user_count_before"
+
+          docker compose logs --no-color db api web > "$RUNNER_TEMP/gradtrack-container.log"
+          if grep -F -- "$POSTGRES_PASSWORD" "$RUNNER_TEMP/gradtrack-container.log" || grep -F -- "$GRADTRACK_AUTH_SECRET_KEY" "$RUNNER_TEMP/gradtrack-container.log"; then
+            echo "A configured secret was found in container logs." >&2
+            exit 1
+          fi
+          docker image ls --format 'table {{.Repository}}\t{{.Tag}}\t{{.Size}}'
+          docker system df
+
+      - name: Stop the isolated CI stack
+        if: always()
+        run: docker compose down --remove-orphans
