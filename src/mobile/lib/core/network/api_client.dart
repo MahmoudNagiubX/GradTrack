@@ -65,25 +65,67 @@ class ApiClient {
     String path, {
     Map<String, String>? queryParameters,
     bool allowUnauthorizedCallback = true,
+    Duration? timeout,
   }) async {
     return _sendJson(
       method: 'GET',
       path: path,
       queryParameters: queryParameters,
       allowUnauthorizedCallback: allowUnauthorizedCallback,
+      timeout: timeout,
     );
+  }
+
+  /// Requests a candidate server without using the active URL or bearer token.
+  Future<dynamic> getJsonAtBaseUrl(
+    String baseUrl,
+    String path, {
+    Duration timeout = const Duration(seconds: 90),
+  }) async {
+    final validation = AppConfig.validateBaseUrl(baseUrl);
+    if (validation != null) {
+      throw ApiException(message: validation, statusCode: 400);
+    }
+    final normalizedBaseUrl = AppConfig.normalizeBaseUrl(baseUrl);
+    final normalizedPath = path.startsWith('/') ? path : '/$path';
+    final uri = Uri.parse('$normalizedBaseUrl$normalizedPath');
+
+    try {
+      final response = await _http
+          .get(uri, headers: _headers())
+          .timeout(timeout);
+      if (response.statusCode < 200 || response.statusCode >= 300) {
+        throw ApiException.fromResponse(response.statusCode, response.body);
+      }
+      if (response.body.trim().isEmpty) return null;
+      return jsonDecode(response.body);
+    } on ApiException {
+      rethrow;
+    } on TimeoutException {
+      throw const ApiException(
+        message: 'The server is taking longer to respond. It may be starting up; try again shortly.',
+        isNetworkError: true,
+      );
+    } catch (_) {
+      throw const ApiException(
+        message: 'Could not reach the selected GradTrack server. Check the URL and network, then try again.',
+        isNetworkError: true,
+      );
+    }
   }
 
   Future<dynamic> postJson(
     String path, {
     Object? body,
     bool allowUnauthorizedCallback = true,
+    Duration? timeout,
   }) async {
     return _sendJson(
       method: 'POST',
       path: path,
       body: body,
       allowUnauthorizedCallback: allowUnauthorizedCallback,
+      timeout: timeout,
     );
   }
 
@@ -149,8 +191,7 @@ class ApiClient {
       rethrow;
     } on TimeoutException {
       throw const ApiException(
-        message:
-            'Request timed out. Check your connection to the GradTrack API.',
+        message: 'The server took too long to respond. It may be starting up or temporarily unavailable; try again.',
         isNetworkError: true,
       );
     } catch (_) {
@@ -224,6 +265,7 @@ class ApiClient {
     Map<String, String>? queryParameters,
     Object? body,
     required bool allowUnauthorizedCallback,
+    Duration? timeout,
   }) async {
     final uri = buildUri(path, queryParameters);
     final hasBody = body != null;
@@ -233,25 +275,28 @@ class ApiClient {
 
     try {
       late final http.Response response;
+      final requestTimeout = timeout ?? _timeout;
       switch (method) {
         case 'GET':
-          response = await _http.get(uri, headers: headers).timeout(_timeout);
+          response = await _http
+              .get(uri, headers: headers)
+              .timeout(requestTimeout);
         case 'POST':
           response = await _http
               .post(uri, headers: headers, body: encodedBody)
-              .timeout(_timeout);
+              .timeout(requestTimeout);
         case 'PUT':
           response = await _http
               .put(uri, headers: headers, body: encodedBody)
-              .timeout(_timeout);
+              .timeout(requestTimeout);
         case 'PATCH':
           response = await _http
               .patch(uri, headers: headers, body: encodedBody)
-              .timeout(_timeout);
+              .timeout(requestTimeout);
         case 'DELETE':
           response = await _http
               .delete(uri, headers: headers)
-              .timeout(_timeout);
+              .timeout(requestTimeout);
         default:
           throw UnsupportedError('Unsupported HTTP method $method');
       }

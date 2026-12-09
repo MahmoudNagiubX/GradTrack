@@ -36,7 +36,10 @@ class SessionController extends ChangeNotifier {
     required PreferencesStorage preferencesStorage,
     ApiClient? apiClient,
   }) : _preferences = preferencesStorage,
-       _defaultApiBaseUrl = initialConfig.apiBaseUrl {
+       _defaultApiBaseUrl = AppConfig.normalizeBaseUrl(
+         initialConfig.apiBaseUrl,
+       ),
+       _allowRuntimeApiUrlOverride = initialConfig.allowRuntimeApiUrlOverride {
     _apiClient =
         apiClient ??
         ApiClient(
@@ -58,6 +61,7 @@ class SessionController extends ChangeNotifier {
   final TokenStorage _tokenStorage;
   final PreferencesStorage _preferences;
   final String _defaultApiBaseUrl;
+  final bool _allowRuntimeApiUrlOverride;
   late final ApiClient _apiClient;
   Future<void> _tokenStorageQueue = Future<void>.value();
 
@@ -83,6 +87,7 @@ class SessionController extends ChangeNotifier {
   bool _freshRegistrationCelebrationPending = false;
   bool _preferRegisterOnAuth = false;
   int _authEpoch = 0;
+  int _serverChangeRequest = 0;
 
   SessionPhase get phase => _phase;
   UserProfile? get currentUser => _currentUser;
@@ -91,6 +96,7 @@ class SessionController extends ChangeNotifier {
   bool get isBootstrapping => _isBootstrapping;
   String? get bootstrapError => _bootstrapError;
   String get apiBaseUrl => _apiClient.baseUrl;
+  bool get allowRuntimeApiUrlOverride => _allowRuntimeApiUrlOverride;
   Uint8List? get avatarBytes => _avatarBytes;
   bool get preferRegisterOnAuth => _preferRegisterOnAuth;
   int get authEpoch => _authEpoch;
@@ -147,16 +153,34 @@ class SessionController extends ChangeNotifier {
     notifyListeners();
 
     try {
-      final urlOverride = await _preferences.readApiBaseUrlOverride();
-      if (urlOverride != null &&
-          AppConfig.validateBaseUrl(urlOverride) == null) {
-        _apiClient.updateBaseUrl(urlOverride);
+      if (_allowRuntimeApiUrlOverride) {
+        final urlOverride = await _preferences.readApiBaseUrlOverride();
+        if (startEpoch != _authEpoch) return;
+        if (urlOverride != null &&
+            AppConfig.validateBaseUrl(urlOverride) == null) {
+          _apiClient.updateBaseUrl(urlOverride);
+        } else {
+          _apiClient.updateBaseUrl(_defaultApiBaseUrl);
+        }
       } else {
         _apiClient.updateBaseUrl(_defaultApiBaseUrl);
       }
 
       _onboardingCompleted = await _preferences.hasCompletedOnboarding();
-      final storedToken = await _tokenStorage.readToken();
+      if (startEpoch != _authEpoch) return;
+      var storedToken = await _tokenStorage.readToken();
+      if (startEpoch != _authEpoch) return;
+
+      if (storedToken != null && storedToken.isNotEmpty) {
+        final tokenApiBaseUrl = await _tokenStorage.readTokenApiBaseUrl();
+        if (startEpoch != _authEpoch) return;
+        if (tokenApiBaseUrl == null ||
+            AppConfig.normalizeBaseUrl(tokenApiBaseUrl) != _apiClient.baseUrl) {
+          await _serializeTokenStorage(_tokenStorage.clearToken);
+          if (startEpoch != _authEpoch) return;
+          storedToken = null;
+        }
+      }
 
       if (storedToken != null && storedToken.isNotEmpty) {
         _accessToken = storedToken;
@@ -261,6 +285,7 @@ class SessionController extends ChangeNotifier {
       await _serializeTokenStorage(() async {
         if (requestEpoch == _authEpoch) {
           await _tokenStorage.writeToken(tokenResp.accessToken);
+          await _tokenStorage.writeTokenApiBaseUrl(_apiClient.baseUrl);
         }
       });
       if (requestEpoch != _authEpoch) return;
@@ -439,19 +464,69 @@ class SessionController extends ChangeNotifier {
   }
 
   Future<void> updateApiBaseUrl(String? rawUrl) async {
-    if (rawUrl == null || rawUrl.trim().isEmpty) {
-      await _preferences.writeApiBaseUrlOverride(null);
-      _apiClient.updateBaseUrl(_defaultApiBaseUrl);
-    } else {
-      final normalized = AppConfig.normalizeBaseUrl(rawUrl);
-      await _preferences.writeApiBaseUrlOverride(normalized);
-      _apiClient.updateBaseUrl(normalized);
+    if (!_allowRuntimeApiUrlOverride) {
+      throw const ApiException(
+        message: 'Server settings are disabled in this build.',
+      );
     }
+
+    final requested = rawUrl == null || rawUrl.trim().isEmpty
+        ? _defaultApiBaseUrl
+        : rawUrl.trim();
+    final validation = AppConfig.validateBaseUrl(requested);
+    if (validation != null) {
+      throw ApiException(message: validation, statusCode: 400);
+    }
+    final normalized = AppConfig.normalizeBaseUrl(requested);
+    if (normalized == _apiClient.baseUrl) {
+      await _preferences.writeApiBaseUrlOverride(
+        normalized == _defaultApiBaseUrl ? null : normalized,
+      );
+      return;
+    }
+
+    final requestId = ++_serverChangeRequest;
+    final authEpoch = _authEpoch;
+    final previousBaseUrl = _apiClient.baseUrl;
+    final healthy = await authRepository.checkHealthAt(normalized);
+    if (!healthy) {
+      throw const ApiException(
+        message: 'The selected server did not return a healthy response.',
+        isNetworkError: true,
+      );
+    }
+    if (requestId != _serverChangeRequest ||
+        authEpoch != _authEpoch ||
+        previousBaseUrl != _apiClient.baseUrl) {
+      throw const ApiException(
+        message: 'Server settings changed while the connection was checked.',
+      );
+    }
+
+    final preferRegister = _preferRegisterOnAuth;
+    try {
+      await _clearSessionData();
+      _preferRegisterOnAuth = preferRegister;
+      await _preferences.writeApiBaseUrlOverride(
+        normalized == _defaultApiBaseUrl ? null : normalized,
+      );
+    } catch (_) {
+      _phase = SessionPhase.unauthenticated;
+      notifyListeners();
+      rethrow;
+    }
+    _apiClient.updateBaseUrl(normalized);
+    _bootstrapError = null;
+    _phase = SessionPhase.unauthenticated;
     notifyListeners();
   }
 
   Future<bool> checkServerHealth() {
     return authRepository.checkHealth();
+  }
+
+  Future<bool> checkServerHealthAt(String baseUrl) {
+    return authRepository.checkHealthAt(baseUrl);
   }
 
   Future<void> signOut() async {
