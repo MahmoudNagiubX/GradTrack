@@ -72,15 +72,22 @@ Screenshots below are genuine captures of the running applications with syntheti
 
 ```mermaid
 flowchart LR
-  Browser[React web browser] -->|Same-origin HTTPS /api| Proxy[Nginx reverse proxy and static SPA]
-  Proxy --> API[FastAPI]
-  Phone[Flutter companion] -->|HTTPS API| API
-  API --> DB[(PostgreSQL)]
-  API --> OCR[Tesseract 5 English OCR]
-  API --> Files[(Private attachment volume)]
+  Browser[React web browser] -->|HTTPS| Nginx
+  Phone[Flutter companion] -->|HTTPS /api| Nginx
+  subgraph Stack[Docker Compose stack]
+    Nginx[Nginx: React static app and /api proxy]
+    API[FastAPI]
+    DB[(PostgreSQL volume)]
+    Files[(Private uploads volume)]
+    OCR[Tesseract 5 English OCR]
+    Nginx -->|/api| API
+    API --> DB
+    API --> Files
+    API --> OCR
+  end
 ```
 
-Both clients use the same persisted backend data. They refresh data through the API; the product does not claim push or offline synchronization. Nginx serves React and forwards API requests. PostgreSQL and private uploads are not served publicly.
+Both clients use the same persisted backend data and fetch updates through the API; GradTrack does not claim push or offline synchronization. Nginx serves the React build and forwards `/api` requests. PostgreSQL and private uploads are private services, not public web paths. In native development, Vite proxies API requests directly to FastAPI.
 
 ## Technology and repository map
 
@@ -91,22 +98,25 @@ Both clients use the same persisted backend data. They refresh data through the 
 - **OCR:** Tesseract 5 with English (`eng`) data; extracted values are suggestions, not identity verification.
 - **Local deployment:** Docker Compose, Nginx, PostgreSQL, and persistent local volumes.
 
-| Area | Source |
-|---|---|
-| React web client | [`src/web/`](src/web/) |
-| Flutter companion | [`src/mobile/`](src/mobile/) |
-| FastAPI service and migrations | [`src/backend/`](src/backend/) |
-| Executable Gherkin scenarios | [`features/`](features/) |
-| Backend tests | [`src/backend/tests/`](src/backend/tests/) |
-| React tests | [`src/web/src/test/`](src/web/src/test/) |
-| Flutter tests | [`src/mobile/test/`](src/mobile/test/) |
-| API and detailed backend setup | [`docs/api-reference.md`](docs/api-reference.md) |
+```text
+GradTrack/
+├── src/backend/          FastAPI, Alembic migrations, and backend tests
+├── src/web/              React + TypeScript, Nginx image, and web tests
+├── src/mobile/           Flutter companion, assets, and mobile tests
+├── features/             Executable Gherkin acceptance scenarios
+├── experiments/gt33_ocr_spike/  Synthetic OCR feasibility research
+├── docs/                 Master Plan, Agile records, API reference, screenshots
+├── .github/workflows/    CI validation jobs
+├── Dockerfile            FastAPI + English Tesseract image
+├── compose.yaml          Local PostgreSQL, API, migration, and web stack
+└── compose.ci.yaml       Isolated Docker acceptance stack
+```
 
 ## Agile and Software Engineering
 
-GradTrack is developed as a Scrum course project. The course records these team roles: **Mahmoud** (Product Owner), **Mirette Magdy** (Scrum Master), and **Kareem Waleed** and **Seif Salah** (Developers). The [GitHub contributor graph](https://github.com/MahmoudNagiubX/GradTrack/graphs/contributors) shows repository-account activity; this README does not infer that an account maps to a named teammate.
+GradTrack follows Scrum for its Software Engineering course project. The course role roster is **Mahmoud** (Product Owner), **Mirette Magdy** (Scrum Master), and **Kareem Waleed** and **Seif Salah** (Developers). GitHub accounts with recorded commits are [MahmoudNagiubX](https://github.com/MahmoudNagiubX), [kareem2225](https://github.com/kareem2225), [mirettemagdy0-del](https://github.com/mirettemagdy0-del), and [seif3878-crypto](https://github.com/seif3878-crypto); see the [contributor graph](https://github.com/MahmoudNagiubX/GradTrack/graphs/contributors). Account links identify repository accounts only; they do not assert a person-to-account mapping.
 
-The [Jira project](https://mahmoudnagiub.atlassian.net/browse/GT-15) is the live backlog. A read-only check on 9 December 2026 returned **22 Story issues**, of which **10 were not Done**. This live issue count is used here instead of the older 20-story summary; use Jira for current scope and status.
+The [Jira board](https://mahmoudnagiub.atlassian.net/jira/software/projects/GT/boards/2) is the live backlog. A live check on 9 December 2026 found **22 Story issues**: **20 in the current scope** and **2 tagged `deferred-v1`**. **10 of the 20 in-scope stories were not Done** at that check; use Jira for current status.
 
 ### Sprint plan goals
 
@@ -129,7 +139,7 @@ The course forecast describes five planning periods; these are plan goals, not c
 - **CI and code review:** Git branches and pull requests are protected by review and checks. The [main CI workflow](.github/workflows/ci.yml) covers backend tests/lint, Flutter validation, React validation, repository checks, and Docker Compose integration.
 - **Feedback and retrospectives:** [`docs/project/user-feedback-record.md`](docs/project/user-feedback-record.md) is explicitly a simulated test walkthrough, not user research. Sprint 4 follow-up items are proposals pending team ratification, not agreed retrospective actions.
 
-Project planning evidence: [Master Plan](docs/Graduation_Project_Tracker_Master_Plan.md), [product goal](docs/project/product-goal.md), [story map](docs/week4/story-map.jpg), [selected user stories](docs/week4/stories.md), [sprint forecast](docs/week4/forecast.md), [estimation and INVEST review](docs/week4/estimation.md), and [git workflow](docs/project/git-workflow.md). The AI assistance record is [`docs/ai-log.md`](docs/ai-log.md).
+Planning records include the [product goal](docs/project/product-goal.md), [selected user stories](docs/week4/stories.md), [sprint forecast](docs/week4/forecast.md), and [estimation and INVEST review](docs/week4/estimation.md).
 
 ## Run a local Docker demo
 
@@ -153,7 +163,7 @@ Open:
 - API health: <http://127.0.0.1:8080/api/health>
 - Database health: <http://127.0.0.1:8080/api/health/database>
 
-The local Compose setup keeps PostgreSQL and the API off the host network and stores database/private-upload data in named volumes. `docker compose down` stops containers while retaining volumes. Do not run `docker compose down -v` unless you intend to delete that demo's data.
+The local Compose setup keeps PostgreSQL and the API off the host network and stores database/private-upload data in named volumes. `docker compose down` stops containers while retaining volumes. Do not run `docker compose down -v` unless you intend to delete that demo's data. See the [Docker Compose local guide](docs/deployment/docker-compose.md) for configuration, backup, and restore-test commands.
 
 ## Run the clients locally
 
@@ -214,8 +224,32 @@ Run the repository's executable acceptance scenarios from the root after install
 python -m behave features
 ```
 
-## Release and contribution status
+## Tests and engineering quality
 
-The repository is publicly available at [GitHub](https://github.com/MahmoudNagiubX/GradTrack), but the application itself is **not publicly deployed**. A public release still needs an approved host, externally managed secrets, HTTPS, durable database and private-upload storage, and a production rate-limit decision. The eight-character maximum for new passwords is an explicit Product Owner constraint and requires review before accepting real public accounts. v1.0 is not tagged.
+Verified CI on main commit [`1b0ecc4`](https://github.com/MahmoudNagiubX/GradTrack/commit/1b0ecc45d230b489abc294694a9388551bc04625) on 9 December 2026 passed all five jobs: backend, Flutter, React, repository validation, and Docker Compose integration.
 
-Issues and code changes should follow the [Git workflow](docs/project/git-workflow.md) and existing project scope. Use synthetic test data; never commit real student records, ID cards, credentials, database dumps, or private uploads.
+| Area | Latest verified result |
+|---|---|
+| Backend | 424 tests passed; 89.43% coverage. |
+| React | 46 tests passed; 84.01% line coverage. |
+| Flutter | 73 tests passed; 86.13% app and 87.48% state-layer coverage. |
+| Gherkin | 12 scenarios and 48 steps passed. |
+| Docker Compose | CI build, migration, proxy, OCR, persistence, and database backup/restore checks passed. |
+
+See the [exact-main CI run](https://github.com/MahmoudNagiubX/GradTrack/actions/runs/48387450614) for job results. These are automated CI results; they are not a claim of public deployment or physical-device production acceptance.
+
+## Documentation and release status
+
+| Resource | Link |
+|---|---|
+| Product requirements | [Master Plan](docs/Graduation_Project_Tracker_Master_Plan.md) |
+| Agile process and evidence | [Sprint forecast](docs/week4/forecast.md) · [story map](docs/week4/story-map.jpg) · [INVEST and estimation](docs/week4/estimation.md) · [Definition of Done](docs/project/definition-of-done.md) · [Sprint 4 retrospective items](docs/project/sprint4-retrospective-action-items.md) · [feedback record](docs/project/user-feedback-record.md) |
+| API | [Detailed API reference](docs/api-reference.md) |
+| Local containers | [Docker Compose guide](docs/deployment/docker-compose.md) · [GT-55 implementation record](docs/developer-tasks/GT-55-dockerize-local-stack.md) |
+| Work tracking | [Jira board](https://mahmoudnagiub.atlassian.net/jira/software/projects/GT/boards/2) · [Git workflow](docs/project/git-workflow.md) |
+| Releases | [GitHub Releases](https://github.com/MahmoudNagiubX/GradTrack/releases) · no public release is published. |
+| AI usage | [AI assistance log](docs/ai-log.md) |
+
+The repository is available on [GitHub](https://github.com/MahmoudNagiubX/GradTrack), but the application is **not publicly deployed**. A public release still requires an approved host, externally managed secrets, HTTPS, durable database and private-upload storage, and an edge rate-limit decision. The eight-character maximum for new passwords is an explicit Product Owner constraint that must be reviewed before accepting real public accounts. v1.0 is not tagged.
+
+Issues and code changes should follow the existing project scope and [Git workflow](docs/project/git-workflow.md). Use synthetic test data; never commit real student records, ID cards, credentials, database dumps, or private uploads.
