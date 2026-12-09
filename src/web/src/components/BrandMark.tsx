@@ -16,59 +16,226 @@ interface LogoProps {
 
 export function WorkspaceBackdrop() {
   return (
-    <div className="gt-shell-backdrop" aria-hidden="true">
+    <div
+      className="gt-shell-backdrop"
+      aria-hidden="true"
+      style={{ pointerEvents: 'none' }}
+    >
       <svg
         viewBox="0 0 1440 900"
         preserveAspectRatio="xMidYMid slice"
         width="100%"
         height="100%"
         fill="none"
+        aria-hidden="true"
+        focusable="false"
+        style={{ display: 'block', pointerEvents: 'none' }}
       >
+        {/* Top-right concentric progress & milestone rings */}
         <circle
-          cx="1320"
-          cy="110"
-          r="260"
+          cx="1340"
+          cy="104"
+          r="210"
           stroke="#A60405"
-          strokeOpacity="0.055"
+          strokeOpacity="0.16"
           strokeWidth="2"
         />
         <circle
-          cx="1320"
-          cy="110"
-          r="190"
-          stroke="#A60405"
-          strokeOpacity="0.04"
+          cx="1340"
+          cy="104"
+          r="152"
+          stroke="#8C6E72"
+          strokeOpacity="0.2"
           strokeWidth="1.5"
           strokeDasharray="6 10"
         />
         <path
-          d="M200 840C420 750 640 880 880 790S1240 690 1480 760"
-          stroke="#8C6E72"
-          strokeOpacity="0.08"
-          strokeWidth="2"
-        />
-        <path
-          d="M200 885C420 795 640 925 880 835S1240 735 1480 805"
+          d="M1230 104a110 110 0 0 1 110-110"
           stroke="#A60405"
-          strokeOpacity="0.045"
-          strokeWidth="1.5"
+          strokeOpacity="0.28"
+          strokeWidth="3.5"
+          strokeLinecap="round"
         />
         <circle
-          cx="880"
-          cy="790"
-          r="6"
+          cx="1230"
+          cy="104"
+          r="6.5"
           fill="#F5ECEB"
           stroke="#A60405"
-          strokeOpacity="0.14"
+          strokeOpacity="0.34"
           strokeWidth="2.5"
         />
-        <circle
-          cx="1140"
-          cy="734"
-          r="4"
-          fill="#A60405"
-          fillOpacity="0.09"
+
+        {/* Upper-right calendar schedule motif */}
+        <g opacity="0.9">
+          <rect
+            x="1296"
+            y="296"
+            width="92"
+            height="82"
+            rx="14"
+            fill="#FFFFFF"
+            fillOpacity="0.52"
+            stroke="#8C6E72"
+            strokeOpacity="0.24"
+            strokeWidth="1.75"
+          />
+          <path
+            d="M1296 321h92M1322 287v14M1362 287v14"
+            stroke="#8C6E72"
+            strokeOpacity="0.26"
+            strokeWidth="2"
+            strokeLinecap="round"
+          />
+          <rect x="1311" y="334" width="16" height="12" rx="3" fill="#E6D8D7" fillOpacity="0.65" />
+          <rect x="1334" y="334" width="16" height="12" rx="3" fill="#A60405" fillOpacity="0.24" />
+          <rect x="1357" y="334" width="16" height="12" rx="3" fill="#0D4ABC" fillOpacity="0.18" />
+          <rect x="1311" y="353" width="16" height="12" rx="3" fill="#E6D8D7" fillOpacity="0.55" />
+          <rect x="1334" y="353" width="16" height="12" rx="3" fill="#E6D8D7" fillOpacity="0.55" />
+        </g>
+
+        {/* Winding GradTrack milestone road across lower workspace */}
+        <path
+          d="M250 818C440 726 635 858 845 774S1195 668 1455 748"
+          stroke="#8C6E72"
+          strokeOpacity="0.2"
+          strokeWidth="14"
+          strokeLinecap="round"
         />
+        <path
+          d="M250 818C440 726 635 858 845 774S1195 668 1455 748"
+          stroke="#FFFFFF"
+          strokeOpacity="0.55"
+          strokeWidth="2"
+          strokeDasharray="7 10"
+          strokeLinecap="round"
+        />
+        <path
+          d="M250 858C445 768 640 896 855 814S1205 708 1455 786"
+          stroke="#A60405"
+          strokeOpacity="0.14"
+          strokeWidth="1.5"
+        />
+
+        {/* Milestone waypoint nodes on the track */}
+        <circle
+          cx="492"
+          cy="782"
+          r="11"
+          fill="#FFFFFF"
+          fillOpacity="0.72"
+          stroke="#8C6E72"
+          strokeOpacity="0.32"
+          strokeWidth="2.5"
+        />
+        <circle cx="492" cy="782" r="3.5" fill="#8C6E72" fillOpacity="0.34" />
+
+        <circle
+          cx="845"
+          cy="774"
+          r="15"
+          fill="#E9EFFA"
+          fillOpacity="0.78"
+          stroke="#0D4ABC"
+          strokeOpacity="0.32"
+          strokeWidth="2.5"
+        />
+        <circle cx="845" cy="774" r="5" fill="#0D4ABC" fillOpacity="0.36" />
+
+        <circle
+          cx="1162"
+          cy="722"
+          r="17"
+          fill="#A60405"
+          fillOpacity="0.22"
+          stroke="#A60405"
+          strokeOpacity="0.38"
+          strokeWidth="2.5"
+        />
+        <path
+          d="M1155.5 722.2l4.2 4.3 8.8-8.8"
+          stroke="#A60405"
+          strokeOpacity="0.58"
+          strokeWidth="2.4"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+
+        {/* Lower-left deliverable document motif */}
+        <g opacity="0.92">
+          <path
+            d="M306 672h48l18 18v58a8 8 0 0 1-8 8h-58a8 8 0 0 1-8-8v-68a8 8 0 0 1 8-8Z"
+            fill="#FFFFFF"
+            fillOpacity="0.56"
+            stroke="#8C6E72"
+            strokeOpacity="0.25"
+            strokeWidth="1.75"
+            strokeLinejoin="round"
+          />
+          <path
+            d="M354 672v18h18"
+            fill="#F9E6E4"
+            fillOpacity="0.75"
+            stroke="#8C6E72"
+            strokeOpacity="0.25"
+            strokeWidth="1.5"
+            strokeLinejoin="round"
+          />
+          <rect x="313" y="704" width="38" height="5" rx="2.5" fill="#A60405" fillOpacity="0.24" />
+          <rect x="313" y="716" width="44" height="4" rx="2" fill="#8C6E72" fillOpacity="0.24" />
+          <rect x="313" y="726" width="30" height="4" rx="2" fill="#8C6E72" fillOpacity="0.18" />
+          <circle cx="368" cy="744" r="11" fill="#F9E6E4" fillOpacity="0.9" stroke="#A60405" strokeOpacity="0.34" strokeWidth="1.8" />
+          <path
+            d="M364 744.2l2.6 2.6 5.4-5.4"
+            stroke="#A60405"
+            strokeOpacity="0.52"
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+        </g>
+
+        {/* Lower-right team constellation motif */}
+        <g opacity="0.92">
+          <path
+            d="M1288 574l-32 46M1288 574l32 46M1256 620h64"
+            stroke="#8C6E72"
+            strokeOpacity="0.25"
+            strokeWidth="2"
+            strokeLinecap="round"
+          />
+          <circle
+            cx="1288"
+            cy="574"
+            r="14"
+            fill="#F9E6E4"
+            fillOpacity="0.82"
+            stroke="#A60405"
+            strokeOpacity="0.34"
+            strokeWidth="2"
+          />
+          <circle cx="1288" cy="574" r="5" fill="#A60405" fillOpacity="0.38" />
+          <circle
+            cx="1256"
+            cy="620"
+            r="11"
+            fill="#FFFFFF"
+            fillOpacity="0.72"
+            stroke="#8C6E72"
+            strokeOpacity="0.3"
+            strokeWidth="2"
+          />
+          <circle
+            cx="1320"
+            cy="620"
+            r="11"
+            fill="#FFFFFF"
+            fillOpacity="0.72"
+            stroke="#8C6E72"
+            strokeOpacity="0.3"
+            strokeWidth="2"
+          />
+        </g>
       </svg>
     </div>
   );
