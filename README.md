@@ -152,7 +152,7 @@ Copy-Item .env.example .env
 Set independent random values for `POSTGRES_PASSWORD` and `GRADTRACK_AUTH_SECRET_KEY` in `.env`. Keep `.env` private; it is ignored by Git. For a local demo only, run the database migration and then start the web stack:
 
 ```powershell
-docker compose --profile tools run --rm migrate
+docker compose --profile tools run --build --rm migrate
 docker compose up -d web
 ```
 
