@@ -478,6 +478,8 @@ export function TasksView({
     return true;
   });
 
+  const todoCount = tasks.filter((t) => t.status === 'todo').length;
+  const inProgressCount = tasks.filter((t) => t.status === 'in_progress').length;
   const doneCount = tasks.filter((t) => t.status === 'done').length;
   const donePct = tasks.length === 0 ? 0 : Math.round((doneCount / tasks.length) * 100);
   const topLevelTasks = tasks.filter((t) => !t.parent_task_id);
@@ -495,45 +497,13 @@ export function TasksView({
           <h1 className="gt-h1" style={{ fontSize: 'clamp(26px, 3vw, 34px)', marginTop: 4 }}>
             {selectedTeam.name} Tasks
           </h1>
-          <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 10, marginTop: 6 }}>
-            <span className="gt-tabular" style={{ fontSize: 14, fontWeight: 600, color: 'var(--gt-muted-ink)' }}>
-              {doneCount} of {tasks.length} tasks done
-            </span>
-            {tasks.length > 0 && (
-              <span
-                aria-hidden="true"
-                style={{
-                  width: 84,
-                  height: 6,
-                  borderRadius: 99,
-                  background: 'var(--gt-divider)',
-                  overflow: 'hidden',
-                  display: 'inline-block',
-                }}
-              >
-                <span
-                  className="gt-grow"
-                  style={{
-                    display: 'block',
-                    height: '100%',
-                    width: `${donePct}%`,
-                    background: 'var(--gt-burgundy)',
-                    borderRadius: 99,
-                  }}
-                />
-              </span>
-            )}
-            {!isLeader && isTeamMember && (
-              <span style={{ fontSize: 13, color: 'var(--gt-muted-ink)' }}>
-                · Only team leaders can create or reassign tasks
-              </span>
-            )}
-            {user.system_role !== 'student' && (
-              <span style={{ fontSize: 13, color: 'var(--gt-muted-ink)' }}>
-                · Read-only oversight view
-              </span>
-            )}
-          </div>
+          {((!isLeader && isTeamMember) || user.system_role !== 'student') && (
+            <p className="gt-page-subtitle" style={{ fontSize: 14 }}>
+              {!isLeader && isTeamMember
+                ? 'Only team leaders can create or reassign tasks'
+                : 'Read-only oversight view'}
+            </p>
+          )}
         </div>
 
         <div className="gt-page-actions">
@@ -764,69 +734,124 @@ export function TasksView({
         </section>
       )}
 
-      {/* Compact Unified Filter Bar */}
-      <section className="gt-toolbar" aria-label="Task filters">
-        <input
-          aria-label="Search tasks"
-          type="search"
-          className="gt-input gt-input-sm"
-          placeholder="Search tasks..."
-          value={searchQuery}
-          onChange={(e) => setSearchQuery(e.target.value)}
-          style={{ flex: '2 1 180px' }}
-        />
-        <select
-          aria-label="Filter by status"
-          className="gt-select gt-select-sm"
-          value={filterStatus}
-          onChange={(e) => setFilterStatus(e.target.value as TaskStatus | 'all')}
-          style={{ flex: '1 1 130px' }}
-        >
-          <option value="all">All statuses</option>
-          <option value="todo">To Do</option>
-          <option value="in_progress">In Progress</option>
-          <option value="done">Done</option>
-        </select>
-        <select
-          aria-label="Filter by priority"
-          className="gt-select gt-select-sm"
-          value={filterPriority}
-          onChange={(e) => setFilterPriority(e.target.value as TaskPriority | 'all')}
-          style={{ flex: '1 1 130px' }}
-        >
-          <option value="all">All priorities</option>
-          <option value="high">High</option>
-          <option value="medium">Medium</option>
-          <option value="low">Low</option>
-        </select>
-        <select
-          aria-label="Filter by assignee"
-          className="gt-select gt-select-sm"
-          value={filterAssignee}
-          onChange={(e) => setFilterAssignee(e.target.value)}
-          style={{ flex: '1 1 140px' }}
-        >
-          <option value="all">All assignees</option>
-          {selectedTeam.members.map((m) => (
-            <option key={m.user_id} value={m.user_id}>
-              {m.display_name}
-            </option>
-          ))}
-        </select>
-        {hasActiveFilters && (
-          <button
-            type="button"
-            className="gt-btn-outline gt-btn-sm"
-            onClick={() => {
-              setSearchQuery('');
-              setFilterStatus('all');
-              setFilterPriority('all');
-              setFilterAssignee('all');
-            }}
+      {/* Unified Summary & Filter Bar */}
+      <section className="gt-tasks-controls" aria-label="Task filters">
+        <div className="gt-tasks-summary">
+          <div className="gt-tasks-summary-progress">
+            <span className="gt-tabular" style={{ fontSize: 14, fontWeight: 700, color: 'var(--gt-ink)' }}>
+              {doneCount} of {tasks.length} tasks done
+            </span>
+            {tasks.length > 0 && (
+              <>
+                <span
+                  aria-hidden="true"
+                  style={{
+                    width: 96,
+                    height: 7,
+                    borderRadius: 99,
+                    background: 'var(--gt-divider)',
+                    overflow: 'hidden',
+                    display: 'inline-block',
+                  }}
+                >
+                  <span
+                    className="gt-grow"
+                    style={{
+                      display: 'block',
+                      height: '100%',
+                      width: `${donePct}%`,
+                      background: 'var(--gt-burgundy)',
+                      borderRadius: 99,
+                    }}
+                  />
+                </span>
+                <span className="gt-tabular" style={{ fontSize: 13, fontWeight: 700, color: 'var(--gt-muted-ink)' }}>
+                  {donePct}%
+                </span>
+              </>
+            )}
+          </div>
+          <div className="gt-tasks-summary-chips">
+            <span className="gt-chip gt-tabular" style={{ background: 'var(--gt-divider)', color: 'var(--gt-muted-ink)' }}>
+              To Do: {todoCount}
+            </span>
+            <span className="gt-chip gt-tabular" style={{ background: 'var(--gt-blue-bg)', color: 'var(--gt-cobalt)' }}>
+              In Progress: {inProgressCount}
+            </span>
+            <span className="gt-chip gt-tabular" style={{ background: 'var(--gt-blue-bg)', color: 'var(--gt-navy)' }}>
+              Done: {doneCount}
+            </span>
+            {hasActiveFilters && (
+              <span className="gt-chip gt-tabular" style={{ background: 'var(--gt-blush)', color: 'var(--gt-burgundy)' }}>
+                Showing {filteredTasks.length} of {tasks.length}
+              </span>
+            )}
+          </div>
+        </div>
+
+        <div className="gt-tasks-filter-row">
+          <input
+            aria-label="Search tasks"
+            type="search"
+            className="gt-input gt-input-sm"
+            placeholder="Search tasks..."
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            style={{ flex: '2 1 180px' }}
+          />
+          <select
+            aria-label="Filter by status"
+            className="gt-select gt-select-sm"
+            value={filterStatus}
+            onChange={(e) => setFilterStatus(e.target.value as TaskStatus | 'all')}
+            style={{ flex: '1 1 130px' }}
           >
-            Clear
-          </button>
-        )}
+            <option value="all">All statuses</option>
+            <option value="todo">To Do</option>
+            <option value="in_progress">In Progress</option>
+            <option value="done">Done</option>
+          </select>
+          <select
+            aria-label="Filter by priority"
+            className="gt-select gt-select-sm"
+            value={filterPriority}
+            onChange={(e) => setFilterPriority(e.target.value as TaskPriority | 'all')}
+            style={{ flex: '1 1 130px' }}
+          >
+            <option value="all">All priorities</option>
+            <option value="high">High</option>
+            <option value="medium">Medium</option>
+            <option value="low">Low</option>
+          </select>
+          <select
+            aria-label="Filter by assignee"
+            className="gt-select gt-select-sm"
+            value={filterAssignee}
+            onChange={(e) => setFilterAssignee(e.target.value)}
+            style={{ flex: '1 1 140px' }}
+          >
+            <option value="all">All assignees</option>
+            {selectedTeam.members.map((m) => (
+              <option key={m.user_id} value={m.user_id}>
+                {m.display_name}
+              </option>
+            ))}
+          </select>
+          {hasActiveFilters && (
+            <button
+              type="button"
+              className="gt-btn-outline gt-btn-sm"
+              onClick={() => {
+                setSearchQuery('');
+                setFilterStatus('all');
+                setFilterPriority('all');
+                setFilterAssignee('all');
+              }}
+            >
+              Clear
+            </button>
+          )}
+        </div>
       </section>
 
       <div className={selectedTaskId ? 'gt-tasks-split' : undefined}>
@@ -858,7 +883,6 @@ export function TasksView({
                     ? 'Break upcoming milestones into assigned tasks so your team can track progress here.'
                     : 'No tasks have been created for this team yet.'
                 }
-                minHeight={300}
                 action={
                   isLeader && !createOpen ? (
                     <button
@@ -877,7 +901,6 @@ export function TasksView({
                 eyebrow="Filtered Results"
                 title="No matching tasks"
                 description="No tasks match your current filters."
-                minHeight={280}
                 action={
                   <button
                     type="button"
@@ -901,50 +924,62 @@ export function TasksView({
                 return (
                   <section
                     key={col.status}
-                    className="gt-card"
-                    style={{ background: 'var(--gt-blush-soft)', padding: 12 }}
+                    className="gt-card gt-kanban-lane"
                     aria-label={`${col.label} column`}
                   >
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10, padding: '0 4px' }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '0 2px' }}>
                       <h2 className="gt-h2" style={{ fontSize: 15 }}>{col.label}</h2>
-                      <span className="gt-chip gt-tabular" style={{ background: 'var(--gt-white)', color: 'var(--gt-ink)' }}>
+                      <span className="gt-chip gt-tabular" style={{ background: 'var(--gt-white)', color: 'var(--gt-ink)', border: '1px solid var(--gt-border)' }}>
                         {columnTasks.length}
                       </span>
                     </div>
-                    <div style={{ display: 'grid', gap: 10 }}>
+                    <div className="gt-kanban-cards">
                       {columnTasks.length === 0 ? (
-                        <div
-                          style={{
-                            padding: '16px 12px',
-                            borderRadius: 13,
-                            border: '1px dashed var(--gt-border-muted)',
-                            textAlign: 'center',
-                            fontSize: 13,
-                            color: 'var(--gt-muted-ink)',
-                          }}
-                        >
+                        <div className="gt-kanban-empty">
                           No {col.label.toLowerCase()} tasks
                         </div>
                       ) : (
                         columnTasks.map((task) => {
-                        const canChangeStatus =
-                          isTeamMember && (isLeader || task.assignee_id === user.id);
-                        const assigneeName =
-                          memberNameById.get(task.assignee_id) ?? 'Member';
-                        const isSelected = selectedTaskId === task.id;
-                        const justCompleted = completedBurstId === task.id && task.status === 'done';
-                        return (
-                          <article
-                            key={task.id}
-                            className="gt-card gt-card-interactive"
-                            style={{
-                              padding: 14,
-                              borderRadius: 16,
-                              borderColor: isSelected ? 'var(--gt-burgundy)' : 'var(--gt-border)',
-                              boxShadow: isSelected ? '0 0 0 2px rgba(166,4,5,0.16)' : undefined,
-                            }}
-                          >
-                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 8 }}>
+                          const canChangeStatus =
+                            isTeamMember && (isLeader || task.assignee_id === user.id);
+                          const assigneeName =
+                            memberNameById.get(task.assignee_id) ?? 'Member';
+                          const isSelected = selectedTaskId === task.id;
+                          const justCompleted = completedBurstId === task.id && task.status === 'done';
+                          return (
+                            <article
+                              key={task.id}
+                              className="gt-card gt-card-interactive gt-task-card"
+                              style={{
+                                borderColor: isSelected ? 'var(--gt-burgundy)' : 'var(--gt-border)',
+                                boxShadow: isSelected ? '0 0 0 2px rgba(166,4,5,0.16)' : undefined,
+                              }}
+                            >
+                              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+                                <div style={{ position: 'relative', flexShrink: 0 }}>
+                                  {justCompleted && (
+                                    <>
+                                      {[0, 60, 120, 180, 240, 300].map((deg) => (
+                                        <span
+                                          key={deg}
+                                          className="gt-spark"
+                                          style={
+                                            {
+                                              '--gt-spark-angle': `${deg}deg`,
+                                              background: deg % 120 === 0 ? '#A60405' : '#6495ED',
+                                            } as React.CSSProperties
+                                          }
+                                        />
+                                      ))}
+                                    </>
+                                  )}
+                                  <TaskPriorityChip priority={task.priority} />
+                                </div>
+                                <span style={{ fontSize: 12, color: 'var(--gt-muted-ink)', whiteSpace: 'nowrap' }}>
+                                  {task.due_at ? formatDate(task.due_at) : 'No due date'}
+                                </span>
+                              </div>
+
                               <button
                                 type="button"
                                 onClick={() => setSelectedTaskId(task.id)}
@@ -953,6 +988,7 @@ export function TasksView({
                                   border: 0,
                                   background: 'transparent',
                                   padding: 0,
+                                  width: '100%',
                                   textAlign: 'left',
                                   cursor: 'pointer',
                                   fontWeight: 700,
@@ -963,64 +999,43 @@ export function TasksView({
                               >
                                 {task.title}
                               </button>
-                              <div style={{ position: 'relative', flexShrink: 0 }}>
-                                {justCompleted && (
-                                  <>
-                                    {[0, 60, 120, 180, 240, 300].map((deg) => (
-                                      <span
-                                        key={deg}
-                                        className="gt-spark"
-                                        style={
-                                          {
-                                            '--gt-spark-angle': `${deg}deg`,
-                                            background: deg % 120 === 0 ? '#A60405' : '#6495ED',
-                                          } as React.CSSProperties
-                                        }
-                                      />
-                                    ))}
-                                  </>
-                                )}
-                                <TaskPriorityChip priority={task.priority} />
+
+                              <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13, color: 'var(--gt-muted-ink)', minWidth: 0 }}>
+                                <InitialsAvatar name={assigneeName} size={22} />
+                                <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                                  {assigneeName}
+                                </span>
                               </div>
-                            </div>
 
-                            <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 10, fontSize: 13, color: 'var(--gt-muted-ink)' }}>
-                              <InitialsAvatar name={assigneeName} size={24} />
-                              <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{assigneeName}</span>
-                              <span style={{ marginLeft: 'auto', flexShrink: 0 }}>
-                                {task.due_at ? formatDate(task.due_at) : 'No due date'}
-                              </span>
-                            </div>
-
-                            <div style={{ display: 'flex', gap: 6, marginTop: 10, flexWrap: 'wrap' }}>
-                              {canChangeStatus && (
-                                <select
-                                  aria-label={`Change status for ${task.title}`}
-                                  className="gt-select gt-select-sm"
-                                  style={{ height: 34, fontSize: 13, flex: '1 1 115px', borderRadius: 10 }}
-                                  value={task.status}
-                                  disabled={statusBusyId === task.id}
-                                  onChange={(e) =>
-                                    void handleStatusChange(task, e.target.value as TaskStatus)
-                                  }
+                              <div className="gt-task-card-actions">
+                                {canChangeStatus && (
+                                  <select
+                                    aria-label={`Change status for ${task.title}`}
+                                    className="gt-select gt-select-sm"
+                                    style={{ height: 34, fontSize: 13, flex: '1 1 115px', minWidth: 0, borderRadius: 10 }}
+                                    value={task.status}
+                                    disabled={statusBusyId === task.id}
+                                    onChange={(e) =>
+                                      void handleStatusChange(task, e.target.value as TaskStatus)
+                                    }
+                                  >
+                                    <option value="todo">To Do</option>
+                                    <option value="in_progress">In Progress</option>
+                                    <option value="done">Done</option>
+                                  </select>
+                                )}
+                                <button
+                                  type="button"
+                                  className="gt-btn-outline gt-btn-sm"
+                                  style={{ height: 34, flexShrink: 0 }}
+                                  onClick={() => setSelectedTaskId(task.id)}
                                 >
-                                  <option value="todo">To Do</option>
-                                  <option value="in_progress">In Progress</option>
-                                  <option value="done">Done</option>
-                                </select>
-                              )}
-                              <button
-                                type="button"
-                                className="gt-btn-outline gt-btn-sm"
-                                style={{ height: 34 }}
-                                onClick={() => setSelectedTaskId(task.id)}
-                              >
-                                Details
-                              </button>
-                            </div>
-                          </article>
-                        );
-                      })
+                                  Details
+                                </button>
+                              </div>
+                            </article>
+                          );
+                        })
                       )}
                     </div>
                   </section>
@@ -1034,13 +1049,15 @@ export function TasksView({
                   const assigneeName = memberNameById.get(task.assignee_id) ?? 'Member';
                   const canChangeStatus =
                     isTeamMember && (isLeader || task.assignee_id === user.id);
+                  const isSelected = selectedTaskId === task.id;
                   return (
                     <li
                       key={task.id}
                       style={{
                         padding: 12,
                         borderRadius: 14,
-                        border: '1px solid var(--gt-border)',
+                        border: `1px solid ${isSelected ? 'var(--gt-burgundy)' : 'var(--gt-border)'}`,
+                        boxShadow: isSelected ? '0 0 0 2px rgba(166,4,5,0.16)' : undefined,
                         display: 'flex',
                         flexWrap: 'wrap',
                         alignItems: 'center',
@@ -1061,7 +1078,7 @@ export function TasksView({
                       </div>
                       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, alignItems: 'center' }}>
                         <TaskPriorityChip priority={task.priority} />
-                        <TaskStatusChip status={task.status} />
+                        {!canChangeStatus && <TaskStatusChip status={task.status} />}
                         {canChangeStatus && (
                           <select
                             aria-label={`Change status for ${task.title}`}
@@ -1100,7 +1117,6 @@ export function TasksView({
           <section
             className="gt-card gt-rise gt-tasks-detail-pane"
             aria-label="Selected task details"
-            style={{ padding: 18 }}
           >
             <div className="gt-card-header">
               <div className="gt-eyebrow">Task Details</div>
@@ -1125,7 +1141,7 @@ export function TasksView({
                 {detailError}
               </div>
             ) : detail ? (
-              <div style={{ display: 'grid', gap: 16, marginTop: 12 }}>
+              <div style={{ display: 'grid', gap: 12, marginTop: 10 }}>
                 <div>
                   <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 8 }}>
                     <TaskPriorityChip priority={detail.priority} />

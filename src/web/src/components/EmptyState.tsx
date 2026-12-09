@@ -467,8 +467,8 @@ export function EmptyState({
         alignItems: 'center',
         justifyContent: 'center',
         textAlign: 'center',
-        gap: compact ? 10 : 12,
-        padding: compact ? '22px 18px' : '36px 24px',
+        gap: compact ? 8 : 10,
+        padding: compact ? '18px 16px' : '24px 22px',
         minHeight,
         marginTop: compact ? 12 : undefined,
         borderRadius: compact ? 16 : undefined,
@@ -476,7 +476,7 @@ export function EmptyState({
         border: compact ? '1px dashed var(--gt-border-muted)' : undefined,
       }}
     >
-      <EmptyIllustration variant={variant} size={compact ? 64 : 84} />
+      <EmptyIllustration variant={variant} size={compact ? 58 : 72} />
       <div style={{ display: 'grid', gap: 6, maxWidth: '46ch' }}>
         {eyebrow && <div className="gt-eyebrow">{eyebrow}</div>}
         <HeadingTag className={headingClass} style={{ fontSize: headingFontSize }}>

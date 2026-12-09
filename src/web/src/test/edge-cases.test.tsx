@@ -1872,6 +1872,12 @@ describe('Refined visual states, filters, stepper, and reduced motion', () => {
       expect(screen.getByLabelText('68% progress')).toBeInTheDocument();
       const backdrop = container.querySelector('.gt-shell-backdrop');
       expect(backdrop).toHaveAttribute('aria-hidden', 'true');
+      expect(backdrop).toHaveStyle({ pointerEvents: 'none' });
+      const backdropSvg = backdrop?.querySelector('svg');
+      expect(backdropSvg).toHaveAttribute('aria-hidden', 'true');
+      expect(backdropSvg?.querySelectorAll('path').length).toBeGreaterThanOrEqual(6);
+      expect(backdropSvg?.querySelectorAll('circle').length).toBeGreaterThanOrEqual(8);
+      expect(backdropSvg?.querySelectorAll('rect').length).toBeGreaterThanOrEqual(8);
     } finally {
       window.matchMedia = originalMatchMedia;
     }
@@ -2029,7 +2035,14 @@ describe('Refined visual states, filters, stepper, and reduced motion', () => {
       />,
     );
     expect(await screen.findByText('Bench test firmware')).toBeInTheDocument();
+    expect(screen.getByText('To Do: 1')).toBeInTheDocument();
+    expect(screen.getByText('In Progress: 0')).toBeInTheDocument();
+    expect(screen.getByText('Done: 0')).toBeInTheDocument();
+    await user.click(screen.getByRole('tab', { name: 'List' }));
+    expect(screen.getByRole('listitem').querySelectorAll('.gt-chip')).toHaveLength(1);
+    await user.click(screen.getByRole('tab', { name: 'Board' }));
     await user.type(screen.getByLabelText(/search tasks/i), 'Bench');
+    expect(screen.getByText('Showing 1 of 1')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: /^clear$/i }));
     expect((screen.getByLabelText(/search tasks/i) as HTMLInputElement).value).toBe('');
 
@@ -2037,5 +2050,27 @@ describe('Refined visual states, filters, stepper, and reduced motion', () => {
     expect(await screen.findByLabelText(/selected task details/i)).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: /^close$/i }));
     expect(screen.queryByLabelText(/selected task details/i)).not.toBeInTheDocument();
+  });
+
+  it('renders compacted empty LifecycleView state when a team has no milestones', async () => {
+    const fetchMock = vi.fn<typeof fetch>(async (input) => {
+      const url = typeof input === 'string' ? input : input.toString();
+      if (url === `/teams/${TEAM_ALPHA.id}/milestones`) return jsonResponse([]);
+      return jsonResponse({ detail: 'Not found' }, 404);
+    });
+    const client = new GradTrackApiClient({ baseUrl: '', fetchImpl: fetchMock });
+
+    render(
+      <LifecycleView
+        client={client}
+        teams={[TEAM_ALPHA]}
+        selectedTeamId={TEAM_ALPHA.id}
+        onSelectTeam={vi.fn()}
+        onUnauthorized={vi.fn()}
+      />,
+    );
+
+    expect(await screen.findByRole('heading', { name: /no milestones scheduled yet/i })).toBeInTheDocument();
+    expect(screen.getByText(/empty lifecycle/i)).toBeInTheDocument();
   });
 });
