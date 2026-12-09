@@ -25,10 +25,12 @@ import type {
   UserProfileResponse,
 } from '../api/types';
 import {
+  FileUploadControl,
   GRingSpinner,
   InitialsAvatar,
   TaskPriorityChip,
   TaskStatusChip,
+  UiIcon,
 } from './BrandMark';
 import { EmptyState } from './EmptyState';
 
@@ -486,7 +488,7 @@ export function TasksView({
     searchQuery.trim().length > 0;
 
   return (
-    <div style={{ display: 'grid', gap: 16 }}>
+    <div className="gt-page">
       <header className="gt-page-header gt-rise">
         <div>
           <div className="gt-eyebrow">Tasks</div>
@@ -494,7 +496,7 @@ export function TasksView({
             {selectedTeam.name} Tasks
           </h1>
           <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 10, marginTop: 6 }}>
-            <span className="gt-tabular" style={{ fontSize: 13, fontWeight: 600, color: 'var(--gt-muted-ink)' }}>
+            <span className="gt-tabular" style={{ fontSize: 14, fontWeight: 600, color: 'var(--gt-muted-ink)' }}>
               {doneCount} of {tasks.length} tasks done
             </span>
             {tasks.length > 0 && (
@@ -522,19 +524,19 @@ export function TasksView({
               </span>
             )}
             {!isLeader && isTeamMember && (
-              <span style={{ fontSize: 12, color: 'var(--gt-muted-ink)' }}>
+              <span style={{ fontSize: 13, color: 'var(--gt-muted-ink)' }}>
                 · Only team leaders can create or reassign tasks
               </span>
             )}
             {user.system_role !== 'student' && (
-              <span style={{ fontSize: 12, color: 'var(--gt-muted-ink)' }}>
+              <span style={{ fontSize: 13, color: 'var(--gt-muted-ink)' }}>
                 · Read-only oversight view
               </span>
             )}
           </div>
         </div>
 
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}>
+        <div className="gt-page-actions">
           {teams.length > 1 && (
             <select
               aria-label="Select team"
@@ -910,7 +912,21 @@ export function TasksView({
                       </span>
                     </div>
                     <div style={{ display: 'grid', gap: 10 }}>
-                      {columnTasks.map((task) => {
+                      {columnTasks.length === 0 ? (
+                        <div
+                          style={{
+                            padding: '16px 12px',
+                            borderRadius: 13,
+                            border: '1px dashed var(--gt-border-muted)',
+                            textAlign: 'center',
+                            fontSize: 13,
+                            color: 'var(--gt-muted-ink)',
+                          }}
+                        >
+                          No {col.label.toLowerCase()} tasks
+                        </div>
+                      ) : (
+                        columnTasks.map((task) => {
                         const canChangeStatus =
                           isTeamMember && (isLeader || task.assignee_id === user.id);
                         const assigneeName =
@@ -920,10 +936,10 @@ export function TasksView({
                         return (
                           <article
                             key={task.id}
-                            className="gt-card"
+                            className="gt-card gt-card-interactive"
                             style={{
-                              padding: 13,
-                              borderRadius: 15,
+                              padding: 14,
+                              borderRadius: 16,
                               borderColor: isSelected ? 'var(--gt-burgundy)' : 'var(--gt-border)',
                               boxShadow: isSelected ? '0 0 0 2px rgba(166,4,5,0.16)' : undefined,
                             }}
@@ -940,7 +956,7 @@ export function TasksView({
                                   textAlign: 'left',
                                   cursor: 'pointer',
                                   fontWeight: 700,
-                                  fontSize: 14,
+                                  fontSize: 15,
                                   lineHeight: 1.35,
                                   color: task.status === 'done' ? 'var(--gt-muted-ink)' : 'var(--gt-ink)',
                                 }}
@@ -968,7 +984,7 @@ export function TasksView({
                               </div>
                             </div>
 
-                            <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 10, fontSize: 12, color: 'var(--gt-muted-ink)' }}>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 10, fontSize: 13, color: 'var(--gt-muted-ink)' }}>
                               <InitialsAvatar name={assigneeName} size={24} />
                               <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{assigneeName}</span>
                               <span style={{ marginLeft: 'auto', flexShrink: 0 }}>
@@ -980,8 +996,8 @@ export function TasksView({
                               {canChangeStatus && (
                                 <select
                                   aria-label={`Change status for ${task.title}`}
-                                  className="gt-select"
-                                  style={{ height: 32, fontSize: 12, flex: '1 1 115px', borderRadius: 10 }}
+                                  className="gt-select gt-select-sm"
+                                  style={{ height: 34, fontSize: 13, flex: '1 1 115px', borderRadius: 10 }}
                                   value={task.status}
                                   disabled={statusBusyId === task.id}
                                   onChange={(e) =>
@@ -996,7 +1012,7 @@ export function TasksView({
                               <button
                                 type="button"
                                 className="gt-btn-outline gt-btn-sm"
-                                style={{ height: 32 }}
+                                style={{ height: 34 }}
                                 onClick={() => setSelectedTaskId(task.id)}
                               >
                                 Details
@@ -1004,7 +1020,8 @@ export function TasksView({
                             </div>
                           </article>
                         );
-                      })}
+                      })
+                      )}
                     </div>
                   </section>
                 );
@@ -1034,11 +1051,11 @@ export function TasksView({
                       <div style={{ minWidth: 0 }}>
                         <div
                           className={task.status === 'done' ? 'gt-task-title-done' : undefined}
-                          style={{ fontWeight: 700, fontSize: 14 }}
+                          style={{ fontWeight: 700, fontSize: 15 }}
                         >
                           {task.title}
                         </div>
-                        <div style={{ fontSize: 12, color: 'var(--gt-muted-ink)', marginTop: 2 }}>
+                        <div style={{ fontSize: 13, color: 'var(--gt-muted-ink)', marginTop: 2 }}>
                           {assigneeName} · Due {formatDate(task.due_at)}
                         </div>
                       </div>
@@ -1048,8 +1065,8 @@ export function TasksView({
                         {canChangeStatus && (
                           <select
                             aria-label={`Change status for ${task.title}`}
-                            className="gt-select"
-                            style={{ width: 'auto', height: 32, fontSize: 12, borderRadius: 10 }}
+                            className="gt-select gt-select-sm"
+                            style={{ width: 'auto', height: 34, fontSize: 13, borderRadius: 10 }}
                             value={task.status}
                             disabled={statusBusyId === task.id}
                             onChange={(e) =>
@@ -1064,7 +1081,7 @@ export function TasksView({
                         <button
                           type="button"
                           className="gt-btn-outline gt-btn-sm"
-                          style={{ height: 32 }}
+                          style={{ height: 34 }}
                           onClick={() => setSelectedTaskId(task.id)}
                         >
                           Inspect
@@ -1322,21 +1339,25 @@ export function TasksView({
                             disabled={downloadingAttachmentId === att.id}
                             onClick={() => void handleDownloadAttachment(att)}
                           >
-                            {downloadingAttachmentId === att.id ? 'Downloading...' : 'Download'}
+                            <UiIcon name="download" size={14} />
+                            <span>{downloadingAttachmentId === att.id ? 'Downloading...' : 'Download'}</span>
                           </button>
                         </li>
                       ))}
                     </ul>
                   )}
                   {isTeamMember && (
-                    <form onSubmit={handleUploadAttachment} style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}>
-                      <input
-                        aria-label="Upload task attachment"
-                        type="file"
+                    <form onSubmit={handleUploadAttachment} style={{ display: 'grid', gap: 8 }}>
+                      <FileUploadControl
+                        ariaLabel="Upload task attachment"
                         accept={ALLOWED_DOCUMENT_EXTENSIONS.join(',')}
-                        onChange={(e) => setAttachmentFile(e.target.files?.[0] ?? null)}
                         disabled={attachmentBusy}
-                        style={{ maxWidth: '100%' }}
+                        busy={attachmentBusy}
+                        busyLabel="Uploading attachment..."
+                        selectedFile={attachmentFile}
+                        buttonLabel="Choose task attachment"
+                        hint="PDF, DOCX, ZIP, PNG, JPEG · max 20 MiB"
+                        onFileSelect={(file) => setAttachmentFile(file)}
                       />
                       <button
                         type="submit"

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { ApiError, formatDateTime, GradTrackApiClient } from '../api/client';
 import type { ReminderItemResponse } from '../api/types';
-import { GRingSpinner, StatusChip } from './BrandMark';
+import { GRingSpinner, StatusChip, UiIcon } from './BrandMark';
 import { EmptyState } from './EmptyState';
 
 interface NotificationsViewProps {
@@ -86,7 +86,7 @@ export function NotificationsView({
   }
 
   return (
-    <div style={{ display: 'grid', gap: 18 }}>
+    <div className="gt-page">
       <header className="gt-page-header gt-rise">
         <div>
           <div className="gt-eyebrow">Reminders</div>
@@ -98,7 +98,7 @@ export function NotificationsView({
           </p>
         </div>
 
-        <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+        <div className="gt-page-actions">
           <div role="tablist" aria-label="Notification filter" className="gt-segmented">
             <button
               type="button"
@@ -125,7 +125,14 @@ export function NotificationsView({
             onClick={() => void loadNotifications(unreadOnly)}
             disabled={loading}
           >
-            {loading ? <GRingSpinner label="Refreshing..." /> : 'Refresh'}
+            {loading ? (
+              <GRingSpinner label="Refreshing..." />
+            ) : (
+              <>
+                <UiIcon name="refresh" size={15} />
+                <span>Refresh</span>
+              </>
+            )}
           </button>
         </div>
       </header>
@@ -158,7 +165,7 @@ export function NotificationsView({
             variant="filter"
             eyebrow="Unread Filter"
             title="No unread reminders"
-            description="No unread deadline reminders."
+            description="You are all caught up."
             minHeight={260}
             action={
               <button
@@ -173,9 +180,9 @@ export function NotificationsView({
         ) : (
           <EmptyState
             variant="notifications"
-            eyebrow="All Caught Up"
+          eyebrow="All caught up"
             title="No active reminders"
-            description="No active deadline reminders at this time."
+          description="Upcoming deadline reminders will appear here."
             minHeight={260}
           />
         )
@@ -209,7 +216,7 @@ export function NotificationsView({
                         tone={isOverdue ? 'error' : 'burgundy'}
                       />
                     </div>
-                    <div style={{ fontSize: 12, color: 'var(--gt-muted-ink)', marginTop: 4 }}>
+                    <div style={{ fontSize: 13, color: 'var(--gt-muted-ink)', marginTop: 4 }}>
                       Due {formatDateTime(item.due_at)}
                     </div>
                   </div>

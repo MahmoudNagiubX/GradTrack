@@ -503,9 +503,9 @@ describe('Role workspace navigation for Supervisor and Coordinator', () => {
     render(<App apiClient={client} />);
 
     expect(await screen.findByText(/cohort progress \(1 team\)/i)).toBeInTheDocument();
-    await user.type(screen.getByLabelText(/supervisor account uuid/i), 'bad-uuid');
+    await user.type(screen.getByLabelText(/supervisor account id/i), 'bad-uuid');
     await user.click(screen.getByRole('button', { name: /assign supervisor/i }));
-    expect(screen.getByText(/enter a valid supervisor account uuid/i)).toBeInTheDocument();
+    expect(screen.getByText(/enter the supervisor account id shown on their profile page/i)).toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: /milestones & deadlines/i }));
     expect(await screen.findByRole('heading', { name: /alpha grid milestone track/i })).toBeInTheDocument();
@@ -577,18 +577,18 @@ describe('Additional validation, edit, filter, and error/retry coverage', () => 
     expect(await screen.findByText(/reminders temporarily unavailable/i)).toBeInTheDocument();
     failNotifs = false;
     await user.click(screen.getByRole('button', { name: /^retry$/i }));
-    expect(await screen.findByText(/no active deadline reminders/i)).toBeInTheDocument();
+    expect(await screen.findByText(/no active reminders/i)).toBeInTheDocument();
     await user.click(screen.getByRole('tab', { name: /^unread$/i }));
-    expect(await screen.findByText(/no unread deadline reminders/i)).toBeInTheDocument();
+    expect(await screen.findByText(/no unread reminders/i)).toBeInTheDocument();
 
     // TeamView invalid UUID, 409 error, and creating second team
     await user.click(screen.getByRole('button', { name: /^team$/i }));
-    await user.type(screen.getByLabelText(/student account uuid/i), 'invalid-uuid');
+    await user.type(screen.getByLabelText(/student account id/i), 'invalid-uuid');
     await user.click(screen.getByRole('button', { name: /add member/i }));
-    expect(screen.getByText(/enter a valid student account uuid/i)).toBeInTheDocument();
+    expect(screen.getByText(/enter the student account id shown on their profile page/i)).toBeInTheDocument();
 
-    await user.clear(screen.getByLabelText(/student account uuid/i));
-    await user.type(screen.getByLabelText(/student account uuid/i), MEMBER_USER.id);
+    await user.clear(screen.getByLabelText(/student account id/i));
+    await user.type(screen.getByLabelText(/student account id/i), MEMBER_USER.id);
     await user.click(screen.getByRole('button', { name: /add member/i }));
     expect(await screen.findByText(/already a team member/i)).toBeInTheDocument();
 
@@ -733,7 +733,7 @@ describe('Additional validation, edit, filter, and error/retry coverage', () => 
     expect(screen.getByText(/product url must be a valid public https/i)).toBeInTheDocument();
 
     await user.selectOptions(screen.getByLabelText(/filter inventory by status/i), 'ordered');
-    expect(await screen.findByText(/no hardware components or materials recorded yet/i)).toBeInTheDocument();
+    expect(await screen.findByText(/inventory is empty/i)).toBeInTheDocument();
   });
 
   it('allows Supervisor to update milestone deadline and handles FocusView error retry', async () => {
@@ -857,14 +857,14 @@ describe('Additional validation, edit, filter, and error/retry coverage', () => 
     expect(await screen.findByText(/meetings unavailable/i)).toBeInTheDocument();
     failMeetings = false;
     await user.click(screen.getByRole('button', { name: /^retry$/i }));
-    expect(await screen.findByText(/no meetings yet/i)).toBeInTheDocument();
+    expect(await screen.findByText(/no meetings logged yet/i)).toBeInTheDocument();
 
     // Inventory retry
     await user.click(screen.getByRole('button', { name: /^inventory$/i }));
     expect(await screen.findByText(/inventory unavailable/i)).toBeInTheDocument();
     failInventory = false;
     await user.click(screen.getByRole('button', { name: /^retry$/i }));
-    expect(await screen.findByText(/no hardware components or materials recorded yet/i)).toBeInTheDocument();
+    expect(await screen.findByText(/inventory is empty/i)).toBeInTheDocument();
   });
 
   it('covers Overview quick actions, Tasks error retry/create validation, and Coordinator teams retry', async () => {
@@ -1113,8 +1113,8 @@ describe('Empty states and filter-no-match distinction', () => {
       />,
     );
 
-    expect(await screen.findByRole('heading', { name: /no components logged yet/i })).toBeInTheDocument();
-    expect(screen.getByText(/no hardware components or materials recorded yet/i)).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: /inventory is empty/i })).toBeInTheDocument();
+    expect(screen.getByText(/add a component or purchase to track quantities and costs/i)).toBeInTheDocument();
     expect(container.querySelectorAll('svg[aria-hidden="true"]').length).toBeGreaterThanOrEqual(1);
 
     await user.click(screen.getByRole('button', { name: /add first item/i }));
@@ -1147,7 +1147,7 @@ describe('Empty states and filter-no-match distinction', () => {
 
     await user.selectOptions(screen.getByLabelText(/filter inventory by status/i), 'ordered');
     expect(await screen.findByRole('heading', { name: /no ordered items/i })).toBeInTheDocument();
-    expect(screen.queryByText(/no hardware components or materials recorded yet/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/add a component or purchase to track quantities and costs/i)).not.toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: /show all items/i }));
     await waitFor(() => {

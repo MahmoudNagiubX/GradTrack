@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { ApiError, GradTrackApiClient, isValidUuid } from '../api/client';
 import type { TeamProgressSummaryResponse, TeamResponse, UserProfileResponse } from '../api/types';
-import { GRingSpinner, HeroTrackBackdrop, ProgressRing, StatusChip } from './BrandMark';
+import { GRingSpinner, HeroTrackBackdrop, ProgressRing, StatusChip, UiIcon } from './BrandMark';
+import { EmptyState } from './EmptyState';
 
 interface CoordinatorViewProps {
   client: GradTrackApiClient;
@@ -91,7 +92,7 @@ export function CoordinatorView({
     setAssignSuccess(null);
 
     if (!isValidUuid(supervisorUuid)) {
-      setAssignError('Enter a valid supervisor account UUID.');
+      setAssignError('Enter the supervisor account ID shown on their Profile page.');
       return;
     }
 
@@ -140,7 +141,7 @@ export function CoordinatorView({
   const pct = totalMilestones === 0 ? 0 : Math.round((approvedMilestones / totalMilestones) * 100);
 
   return (
-    <div style={{ display: 'grid', gap: 18 }}>
+    <div className="gt-page">
       <header className="gt-page-header gt-rise">
         <div>
           <div className="gt-eyebrow">Programme Coordinator</div>
@@ -151,14 +152,23 @@ export function CoordinatorView({
             {user.display_name} · Cohort overview and supervisor assignment
           </p>
         </div>
-        <button
-          type="button"
-          className="gt-btn-outline gt-btn-sm"
-          onClick={() => void onReloadTeams()}
-          disabled={loadingProgress}
-        >
-          {loadingProgress ? <GRingSpinner label="Refreshing..." /> : 'Refresh cohort'}
-        </button>
+        <div className="gt-page-actions">
+          <button
+            type="button"
+            className="gt-btn-outline gt-btn-sm"
+            onClick={() => void onReloadTeams()}
+            disabled={loadingProgress}
+          >
+            {loadingProgress ? (
+              <GRingSpinner label="Refreshing..." />
+            ) : (
+              <>
+                <UiIcon name="refresh" size={15} />
+                <span>Refresh cohort</span>
+              </>
+            )}
+          </button>
+        </div>
       </header>
 
       {error && <div role="alert" className="gt-alert-error">{error}</div>}
@@ -185,10 +195,10 @@ export function CoordinatorView({
           <div className="gt-eyebrow" style={{ color: 'var(--gt-rose-text)' }}>
             Cohort Snapshot
           </div>
-          <h2 className="gt-h2" style={{ fontSize: 22, color: '#FFFFFF' }}>
+          <h2 className="gt-h2" style={{ fontSize: 23, color: '#FFFFFF' }}>
             {approvedMilestones} of {totalMilestones} milestones approved across {teams.length} teams
           </h2>
-          <div style={{ fontSize: 14, color: 'var(--gt-rose-text)' }}>
+          <div style={{ fontSize: 15, color: 'var(--gt-rose-text)' }}>
             Overdue milestones: {totalOverdueMilestones} · Total late submissions: {totalLate}
           </div>
         </div>
@@ -198,35 +208,47 @@ export function CoordinatorView({
         {/* Supervisor Assignment */}
         <section className="gt-card">
           <div className="gt-eyebrow">Coordinator Action</div>
-          <h2 className="gt-h2" style={{ fontSize: 19, marginTop: 4 }}>
+          <h2 className="gt-h2" style={{ fontSize: 20, marginTop: 4 }}>
             Assign Team Supervisor
           </h2>
-          <p style={{ margin: '6px 0 12px', fontSize: 13, color: 'var(--gt-muted-ink)', lineHeight: 1.45 }}>
-            Enter the active supervisor&rsquo;s GradTrack UUID. Only the assigned supervisor may approve or return that team&rsquo;s submissions.
+          <p className="gt-helper-text" style={{ margin: '6px 0 14px', fontSize: 14 }}>
+            Enter the active supervisor&rsquo;s account ID. Only the assigned supervisor can review that team&rsquo;s submissions.
           </p>
-          <form onSubmit={handleAssignSupervisor} style={{ display: 'grid', gap: 10 }}>
-            <select
-              aria-label="Target team for supervisor assignment"
-              className="gt-select"
-              value={assignTeamId}
-              onChange={(e) => setAssignTeamId(e.target.value)}
-              disabled={assigning || teams.length === 0}
-            >
-              {teams.map((t) => (
-                <option key={t.id} value={t.id}>
-                  {t.name}
-                </option>
-              ))}
-            </select>
-            <input
-              aria-label="Supervisor account UUID"
-              type="text"
-              className="gt-input"
-              placeholder="Supervisor UUID (xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx)"
-              value={supervisorUuid}
-              onChange={(e) => setSupervisorUuid(e.target.value)}
-              disabled={assigning || teams.length === 0}
-            />
+          <form onSubmit={handleAssignSupervisor} style={{ display: 'grid', gap: 12 }}>
+            <div>
+              <label htmlFor="gt-coord-team" className="gt-field-label">
+                Target team for supervisor assignment
+              </label>
+              <select
+                id="gt-coord-team"
+                aria-label="Target team for supervisor assignment"
+                className="gt-select"
+                value={assignTeamId}
+                onChange={(e) => setAssignTeamId(e.target.value)}
+                disabled={assigning || teams.length === 0}
+              >
+                {teams.map((t) => (
+                  <option key={t.id} value={t.id}>
+                    {t.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label htmlFor="gt-coord-supervisor-uuid" className="gt-field-label">
+                Supervisor account ID
+              </label>
+              <input
+                id="gt-coord-supervisor-uuid"
+                aria-label="Supervisor account ID"
+                type="text"
+                className="gt-input"
+                placeholder="Account ID from the supervisor's Profile"
+                value={supervisorUuid}
+                onChange={(e) => setSupervisorUuid(e.target.value)}
+                disabled={assigning || teams.length === 0}
+              />
+            </div>
             {assignError && <div role="alert" className="gt-alert-error">{assignError}</div>}
             {assignSuccess && <div role="status" className="gt-alert-success">{assignSuccess}</div>}
             <button
@@ -239,24 +261,27 @@ export function CoordinatorView({
           </form>
         </section>
 
-        {/* Truthful Scope Notice for missing coordinator endpoints */}
-        <section className="gt-card" style={{ background: 'var(--gt-off-white)' }}>
-          <div className="gt-eyebrow">Backend Contract Scope</div>
-          <h2 className="gt-h2" style={{ fontSize: 19, marginTop: 4 }}>
-            Unavailable Coordinator Features
+        {/* Explain current coordinator access boundaries in user-facing language. */}
+        <section className="gt-card" style={{ background: 'var(--gt-blush-soft)' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8, color: 'var(--gt-muted-ink)' }}>
+            <UiIcon name="lock" size={15} />
+            <div className="gt-eyebrow">Workspace access</div>
+          </div>
+          <h2 className="gt-h2" style={{ fontSize: 20, marginTop: 4 }}>
+            Current workspace scope
           </h2>
-          <ul style={{ margin: '10px 0 0', paddingLeft: 18, fontSize: 13, color: 'var(--gt-muted-ink)', display: 'grid', gap: 6, lineHeight: 1.45 }}>
+          <ul style={{ margin: '10px 0 0', paddingLeft: 18, fontSize: 14, color: 'var(--gt-muted-ink)', display: 'grid', gap: 8, lineHeight: 1.5 }}>
             <li>
-              <strong>Supervisor directory:</strong> No endpoint lists supervisor accounts; assignment requires entering a supervisor UUID.
+              <strong>Supervisor assignment:</strong> Use the supervisor&rsquo;s account ID.
             </li>
             <li>
-              <strong>Grading &amp; rubrics:</strong> No grading rubric or final evaluation endpoints exist in the committed backend.
+              <strong>Grading:</strong> Grading sheets are not available yet.
             </li>
             <li>
-              <strong>Submission approvals:</strong> Coordinators cannot approve/return submissions; only the assigned supervisor may review.
+              <strong>Submission reviews:</strong> Assigned supervisors handle approvals and returns.
             </li>
             <li>
-              <strong>Inventory &amp; meetings:</strong> Backend restricts these modules strictly to team members.
+              <strong>Team tools:</strong> Teams manage their own inventory and meetings.
             </li>
           </ul>
         </section>
@@ -266,27 +291,31 @@ export function CoordinatorView({
       <section style={{ display: 'grid', gap: 12 }}>
         <div className="gt-eyebrow">All Teams</div>
         {teams.length === 0 ? (
-          <div className="gt-card" style={{ color: 'var(--gt-muted-ink)', fontSize: 14 }}>
-            No teams exist in the system yet.
-          </div>
+          <EmptyState
+            variant="team"
+            eyebrow="Cohort Teams"
+            title="No teams created yet"
+            description="No teams exist in the system yet."
+            minHeight={220}
+          />
         ) : (
           <div className="gt-grid-3">
             {teams.map((team) => {
               const s = summaries[team.id];
               return (
-                <article key={team.id} className="gt-card">
+                <article key={team.id} className="gt-card gt-card-interactive">
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
-                    <h3 className="gt-h2" style={{ fontSize: 17 }}>{team.name}</h3>
+                    <h3 className="gt-h2" style={{ fontSize: 18 }}>{team.name}</h3>
                     <StatusChip
                       label={team.supervisor_id ? 'Supervisor linked' : 'Unassigned'}
                       tone={team.supervisor_id ? 'navy' : 'rose'}
                     />
                   </div>
-                  <div style={{ fontSize: 12, color: 'var(--gt-muted-ink)', marginTop: 4 }}>
+                  <div style={{ fontSize: 13, color: 'var(--gt-muted-ink)', marginTop: 4 }}>
                     {team.members.length} member{team.members.length === 1 ? '' : 's'}
                   </div>
                   {s && (
-                    <div className="gt-tabular" style={{ marginTop: 10, fontSize: 13, display: 'grid', gap: 4, color: 'var(--gt-muted-ink)' }}>
+                    <div className="gt-tabular" style={{ marginTop: 12, fontSize: 14, display: 'grid', gap: 4, color: 'var(--gt-muted-ink)' }}>
                       <span>
                         Milestones: <strong>{s.milestones.approved}/{s.milestones.total}</strong> approved ·{' '}
                         {s.milestones.pending_review} pending
@@ -302,7 +331,7 @@ export function CoordinatorView({
                   <button
                     type="button"
                     className="gt-btn-outline gt-btn-sm"
-                    style={{ marginTop: 12 }}
+                    style={{ marginTop: 14 }}
                     onClick={() => onInspectTeamMilestones(team.id)}
                   >
                     Milestones &amp; deadlines →

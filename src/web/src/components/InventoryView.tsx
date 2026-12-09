@@ -18,8 +18,10 @@ import type {
   UserProfileResponse,
 } from '../api/types';
 import {
+  FileUploadControl,
   GRingSpinner,
   InventoryStatusChip,
+  UiIcon,
 } from './BrandMark';
 import { EmptyState } from './EmptyState';
 
@@ -342,7 +344,7 @@ export function InventoryView({
   const selectedItem = items.find((i) => i.id === selectedItemId) ?? null;
 
   return (
-    <div style={{ display: 'grid', gap: 18 }}>
+    <div className="gt-page">
       <header className="gt-page-header gt-rise">
         <div>
           <div className="gt-eyebrow">Inventory</div>
@@ -353,7 +355,7 @@ export function InventoryView({
             Hardware components, procurement status, receipts, and budget totals.
           </p>
         </div>
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}>
+        <div className="gt-page-actions">
           {teams.length > 1 && (
             <select
               aria-label="Select team"
@@ -600,9 +602,9 @@ export function InventoryView({
         ) : (
           <EmptyState
             variant="inventory"
-            eyebrow="Empty Inventory"
-            title="No components logged yet"
-            description="No hardware components or materials recorded yet."
+            eyebrow="Project supplies"
+            title="Inventory is empty"
+            description="Add a component or purchase to track quantities and costs."
             minHeight={250}
             action={
               isLeader && !createOpen ? (
@@ -641,13 +643,13 @@ export function InventoryView({
                       <strong style={{ fontSize: 15 }}>{item.name}</strong>
                       <InventoryStatusChip status={item.status} />
                     </div>
-                    <div className="gt-tabular" style={{ fontSize: 12, color: 'var(--gt-muted-ink)', marginTop: 4 }}>
+                    <div className="gt-tabular" style={{ fontSize: 13, color: 'var(--gt-muted-ink)', marginTop: 4 }}>
                       Qty: {item.quantity} {item.unit ?? ''} · Expected unit: {formatDecimalCost(item.expected_unit_cost)} · Actual unit:{' '}
                       {formatDecimalCost(item.actual_unit_cost)}
                       {item.supplier ? ` · ${item.supplier}` : ''}
                     </div>
                     {safeUrl && (
-                      <div style={{ marginTop: 4, fontSize: 12 }}>
+                      <div style={{ marginTop: 4, fontSize: 13 }}>
                         <a href={safeUrl} target="_blank" rel="noreferrer">
                           Open supplier link
                         </a>
@@ -658,8 +660,8 @@ export function InventoryView({
                   <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}>
                     <select
                       aria-label={`Change status for ${item.name}`}
-                      className="gt-select"
-                      style={{ width: 'auto', height: 34, fontSize: 12 }}
+                      className="gt-select gt-select-sm"
+                      style={{ width: 'auto', height: 36, fontSize: 13 }}
                       value={item.status}
                       disabled={busyItemId === item.id}
                       onChange={(e) =>
@@ -747,7 +749,8 @@ export function InventoryView({
                     disabled={downloadingId === att.id}
                     onClick={() => void handleDownloadAttachment(att)}
                   >
-                    {downloadingId === att.id ? 'Downloading...' : 'Download'}
+                    <UiIcon name="download" size={14} />
+                    <span>{downloadingId === att.id ? 'Downloading...' : 'Download'}</span>
                   </button>
                 </li>
               ))}
@@ -756,22 +759,28 @@ export function InventoryView({
 
           <form
             onSubmit={handleUploadAttachment}
-            style={{ marginTop: 14, display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'center' }}
+            style={{ marginTop: 14, display: 'grid', gap: 10 }}
           >
-            <input
-              aria-label="Upload inventory attachment"
-              type="file"
+            <FileUploadControl
+              ariaLabel="Upload inventory attachment"
               accept={ALLOWED_DOCUMENT_EXTENSIONS.join(',')}
-              onChange={(e) => setAttFile(e.target.files?.[0] ?? null)}
               disabled={attUploading}
+              busy={attUploading}
+              busyLabel="Uploading attachment..."
+              selectedFile={attFile}
+              buttonLabel="Choose receipt or photo"
+              hint="PDF, DOCX, ZIP, PNG, JPEG · max 20 MiB"
+              onFileSelect={(file) => setAttFile(file)}
             />
-            <button
-              type="submit"
-              className="gt-btn-primary gt-btn-sm"
-              disabled={!attFile || attUploading}
-            >
-              {attUploading ? 'Uploading...' : 'Upload receipt/photo'}
-            </button>
+            <div>
+              <button
+                type="submit"
+                className="gt-btn-primary gt-btn-sm"
+                disabled={!attFile || attUploading}
+              >
+                {attUploading ? 'Uploading...' : 'Upload receipt/photo'}
+              </button>
+            </div>
           </form>
         </section>
       )}

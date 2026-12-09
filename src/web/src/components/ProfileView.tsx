@@ -9,8 +9,11 @@ import {
 import type { UserProfileResponse, UserProfileUpdateRequest } from '../api/types';
 import {
   AuthenticatedAvatar,
+  FileUploadControl,
   GRingSpinner,
+  HeroTrackBackdrop,
   StatusChip,
+  UiIcon,
 } from './BrandMark';
 
 interface ProfileViewProps {
@@ -146,164 +149,217 @@ export function ProfileView({
     }
   }
 
+  const bioCount = Array.from(bio).length;
+
   return (
-    <div style={{ display: 'grid', gap: 18, maxWidth: 860 }}>
-      <header className="gt-rise">
-        <div className="gt-eyebrow">Account</div>
-        <h1 className="gt-h1" style={{ fontSize: 'clamp(26px, 3vw, 34px)', marginTop: 4 }}>
-          Profile Settings
-        </h1>
-        <p className="gt-page-subtitle">
-          Edit personal fields and photo. System roles cannot be changed here.
-        </p>
+    <div className="gt-page" style={{ maxWidth: 920 }}>
+      <header className="gt-page-header gt-rise">
+        <div>
+          <div className="gt-eyebrow">Account</div>
+          <h1 className="gt-h1" style={{ fontSize: 'clamp(26px, 3vw, 34px)', marginTop: 4 }}>
+            Profile Settings
+          </h1>
+          <p className="gt-page-subtitle">
+            Manage your personal details, academic information, and profile photo. System roles cannot be changed here.
+          </p>
+        </div>
       </header>
 
       {error && <div role="alert" className="gt-alert-error">{error}</div>}
       {success && <div role="status" className="gt-alert-success">{success}</div>}
 
-      <section className="gt-card" style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 18 }}>
-        <AuthenticatedAvatar
-          name={user.display_name}
-          hasAvatar={user.has_avatar}
-          loadBlob={loadMyAvatar}
-          size={72}
-          highlighted
-          cacheKey={`${user.id}-${avatarRevision}`}
-        />
-        <div style={{ flex: '1 1 240px' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-            <h2 className="gt-h2" style={{ fontSize: 20 }}>{user.display_name}</h2>
-            <StatusChip label={user.system_role} tone="navy" />
+      <section className="gt-profile-hero gt-rise">
+        <div className="gt-profile-banner">
+          <HeroTrackBackdrop variant="rings" />
+          <div style={{ position: 'relative' }}>
+            <AuthenticatedAvatar
+              name={user.display_name}
+              hasAvatar={user.has_avatar}
+              loadBlob={loadMyAvatar}
+              size={80}
+              highlighted
+              cacheKey={`${user.id}-${avatarRevision}`}
+            />
           </div>
-          <div style={{ fontSize: 13, color: 'var(--gt-muted-ink)', marginTop: 4 }}>
-            {user.email}
-          </div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 6, flexWrap: 'wrap' }}>
-            <code style={{ fontSize: 12, color: 'var(--gt-muted-ink)' }}>ID: {user.id}</code>
-            <button
-              type="button"
-              className="gt-btn-outline gt-btn-sm"
-              onClick={() => void handleCopyId()}
-            >
-              {copiedId ? 'Copied' : 'Copy ID'}
-            </button>
+          <div style={{ position: 'relative', flex: '1 1 260px', minWidth: 0, display: 'grid', gap: 6 }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+              <h2 className="gt-h2" style={{ fontSize: 24, color: '#FFFFFF' }}>
+                {user.display_name}
+              </h2>
+              <StatusChip label={user.system_role} tone="navy" />
+            </div>
+            <div style={{ display: 'inline-flex', alignItems: 'center', gap: 7, fontSize: 14, color: 'var(--gt-rose-text)' }}>
+              <UiIcon name="mail" size={15} />
+              <span>{user.email}</span>
+            </div>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 2, flexWrap: 'wrap' }}>
+              <code className="gt-profile-id-pill gt-tabular">ID: {user.id}</code>
+              <button
+                type="button"
+                className="gt-btn-outline gt-btn-sm"
+                onClick={() => void handleCopyId()}
+                style={{
+                  borderColor: 'rgba(245, 236, 235, 0.5)',
+                  background: 'rgba(53, 22, 27, 0.28)',
+                  color: '#FFFFFF',
+                }}
+              >
+                <UiIcon name={copiedId ? 'check' : 'copy'} size={14} />
+                <span>{copiedId ? 'Copied' : 'Copy ID'}</span>
+              </button>
+            </div>
           </div>
         </div>
-        <div style={{ display: 'grid', gap: 8 }}>
-          <label htmlFor="gt-avatar-file" style={{ fontSize: 12, fontWeight: 700 }}>
-            Photo (PNG/JPEG, max 2 MiB)
-          </label>
-          <input
-            id="gt-avatar-file"
-            type="file"
-            accept=".png,.jpg,.jpeg"
-            disabled={avatarBusy}
-            onChange={(e) => void handleAvatarUpload(e.target.files?.[0] ?? null)}
-          />
-          {user.has_avatar && (
-            <button
-              type="button"
-              className="gt-btn-danger-outline gt-btn-sm"
-              onClick={() => void handleDeleteAvatar()}
-              disabled={avatarBusy}
-            >
-              Remove photo
-            </button>
-          )}
+
+        <div className="gt-profile-photo-bar">
+          <div style={{ display: 'grid', gap: 4, flex: '1 1 260px' }}>
+            <label htmlFor="gt-avatar-file" className="gt-field-label" style={{ marginBottom: 0 }}>
+              Photo (PNG/JPEG, max 2 MiB)
+            </label>
+            <span className="gt-helper-text">
+              Your team will see photo changes after they refresh.
+            </span>
+          </div>
+          <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 10, flex: '1 1 320px', justifyContent: 'flex-end' }}>
+            <div style={{ flex: '1 1 240px', maxWidth: 340 }}>
+              <FileUploadControl
+                id="gt-avatar-file"
+                accept=".png,.jpg,.jpeg"
+                disabled={avatarBusy}
+                busy={avatarBusy}
+                busyLabel="Uploading photo..."
+                buttonLabel={user.has_avatar ? 'Change photo' : 'Upload photo'}
+                hint="PNG or JPEG · max 2 MiB"
+                onFileSelect={(file) => void handleAvatarUpload(file)}
+              />
+            </div>
+            {user.has_avatar && (
+              <button
+                type="button"
+                className="gt-btn-danger-outline gt-btn-sm"
+                onClick={() => void handleDeleteAvatar()}
+                disabled={avatarBusy}
+              >
+                Remove photo
+              </button>
+            )}
+          </div>
         </div>
       </section>
 
       <section className="gt-card">
-        <h2 className="gt-h2" style={{ fontSize: 18 }}>
+        <div className="gt-eyebrow">Public &amp; Institutional Info</div>
+        <h2 className="gt-h2" style={{ fontSize: 20, marginTop: 4 }}>
           Personal &amp; Academic Details
         </h2>
-        <form onSubmit={handleSave} style={{ marginTop: 14, display: 'grid', gap: 14 }}>
-          <div className="gt-grid-2">
-            <div>
-              <label htmlFor="gt-prof-name" style={{ display: 'block', fontSize: 13, fontWeight: 700, marginBottom: 6 }}>
-                Display name
-              </label>
-              <input
-                id="gt-prof-name"
-                type="text"
-                className="gt-input"
-                value={displayName}
-                onChange={(e) => setDisplayName(e.target.value)}
-                disabled={saving}
-              />
+        <form onSubmit={handleSave} style={{ marginTop: 16, display: 'grid', gap: 18 }}>
+          <div style={{ display: 'grid', gap: 14 }}>
+            <div className="gt-grid-2">
+              <div>
+                <label htmlFor="gt-prof-name" className="gt-field-label">
+                  Display name
+                </label>
+                <input
+                  id="gt-prof-name"
+                  type="text"
+                  className="gt-input"
+                  value={displayName}
+                  onChange={(e) => setDisplayName(e.target.value)}
+                  disabled={saving}
+                />
+              </div>
+              <div>
+                <label htmlFor="gt-prof-student-number" className="gt-field-label">
+                  Student ID
+                </label>
+                <input
+                  id="gt-prof-student-number"
+                  type="text"
+                  className="gt-input"
+                  value={studentNumber}
+                  onChange={(e) => setStudentNumber(e.target.value)}
+                  disabled={saving}
+                />
+              </div>
             </div>
+
             <div>
-              <label htmlFor="gt-prof-student-number" style={{ display: 'block', fontSize: 13, fontWeight: 700, marginBottom: 6 }}>
-                Student ID
-              </label>
-              <input
-                id="gt-prof-student-number"
-                type="text"
-                className="gt-input"
-                value={studentNumber}
-                onChange={(e) => setStudentNumber(e.target.value)}
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 8 }}>
+                <label htmlFor="gt-prof-bio" className="gt-field-label">
+                  Bio (max 500 characters)
+                </label>
+                <span className="gt-helper-text gt-tabular">{bioCount}/500</span>
+              </div>
+              <textarea
+                id="gt-prof-bio"
+                className="gt-textarea"
+                maxLength={500}
+                value={bio}
+                onChange={(e) => setBio(e.target.value)}
                 disabled={saving}
               />
             </div>
           </div>
 
-          <div className="gt-grid-3">
-            <div>
-              <label htmlFor="gt-prof-faculty" style={{ display: 'block', fontSize: 13, fontWeight: 700, marginBottom: 6 }}>
-                Faculty
-              </label>
-              <input
-                id="gt-prof-faculty"
-                type="text"
-                className="gt-input"
-                value={faculty}
-                onChange={(e) => setFaculty(e.target.value)}
-                disabled={saving}
-              />
-            </div>
-            <div>
-              <label htmlFor="gt-prof-dept" style={{ display: 'block', fontSize: 13, fontWeight: 700, marginBottom: 6 }}>
-                Department
-              </label>
-              <input
-                id="gt-prof-dept"
-                type="text"
-                className="gt-input"
-                value={department}
-                onChange={(e) => setDepartment(e.target.value)}
-                disabled={saving}
-              />
-            </div>
-            <div>
-              <label htmlFor="gt-prof-level" style={{ display: 'block', fontSize: 13, fontWeight: 700, marginBottom: 6 }}>
-                Academic level
-              </label>
-              <input
-                id="gt-prof-level"
-                type="text"
-                className="gt-input"
-                value={academicLevel}
-                onChange={(e) => setAcademicLevel(e.target.value)}
-                disabled={saving}
-              />
+          <div style={{ paddingTop: 16, borderTop: '1px solid var(--gt-divider)', display: 'grid', gap: 14 }}>
+            <div className="gt-eyebrow">Academic Affiliation</div>
+            <div className="gt-grid-2">
+              <div>
+                <label htmlFor="gt-prof-faculty" className="gt-field-label">
+                  Faculty
+                </label>
+                <input
+                  id="gt-prof-faculty"
+                  type="text"
+                  className="gt-input"
+                  value={faculty}
+                  onChange={(e) => setFaculty(e.target.value)}
+                  disabled={saving}
+                />
+              </div>
+              <div>
+                <label htmlFor="gt-prof-dept" className="gt-field-label">
+                  Department
+                </label>
+                <input
+                  id="gt-prof-dept"
+                  type="text"
+                  className="gt-input"
+                  value={department}
+                  onChange={(e) => setDepartment(e.target.value)}
+                  disabled={saving}
+                />
+              </div>
+              <div>
+                <label htmlFor="gt-prof-level" className="gt-field-label">
+                  Academic level
+                </label>
+                <input
+                  id="gt-prof-level"
+                  type="text"
+                  className="gt-input"
+                  value={academicLevel}
+                  onChange={(e) => setAcademicLevel(e.target.value)}
+                  disabled={saving}
+                />
+              </div>
             </div>
           </div>
 
-          <div>
-            <label htmlFor="gt-prof-bio" style={{ display: 'block', fontSize: 13, fontWeight: 700, marginBottom: 6 }}>
-              Bio (max 500 characters)
-            </label>
-            <textarea
-              id="gt-prof-bio"
-              className="gt-textarea"
-              maxLength={500}
-              value={bio}
-              onChange={(e) => setBio(e.target.value)}
-              disabled={saving}
-            />
-          </div>
-
-          <div>
+          <div
+            style={{
+              paddingTop: 14,
+              borderTop: '1px solid var(--gt-divider)',
+              display: 'flex',
+              flexWrap: 'wrap',
+              justifyContent: 'space-between',
+              alignItems: 'center',
+              gap: 12,
+            }}
+          >
+            <span className="gt-helper-text">
+              Your team will see profile changes after they refresh.
+            </span>
             <button type="submit" className="gt-btn-primary" disabled={saving}>
               {saving ? <GRingSpinner inverse label="Saving..." /> : 'Save profile'}
             </button>

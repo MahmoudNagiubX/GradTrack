@@ -16,6 +16,7 @@ import {
   GRingSpinner,
   NavIcon,
   StatusChip,
+  UiIcon,
   WorkspaceBackdrop,
   type NavIconName,
 } from './components/BrandMark';
@@ -215,8 +216,15 @@ export function App({ apiClient }: AppProps) {
 
   if (bootstrapping) {
     return (
-      <div style={{ minHeight: '100vh', display: 'grid', placeItems: 'center', padding: 24 }}>
-        <div className="gt-card" style={{ display: 'grid', placeItems: 'center', gap: 16, padding: 32 }}>
+      <div
+        className="gt-workspace-shell"
+        style={{ display: 'grid', placeItems: 'center', padding: 24 }}
+      >
+        <WorkspaceBackdrop />
+        <div
+          className="gt-card gt-rise"
+          style={{ position: 'relative', zIndex: 1, display: 'grid', placeItems: 'center', gap: 16, padding: 34 }}
+        >
           <GradTrackWordmark />
           <GRingSpinner label="Restoring session..." />
         </div>
@@ -337,11 +345,12 @@ export function App({ apiClient }: AppProps) {
                 <div style={{ fontWeight: 700, fontSize: 14, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                   {user.display_name}
                 </div>
-                <div style={{ fontSize: 12, color: 'var(--gt-muted-ink)' }}>Supervisor</div>
+                <div style={{ fontSize: 13, color: 'var(--gt-muted-ink)' }}>Supervisor</div>
               </div>
             </div>
             <button type="button" className="gt-btn-outline" onClick={handleSignOut}>
-              Sign out
+              <UiIcon name="logout" size={16} />
+              <span>Sign out</span>
             </button>
           </div>
         </aside>
@@ -479,11 +488,12 @@ export function App({ apiClient }: AppProps) {
                 <div style={{ fontWeight: 700, fontSize: 14, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                   {user.display_name}
                 </div>
-                <div style={{ fontSize: 12, color: 'var(--gt-muted-ink)' }}>Coordinator</div>
+                <div style={{ fontSize: 13, color: 'var(--gt-muted-ink)' }}>Coordinator</div>
               </div>
             </div>
             <button type="button" className="gt-btn-outline" onClick={handleSignOut}>
-              Sign out
+              <UiIcon name="logout" size={16} />
+              <span>Sign out</span>
             </button>
           </div>
         </aside>
@@ -588,12 +598,13 @@ export function App({ apiClient }: AppProps) {
           <div
             style={{
               background: 'var(--gt-blush)',
+              border: '1px solid var(--gt-border)',
               borderRadius: 16,
-              padding: '10px 12px',
+              padding: '12px 14px',
             }}
           >
-            <div style={{ fontSize: 13, fontWeight: 700 }}>{selectedTeam.name}</div>
-            <div style={{ fontSize: 11, color: 'var(--gt-muted-ink)', marginTop: 2 }}>
+            <div style={{ fontSize: 14, fontWeight: 700 }}>{selectedTeam.name}</div>
+            <div style={{ fontSize: 13, color: 'var(--gt-muted-ink)', marginTop: 2 }}>
               {selectedTeam.members.length} member{selectedTeam.members.length === 1 ? '' : 's'} ·{' '}
               {isTeamLeader ? 'Leader' : 'Member'}
             </div>
@@ -670,13 +681,14 @@ export function App({ apiClient }: AppProps) {
               >
                 {user.display_name}
               </div>
-              <div style={{ fontSize: 12, color: 'var(--gt-muted-ink)' }}>
+              <div style={{ fontSize: 13, color: 'var(--gt-muted-ink)' }}>
                 {isTeamLeader ? 'Student · Team Lead' : 'Student'}
               </div>
             </div>
           </div>
           <button type="button" className="gt-btn-outline" onClick={handleSignOut}>
-            Sign out
+            <UiIcon name="logout" size={16} />
+            <span>Sign out</span>
           </button>
         </div>
       </aside>
