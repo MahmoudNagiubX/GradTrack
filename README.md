@@ -226,7 +226,7 @@ GradTrack/
 
 ## Project Status
 
-The application is available for local demonstration. Public hosting and the `v1.0` release are pending final deployment and acceptance.
+The application is available for local demonstration. The GitHub source release is tagged `v1.0`; public hosting and production acceptance remain pending.
 
 <!-- After successful public deployment, replace the status above and add the real public URL and release link here. -->
 
