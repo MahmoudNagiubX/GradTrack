@@ -6,6 +6,8 @@ import '../models/auth_models.dart';
 class AuthRepository {
   const AuthRepository(this._client);
 
+  static const Duration _coldStartTimeout = Duration(seconds: 90);
+
   static const int maxOcrUploadBytes = 5 * 1024 * 1024;
   static const List<String> supportedOcrExtensions = <String>[
     'jpg',
@@ -52,10 +54,11 @@ class AuthRepository {
   }
 
   Future<bool> checkHealth() async {
-    final json = await _client.getJson(
-      '/health',
-      allowUnauthorizedCallback: false,
-    );
+    return checkHealthAt(_client.baseUrl);
+  }
+
+  Future<bool> checkHealthAt(String baseUrl) async {
+    final json = await _client.getJsonAtBaseUrl(baseUrl, '/health');
     return json is Map<String, dynamic> && json['status'] == 'ok';
   }
 
@@ -77,6 +80,7 @@ class AuthRepository {
       '/auth/register',
       body: payload,
       allowUnauthorizedCallback: false,
+      timeout: _coldStartTimeout,
     );
     return UserProfile.fromJson(json as Map<String, dynamic>);
   }
@@ -92,6 +96,7 @@ class AuthRepository {
         'password': password, // Preserved verbatim per backend policy.
       },
       allowUnauthorizedCallback: false,
+      timeout: _coldStartTimeout,
     );
     return AccessTokenResponse.fromJson(json as Map<String, dynamic>);
   }
@@ -100,6 +105,7 @@ class AuthRepository {
     final json = await _client.getJson(
       '/auth/me',
       allowUnauthorizedCallback: allowUnauthorizedCallback,
+      timeout: _coldStartTimeout,
     );
     return UserProfile.fromJson(json as Map<String, dynamic>);
   }
