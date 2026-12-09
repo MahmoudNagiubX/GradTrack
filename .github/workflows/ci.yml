@@ -291,7 +291,10 @@ jobs:
           python scripts/docker_smoke_check.py
           ocr_files_after="$(docker compose exec -T api python -c "from pathlib import Path; print(sum(path.is_file() for path in Path('/var/lib/gradtrack/private').rglob('*')))")"
           test "$ocr_files_after" = "$ocr_files_before"
-          PYTHONPATH=src/backend GRADTRACK_ACCEPTANCE_API_URL=http://127.0.0.1:8080/api python -m behave features --format progress
+          if ! PYTHONPATH=src/backend GRADTRACK_ACCEPTANCE_API_URL=http://127.0.0.1:8080/api python -m behave features --format pretty --no-capture; then
+            docker compose logs --no-color api web
+            exit 1
+          fi
 
           user_count_before="$(docker compose exec -T db psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -Atqc 'SELECT count(*) FROM users')"
           file_count_before="$(docker compose exec -T api python -c "from pathlib import Path; print(sum(path.is_file() for path in Path('/var/lib/gradtrack/private').rglob('*')))")"
