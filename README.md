@@ -1,6 +1,53 @@
 # GradTrack
 A full-stack graduation project management platform featuring a React web dashboard, Flutter mobile companion, collaborative task management, milestone tracking, supervisor reviews, meeting notes and decisions, analytics, and smart notifications.
 
+## Run the Docker Compose demo
+
+Docker Desktop (or another Docker Engine with the Compose v2 plugin) and about 2 GiB of free disk space for the initial image download/build are required. From the repository root, make a local environment file and set a random hexadecimal PostgreSQL password and a separate random authentication secret of at least 32 bytes. For PowerShell, generate each value with:
+
+```powershell
+$secretBytes = [byte[]]::new(32)
+[System.Security.Cryptography.RandomNumberGenerator]::Fill($secretBytes)
+[Convert]::ToHexString($secretBytes)
+```
+
+Copy `.env.example` to `.env`, place the two generated values in `POSTGRES_PASSWORD` and `GRADTRACK_AUTH_SECRET_KEY`, then start the stack:
+
+```powershell
+Copy-Item .env.example .env
+notepad .env
+docker compose config --quiet
+docker compose up -d db
+docker compose --profile tools run --build --rm migrate
+docker compose up -d --build --force-recreate api web
+docker compose ps
+```
+
+Open the React application at <http://127.0.0.1:8080/>. The API is same-origin under `/api`; its database health check is <http://127.0.0.1:8080/api/health/database> and OpenAPI is <http://127.0.0.1:8080/api/docs>. PostgreSQL and FastAPI do not publish host ports. The web port binds to loopback by default. Nginx proxies API requests to FastAPI using Docker DNS with short-lived address caching, so it can recover when the API container is recreated. Private uploads are mounted only in the API container and are never served as web assets. English Tesseract data is installed in the backend image. Compose sets an empty `TESSDATA_PREFIX` together with the explicit English data directory to exercise the application's blank-prefix handling.
+
+Run `docker compose logs -f api web db` to inspect service logs. `docker compose down` stops the containers while preserving the PostgreSQL and private-upload volumes. Do not add `-v` unless you intentionally want to delete both local data volumes. Apply new schema changes only through the explicit `migrate` service before starting the updated API. Keep `.env` outside version control. If the default proxy subnet overlaps a VPN or another Docker network, change `GRADTRACK_PROXY_SUBNET` and `GRADTRACK_NGINX_IP` together in `.env`.
+
+Back up PostgreSQL to a file outside Git and test restores into a separate database. These PowerShell commands use the default Compose database name/user; substitute values from `.env` if changed:
+
+```powershell
+$backupDir = Join-Path $env:USERPROFILE 'Documents\GradTrack-backups'
+New-Item -ItemType Directory -Force -Path $backupDir | Out-Null
+$dbContainer = docker compose ps -q db
+docker exec $dbContainer pg_dump -U gradtrack -Fc -d gradtrack -f /tmp/gradtrack.dump
+docker cp "${dbContainer}:/tmp/gradtrack.dump" "$backupDir\gradtrack.dump"
+docker exec $dbContainer createdb -U gradtrack gradtrack_restore_check
+docker cp "$backupDir\gradtrack.dump" "${dbContainer}:/tmp/gradtrack-restore.dump"
+docker exec $dbContainer pg_restore --exit-on-error --no-owner -U gradtrack -d gradtrack_restore_check /tmp/gradtrack-restore.dump
+
+$privateVolume = docker volume ls -q --filter 'label=com.docker.compose.project=gradtrack' --filter 'label=com.docker.compose.volume=private_uploads' | Select-Object -First 1
+if (-not $privateVolume) { throw 'The GradTrack private upload volume was not found.' }
+docker run --rm --entrypoint sh --mount "type=volume,source=$privateVolume,target=/source,readonly" --mount "type=bind,source=$backupDir,target=/backup" postgres:16.16-alpine3.25 -c 'tar -czf /backup/gradtrack-private-uploads.tar.gz -C /source .'
+```
+
+The private archive contains sensitive student submissions; encrypt and restrict access to the backup directory. Database dumps do not include private attachments. Keep the restore-test database separate from the active database and use only synthetic data for restore exercises.
+
+This is a local demonstration arrangement, not a public deployment. Before internet access, provide HTTPS at the trusted edge, bind the web container only to that edge, keep PostgreSQL private, configure backups for both volumes, and apply a shared rate limit at the trusted gateway. The current eight-character maximum for newly registered passwords is a known limitation and must be reviewed before accepting real student accounts. Public hosting and the production Flutter HTTPS URL are tracked separately; do not use localhost, emulator addresses, or ADB reverse for a production mobile build.
+
 ## Backend setup - Phases 0-9
 
 The FastAPI backend provides process and database health endpoints, a migration-managed PostgreSQL persistence foundation, manual student registration with Argon2id password hashing and short-lived JWT bearer access tokens, team creation and membership, supervisor assignment, team-scoped milestone and deadline APIs, and first-version file or HTTPS-link milestone submissions, supervisor reviews, feedback, approval, and returned-version revisions with immutable deadline snapshots.
