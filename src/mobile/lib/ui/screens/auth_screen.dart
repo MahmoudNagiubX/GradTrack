@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 
-import '../../core/config/app_config.dart';
 import '../../core/network/api_error.dart';
 import '../../core/theme/gt_colors.dart';
 import '../../core/theme/gt_theme.dart';
@@ -9,6 +8,7 @@ import '../widgets/gt_animations.dart';
 import '../widgets/gt_illustrations.dart';
 import '../widgets/gt_logo.dart';
 import '../widgets/gt_states.dart';
+import '../widgets/server_url_settings_sheet.dart';
 import 'id_scan_screen.dart';
 
 /// Manual Sign In & Student Registration screen.
@@ -38,6 +38,7 @@ class _AuthScreenState extends State<AuthScreen> {
   late bool _isRegister;
   bool _obscurePassword = true;
   bool _isSubmitting = false;
+  bool _isChangingServer = false;
   bool _ocrAppliedBanner = false;
   String? _formError;
   Map<String, String> _serverFieldErrors = const {};
@@ -197,140 +198,60 @@ class _AuthScreenState extends State<AuthScreen> {
   }
 
   Future<void> _openServerSettings() async {
-    final controller = TextEditingController(text: widget.session.apiBaseUrl);
-    String? errorText;
-    bool checking = false;
-    String? healthMessage;
-
-    await showModalBottomSheet<void>(
+    if (!widget.session.allowRuntimeApiUrlOverride || _isChangingServer) return;
+    final previousUrl = widget.session.apiBaseUrl;
+    final candidate = await showModalBottomSheet<String>(
       context: context,
       isScrollControlled: true,
       backgroundColor: GtColors.surfaceWhite,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
-      builder: (context) {
-        return StatefulBuilder(
-          builder: (context, setSheetState) {
-            return Padding(
-              padding: EdgeInsets.fromLTRB(
-                20,
-                20,
-                20,
-                24 + MediaQuery.of(context).viewInsets.bottom,
-              ),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Text(
-                    'API Server Connection',
-                    style: GtTheme.display(size: 20),
-                  ),
-                  const SizedBox(height: 6),
-                  Text(
-                    'Configure the FastAPI backend URL for development (for example http://127.0.0.1:8000 with adb reverse, or http://10.0.2.2:8000 on an Android emulator).',
-                    style: GtTheme.body(size: 13, color: GtColors.mutedInk),
-                  ),
-                  const SizedBox(height: 14),
-                  TextField(
-                    controller: controller,
-                    keyboardType: TextInputType.url,
-                    decoration: InputDecoration(
-                      labelText: 'API base URL',
-                      hintText: 'http://127.0.0.1:8000',
-                      errorText: errorText,
-                    ),
-                  ),
-                  if (healthMessage != null) ...[
-                    const SizedBox(height: 10),
-                    Text(
-                      healthMessage!,
-                      style: GtTheme.body(
-                        size: 13,
-                        weight: FontWeight.w600,
-                        color: healthMessage!.startsWith('Connected')
-                            ? GtColors.statusNavy
-                            : GtColors.supportingRed,
-                      ),
-                    ),
-                  ],
-                  const SizedBox(height: 16),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: OutlinedButton(
-                          onPressed: checking
-                              ? null
-                              : () async {
-                                  final validation = AppConfig.validateBaseUrl(
-                                    controller.text,
-                                  );
-                                  if (validation != null) {
-                                    setSheetState(() => errorText = validation);
-                                    return;
-                                  }
-                                  setSheetState(() {
-                                    errorText = null;
-                                    checking = true;
-                                    healthMessage = null;
-                                  });
-                                  await widget.session.updateApiBaseUrl(
-                                    controller.text,
-                                  );
-                                  try {
-                                    final ok = await widget.session
-                                        .checkServerHealth();
-                                    setSheetState(() {
-                                      healthMessage = ok
-                                          ? 'Connected: GET /health returned ok'
-                                          : 'Unexpected response from /health';
-                                    });
-                                  } on ApiException catch (e) {
-                                    setSheetState(() {
-                                      healthMessage = e.message;
-                                    });
-                                  } finally {
-                                    setSheetState(() => checking = false);
-                                  }
-                                },
-                          child: checking
-                              ? const GtRingSpinner(
-                                  size: 18,
-                                  color: GtColors.burgundy,
-                                )
-                              : const Text('Test /health'),
-                        ),
-                      ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: FilledButton(
-                          onPressed: () async {
-                            final validation = AppConfig.validateBaseUrl(
-                              controller.text,
-                            );
-                            if (validation != null) {
-                              setSheetState(() => errorText = validation);
-                              return;
-                            }
-                            await widget.session.updateApiBaseUrl(
-                              controller.text,
-                            );
-                            if (context.mounted) Navigator.pop(context);
-                          },
-                          child: const Text('Save URL'),
-                        ),
-                      ),
-                    ],
-                  ),
-                ],
-              ),
-            );
-          },
-        );
-      },
+      builder: (_) => ServerUrlSettingsSheet(
+        session: widget.session,
+        initialUrl: previousUrl,
+      ),
     );
-    controller.dispose();
+    if (!mounted || candidate == null) return;
+
+    final messenger = ScaffoldMessenger.of(context);
+    setState(() => _isChangingServer = true);
+    messenger
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        const SnackBar(
+          content: Text('Checking server connection…'),
+          duration: Duration(seconds: 90),
+        ),
+      );
+    try {
+      await widget.session.updateApiBaseUrl(candidate);
+      messenger
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(
+            content: Text(
+              candidate == previousUrl
+                  ? 'Server connection verified.'
+                  : 'Server changed. Sign in again to continue.',
+            ),
+          ),
+        );
+    } on ApiException catch (error) {
+      messenger
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text(error.message)));
+    } catch (_) {
+      messenger
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          const SnackBar(
+            content: Text('Could not save the server setting. Try again.'),
+          ),
+        );
+    } finally {
+      if (mounted) setState(() => _isChangingServer = false);
+    }
   }
 
   @override
@@ -373,14 +294,17 @@ class _AuthScreenState extends State<AuthScreen> {
                               color: GtColors.mutedInk,
                             ),
                           ),
-                          IconButton(
-                            tooltip: 'API server settings',
-                            onPressed: _openServerSettings,
-                            icon: const Icon(
-                              Icons.dns_outlined,
-                              color: GtColors.mutedInk,
+                          if (widget.session.allowRuntimeApiUrlOverride)
+                            IconButton(
+                              tooltip: 'API server settings',
+                              onPressed: _isSubmitting || _isChangingServer
+                                  ? null
+                                  : _openServerSettings,
+                              icon: const Icon(
+                                Icons.dns_outlined,
+                                color: GtColors.mutedInk,
+                              ),
                             ),
-                          ),
                         ],
                       ),
                     ],

@@ -1,10 +1,7 @@
-import 'dart:math' as math;
-
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 
-import '../../core/config/app_config.dart';
 import '../../core/network/api_error.dart';
 import '../../core/theme/gt_colors.dart';
 import '../../core/theme/gt_theme.dart';
@@ -16,6 +13,7 @@ import '../widgets/gt_animations.dart';
 import '../widgets/gt_illustrations.dart';
 import '../widgets/gt_logo.dart';
 import '../widgets/gt_states.dart';
+import '../widgets/server_url_settings_sheet.dart';
 import 'focus_screen.dart';
 import 'inventory_screen.dart';
 import 'meetings_screen.dart';
@@ -43,6 +41,8 @@ class MoreProfileScreen extends StatefulWidget {
 }
 
 class _MoreProfileScreenState extends State<MoreProfileScreen> {
+  bool _isChangingServer = false;
+
   Future<void> _addMemberDialog() async {
     await showDialog<void>(
       context: context,
@@ -515,7 +515,9 @@ class _MoreProfileScreenState extends State<MoreProfileScreen> {
   }
 
   Future<void> _editServerUrl() async {
-    await showModalBottomSheet<void>(
+    if (!widget.session.allowRuntimeApiUrlOverride || _isChangingServer) return;
+    final previousUrl = widget.session.apiBaseUrl;
+    final candidate = await showModalBottomSheet<String>(
       context: context,
       isScrollControlled: true,
       backgroundColor: GtColors.surfaceWhite,
@@ -524,8 +526,51 @@ class _MoreProfileScreenState extends State<MoreProfileScreen> {
           top: Radius.circular(GtTheme.radiusModal),
         ),
       ),
-      builder: (_) => _ServerUrlSheet(session: widget.session),
+      builder: (_) => ServerUrlSettingsSheet(
+        session: widget.session,
+        initialUrl: previousUrl,
+      ),
     );
+    if (!mounted || candidate == null) return;
+
+    final messenger = ScaffoldMessenger.of(context);
+    setState(() => _isChangingServer = true);
+    messenger
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        const SnackBar(
+          content: Text('Checking server connection…'),
+          duration: Duration(seconds: 90),
+        ),
+      );
+    try {
+      await widget.session.updateApiBaseUrl(candidate);
+      messenger
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(
+            content: Text(
+              candidate == previousUrl
+                  ? 'Server connection verified.'
+                  : 'Server changed. Sign in again to continue.',
+            ),
+          ),
+        );
+    } on ApiException catch (error) {
+      messenger
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text(error.message)));
+    } catch (_) {
+      messenger
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          const SnackBar(
+            content: Text('Could not save the server setting. Try again.'),
+          ),
+        );
+    } finally {
+      if (mounted) setState(() => _isChangingServer = false);
+    }
   }
 
   Future<void> _confirmSignOut() async {
@@ -902,44 +947,46 @@ class _MoreProfileScreenState extends State<MoreProfileScreen> {
                   delay: const Duration(milliseconds: 120),
                   child: _MenuCard(
                     children: [
-                      ListTile(
-                        key: const Key('more_api_server_tile'),
-                        leading: Container(
-                          width: 36,
-                          height: 36,
-                          decoration: BoxDecoration(
-                            color: GtColors.statusBlueBg,
-                            borderRadius: BorderRadius.circular(10),
+                      if (widget.session.allowRuntimeApiUrlOverride) ...[
+                        ListTile(
+                          key: const Key('more_api_server_tile'),
+                          leading: Container(
+                            width: 36,
+                            height: 36,
+                            decoration: BoxDecoration(
+                              color: GtColors.statusBlueBg,
+                              borderRadius: BorderRadius.circular(10),
+                            ),
+                            child: const Icon(
+                              Icons.dns_outlined,
+                              size: 18,
+                              color: GtColors.statusNavy,
+                            ),
                           ),
-                          child: const Icon(
-                            Icons.dns_outlined,
-                            size: 18,
-                            color: GtColors.statusNavy,
+                          title: Text(
+                            'API server',
+                            style: GtTheme.body(
+                              size: 14.5,
+                              weight: FontWeight.w600,
+                            ),
                           ),
-                        ),
-                        title: Text(
-                          'API server',
-                          style: GtTheme.body(
-                            size: 14.5,
-                            weight: FontWeight.w600,
+                          subtitle: Text(
+                            widget.session.apiBaseUrl,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: GtTheme.body(
+                              size: 12.5,
+                              color: GtColors.mutedInk,
+                            ),
                           ),
-                        ),
-                        subtitle: Text(
-                          widget.session.apiBaseUrl,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: GtTheme.body(
-                            size: 12.5,
+                          trailing: const Icon(
+                            Icons.chevron_right_rounded,
                             color: GtColors.mutedInk,
                           ),
+                          onTap: _isChangingServer ? null : _editServerUrl,
                         ),
-                        trailing: const Icon(
-                          Icons.chevron_right_rounded,
-                          color: GtColors.mutedInk,
-                        ),
-                        onTap: _editServerUrl,
-                      ),
-                      const Divider(),
+                        const Divider(),
+                      ],
                       ListTile(
                         key: const Key('more_sign_out_tile'),
                         leading: Container(
@@ -1248,207 +1295,6 @@ class _AddMemberDialogState extends State<_AddMemberDialog> {
               : const Text('Add'),
         ),
       ],
-    );
-  }
-}
-
-class _ServerUrlSheet extends StatefulWidget {
-  const _ServerUrlSheet({required this.session});
-
-  final SessionController session;
-
-  @override
-  State<_ServerUrlSheet> createState() => _ServerUrlSheetState();
-}
-
-class _ServerUrlSheetState extends State<_ServerUrlSheet> {
-  late final TextEditingController _controller;
-  String? _errorText;
-  bool _checking = false;
-  String? _healthMessage;
-
-  @override
-  void initState() {
-    super.initState();
-    _controller = TextEditingController(text: widget.session.apiBaseUrl);
-  }
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
-
-  Future<void> _testHealth() async {
-    if (_checking) return;
-    final validation = AppConfig.validateBaseUrl(_controller.text);
-    if (validation != null) {
-      setState(() => _errorText = validation);
-      return;
-    }
-    setState(() {
-      _errorText = null;
-      _checking = true;
-      _healthMessage = null;
-    });
-    await widget.session.updateApiBaseUrl(_controller.text);
-    try {
-      final ok = await widget.session.checkServerHealth();
-      if (!mounted) return;
-      setState(() {
-        _healthMessage = ok
-            ? 'Connected: GET /health returned ok'
-            : 'Unexpected response from /health';
-      });
-    } on ApiException catch (e) {
-      if (!mounted) return;
-      setState(() => _healthMessage = e.message);
-    } finally {
-      if (mounted) setState(() => _checking = false);
-    }
-  }
-
-  Future<void> _save() async {
-    if (_checking) return;
-    final err = AppConfig.validateBaseUrl(_controller.text);
-    if (err != null) {
-      setState(() => _errorText = err);
-      return;
-    }
-    await widget.session.updateApiBaseUrl(_controller.text);
-    if (mounted) Navigator.pop(context);
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final media = MediaQuery.of(context);
-    final maxHeight = math.min(
-      media.size.height * 0.85,
-      math.max(
-        240.0,
-        media.size.height -
-            media.viewInsets.bottom -
-            media.viewPadding.top -
-            16,
-      ),
-    );
-
-    return Padding(
-      padding: EdgeInsets.only(bottom: media.viewInsets.bottom),
-      child: ConstrainedBox(
-        constraints: BoxConstraints(maxHeight: maxHeight),
-        child: SafeArea(
-          top: false,
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Center(
-                  child: Container(
-                    width: 40,
-                    height: 4,
-                    decoration: BoxDecoration(
-                      color: GtColors.dotInactive,
-                      borderRadius: BorderRadius.circular(9),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 12),
-                Row(
-                  children: [
-                    Container(
-                      width: 38,
-                      height: 38,
-                      decoration: BoxDecoration(
-                        color: GtColors.statusBlueBg,
-                        borderRadius: BorderRadius.circular(11),
-                      ),
-                      child: const Icon(
-                        Icons.dns_outlined,
-                        size: 20,
-                        color: GtColors.statusNavy,
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Text(
-                        'API Server URL',
-                        style: GtTheme.display(size: 20),
-                      ),
-                    ),
-                    IconButton(
-                      tooltip: 'Close',
-                      onPressed: _checking
-                          ? null
-                          : () => Navigator.pop(context),
-                      icon: const Icon(Icons.close_rounded),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  'Set the FastAPI backend URL (e.g. http://127.0.0.1:8000 with adb reverse).',
-                  style: GtTheme.body(size: 13, color: GtColors.mutedInk),
-                ),
-                const SizedBox(height: 14),
-                TextField(
-                  key: const Key('server_url_field'),
-                  controller: _controller,
-                  enabled: !_checking,
-                  keyboardType: TextInputType.url,
-                  textInputAction: TextInputAction.done,
-                  onSubmitted: (_) => _save(),
-                  decoration: InputDecoration(
-                    labelText: 'Base URL',
-                    hintText: 'http://127.0.0.1:8000',
-                    errorText: _errorText,
-                  ),
-                ),
-                if (_healthMessage != null) ...[
-                  const SizedBox(height: 10),
-                  Text(
-                    _healthMessage!,
-                    style: GtTheme.body(
-                      size: 13,
-                      weight: FontWeight.w600,
-                      color: _healthMessage!.startsWith('Connected')
-                          ? GtColors.statusNavy
-                          : GtColors.supportingRed,
-                    ),
-                  ),
-                ],
-                const SizedBox(height: 16),
-                Row(
-                  children: [
-                    Expanded(
-                      child: OutlinedButton(
-                        key: const Key('server_url_test_button'),
-                        onPressed: _checking ? null : _testHealth,
-                        child: _checking
-                            ? const GtRingSpinner(
-                                size: 18,
-                                color: GtColors.burgundy,
-                              )
-                            : const Text('Test /health'),
-                      ),
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: FilledButton(
-                        key: const Key('server_url_save_button'),
-                        onPressed: _checking ? null : _save,
-                        child: const Text('Save'),
-                      ),
-                    ),
-                  ],
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
     );
   }
 }
