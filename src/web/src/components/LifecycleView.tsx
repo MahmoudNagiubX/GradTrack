@@ -540,7 +540,6 @@ export function LifecycleView({
               ? 'Add the first milestone to start tracking your project deliverables.'
               : 'Your project milestones will appear here once they are scheduled.'
           }
-          minHeight={250}
         />
       ) : (
         <>
