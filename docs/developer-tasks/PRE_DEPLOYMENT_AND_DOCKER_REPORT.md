@@ -27,7 +27,7 @@ PR #35 head `a42c46fd35cbd63e72fb47e573cc76eaeb25c9f6` passed all five jobs in [
 
 At the start of this cleanup pass the free-space reading was about **16.17 GiB**; after removing approximately **4.6 GiB** of ignored duplicate mobile build/cache and web dependency data, it was **20.98 GiB**. A later reading was **20.93 GiB**; after SDK/Gradle and verification outputs, the latest reading is **15.28 GiB free**. These are point-in-time filesystem readings and can vary. An earlier cleanup pass had already removed an unused OCR spike virtual environment and archived A54 evidence; its recorded free space changed from about 2.47 GiB to 15.04 GiB. The private database, uploads, source edits, reports, design references, and secrets were not removed.
 
-The canonical root still has pre-existing untracked design references and earlier audit/integration reports. They were deliberately not staged. The generated `src/backend/.coverage` was also left untracked.
+The canonical root still has pre-existing untracked design references and earlier audit/integration reports. They were deliberately not staged. **Preservation deviation:** the first local pytest run overwrote the pre-existing untracked `src/backend/.coverage` file. Its former contents were not backed up and could not be recovered. Later coverage measurement wrote to a temporary file; the current `.coverage` remains untracked and was not staged.
 
 ## Git and pull request status
 
