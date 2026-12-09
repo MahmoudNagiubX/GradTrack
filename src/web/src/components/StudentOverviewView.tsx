@@ -20,6 +20,7 @@ import {
   ReviewStatusChip,
   StatusChip,
   TaskStatusChip,
+  UiIcon,
 } from './BrandMark';
 import { EmptyState } from './EmptyState';
 
@@ -289,12 +290,12 @@ export function StudentOverviewView({
             </h1>
           </div>
         </div>
-        <p style={{ margin: 0, color: 'var(--gt-muted-ink)', fontSize: 14, lineHeight: 1.55 }}>
-          You are not part of a graduation project team yet. Create one below or share your account ID (<code style={{ fontSize: 12 }}>{user.id}</code>) with a team leader.
+        <p style={{ margin: 0, color: 'var(--gt-muted-ink)', fontSize: 15, lineHeight: 1.55 }}>
+          You are not part of a graduation project team yet. Create one below or share your account ID (<code style={{ fontSize: 13 }}>{user.id}</code>) with a team leader.
         </p>
 
         <form onSubmit={handleCreateTeam} style={{ display: 'grid', gap: 10 }}>
-          <label htmlFor="gt-new-team-name" style={{ fontSize: 13, fontWeight: 700 }}>
+          <label htmlFor="gt-new-team-name" className="gt-field-label" style={{ marginBottom: 0 }}>
             New team name
           </label>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
@@ -396,10 +397,10 @@ export function StudentOverviewView({
   );
 
   return (
-    <div style={{ display: 'grid', gap: 18 }}>
+    <div className="gt-page">
       <header className="gt-page-header gt-rise">
         <div>
-          <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--gt-muted-ink)' }}>
+          <div style={{ fontSize: 14, fontWeight: 600, color: 'var(--gt-muted-ink)' }}>
             {formatDate(progress.as_of)}
           </div>
           <h1 className="gt-h1" style={{ fontSize: 'clamp(26px, 3vw, 34px)', marginTop: 2 }}>
@@ -414,7 +415,7 @@ export function StudentOverviewView({
           </p>
         </div>
 
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}>
+        <div className="gt-page-actions">
           {teams.length > 1 && (
             <select
               aria-label="Select team"
@@ -436,7 +437,14 @@ export function StudentOverviewView({
             onClick={() => void loadDashboard(selectedTeam.id)}
             disabled={loading}
           >
-            {loading ? <GRingSpinner label="Refreshing..." /> : 'Refresh'}
+            {loading ? (
+              <GRingSpinner label="Refreshing..." />
+            ) : (
+              <>
+                <UiIcon name="refresh" size={15} />
+                <span>Refresh</span>
+              </>
+            )}
           </button>
           {onOpenFocus && (
             <button
@@ -850,8 +858,8 @@ export function StudentOverviewView({
                       }}
                     >
                       <div style={{ minWidth: 0 }}>
-                        <div style={{ fontWeight: 600, fontSize: 14 }}>{task.title}</div>
-                        <div style={{ fontSize: 12, color: 'var(--gt-muted-ink)' }}>
+                        <div style={{ fontWeight: 600, fontSize: 15 }}>{task.title}</div>
+                        <div style={{ fontSize: 13, color: 'var(--gt-muted-ink)' }}>
                           Due {formatDate(task.due_at)}
                         </div>
                       </div>
@@ -877,16 +885,16 @@ export function StudentOverviewView({
                         <span
                           className="gt-tabular"
                           style={{
-                            width: 42,
+                            width: 46,
                             flex: 'none',
                             textAlign: 'center',
-                            borderRadius: 11,
+                            borderRadius: 12,
                             background: urgent ? 'var(--gt-error-bg)' : 'var(--gt-off-white)',
                             color: urgent ? 'var(--gt-red-hover)' : 'var(--gt-ink)',
-                            padding: '5px 0',
+                            padding: '6px 0',
                             fontFamily: 'var(--gt-font-display)',
                             fontWeight: 800,
-                            fontSize: 15,
+                            fontSize: 17,
                             lineHeight: 1,
                           }}
                         >
@@ -897,15 +905,15 @@ export function StudentOverviewView({
                               fontSize: 11,
                               letterSpacing: '0.1em',
                               color: urgent ? 'var(--gt-red-hover)' : 'var(--gt-muted-ink)',
-                              marginTop: 2,
+                              marginTop: 3,
                             }}
                           >
                             {tile.month}
                           </span>
                         </span>
                         <div style={{ minWidth: 0, flex: 1 }}>
-                          <div style={{ fontWeight: 700, fontSize: 14 }}>{item.title}</div>
-                          <div style={{ fontSize: 12, color: 'var(--gt-muted-ink)' }}>
+                          <div style={{ fontWeight: 700, fontSize: 15 }}>{item.title}</div>
+                          <div style={{ fontSize: 13, color: 'var(--gt-muted-ink)' }}>
                             {item.kind === 'milestone' ? 'Milestone deadline' : 'Task due'}
                           </div>
                         </div>
@@ -936,9 +944,13 @@ export function StudentOverviewView({
           </div>
 
           {milestones.length === 0 ? (
-            <p style={{ margin: '12px 0 0', color: 'var(--gt-muted-ink)', fontSize: 14 }}>
-              No milestones defined for this team yet.
-            </p>
+            <EmptyState
+              compact
+              variant="milestones"
+              headingLevel="h4"
+              title="No milestones yet"
+              description="No milestones defined for this team yet."
+            />
           ) : (
             <ul style={{ listStyle: 'none', padding: 0, margin: '12px 0 0', display: 'grid', gap: 8 }}>
               {milestones.map((milestone) => {
@@ -959,8 +971,8 @@ export function StudentOverviewView({
                     }}
                   >
                     <div style={{ minWidth: 0 }}>
-                      <div style={{ fontWeight: 700, fontSize: 14 }}>{milestone.name}</div>
-                      <div style={{ fontSize: 12, color: 'var(--gt-muted-ink)', marginTop: 2 }}>
+                      <div style={{ fontWeight: 700, fontSize: 15 }}>{milestone.name}</div>
+                      <div style={{ fontSize: 13, color: 'var(--gt-muted-ink)', marginTop: 2 }}>
                         Due {formatDate(milestone.due_at)}
                         {latest ? ` · v${latest.version_number}` : ''}
                       </div>
@@ -1032,10 +1044,10 @@ export function StudentOverviewView({
                   }}
                 >
                   <div style={{ minWidth: 0 }}>
-                    <div style={{ fontWeight: 700, fontSize: 13 }}>
+                    <div style={{ fontWeight: 700, fontSize: 14 }}>
                       {item.title} · {formatReminderKind(item.kind)}
                     </div>
-                    <div style={{ fontSize: 12, color: 'var(--gt-muted-ink)', marginTop: 2 }}>
+                    <div style={{ fontSize: 13, color: 'var(--gt-muted-ink)', marginTop: 2 }}>
                       Due {formatDate(item.due_at)}
                     </div>
                   </div>

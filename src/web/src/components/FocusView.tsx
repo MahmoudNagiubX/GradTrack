@@ -201,15 +201,17 @@ export function FocusView({
     : 0;
 
   return (
-    <div style={{ display: 'grid', gap: 18 }}>
-      <header className="gt-rise">
-        <div className="gt-eyebrow">Deep Work</div>
-        <h1 className="gt-h1" style={{ fontSize: 'clamp(26px, 3vw, 34px)', marginTop: 4 }}>
-          Focus Timer
-        </h1>
-        <p className="gt-page-subtitle">
-          Private personal focus sessions optionally linked to team tasks.
-        </p>
+    <div className="gt-page">
+      <header className="gt-page-header gt-rise">
+        <div>
+          <div className="gt-eyebrow">Deep Work</div>
+          <h1 className="gt-h1" style={{ fontSize: 'clamp(26px, 3vw, 34px)', marginTop: 4 }}>
+            Focus Timer
+          </h1>
+          <p className="gt-page-subtitle">
+            Private personal focus sessions optionally linked to team tasks.
+          </p>
+        </div>
       </header>
 
       {actionError && (
@@ -281,7 +283,7 @@ export function FocusView({
                 >
                   {formatDurationSeconds(liveSeconds)}
                 </div>
-                <div style={{ marginTop: 6, fontSize: 13, color: 'var(--gt-rose-text)' }}>
+                <div style={{ marginTop: 6, fontSize: 14, color: 'var(--gt-rose-text)' }}>
                   {activeSessions.length > 1
                     ? `${activeSessions.length} active sessions tracked independently below · ${finishedSessions.length} completed`
                     : primarySession?.task_id
@@ -367,12 +369,12 @@ export function FocusView({
                             tone={session.state === 'running' ? 'burgundy' : 'cobalt'}
                           />
                         </div>
-                        <div style={{ fontSize: 12, color: 'var(--gt-muted-ink)', marginTop: 3 }}>
+                        <div style={{ fontSize: 13, color: 'var(--gt-muted-ink)', marginTop: 3 }}>
                           Started {formatDateTime(session.started_at)}
                         </div>
                       </div>
                       <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8 }}>
-                        <span className="gt-tabular" style={{ fontWeight: 800, fontSize: 16, marginRight: 4 }}>
+                        <span className="gt-tabular" style={{ fontWeight: 800, fontSize: 17, marginRight: 4 }}>
                           {formatDurationSeconds(getLiveSeconds(session))}
                         </span>
                         {session.state === 'running' ? (
@@ -426,7 +428,7 @@ export function FocusView({
                   variant="focus"
                   headingLevel="h3"
                   title="No focus sessions yet"
-                  description="No focus sessions logged yet. Start one above when working on a task."
+                  description="Start a session when you are ready to work on a task."
                 />
               )
             ) : (
@@ -446,17 +448,17 @@ export function FocusView({
                     }}
                   >
                     <div>
-                      <div style={{ fontWeight: 700, fontSize: 14 }}>
+                      <div style={{ fontWeight: 700, fontSize: 15 }}>
                         {session.task_id
                           ? taskTitleById.get(session.task_id) ?? 'Linked task'
                           : 'General focus'}
                       </div>
-                      <div style={{ fontSize: 12, color: 'var(--gt-muted-ink)', marginTop: 2 }}>
+                      <div style={{ fontSize: 13, color: 'var(--gt-muted-ink)', marginTop: 2 }}>
                         Started {formatDateTime(session.started_at)}
                       </div>
                     </div>
                     <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                      <span className="gt-tabular" style={{ fontWeight: 700, fontSize: 14 }}>
+                      <span className="gt-tabular" style={{ fontWeight: 700, fontSize: 15 }}>
                         {formatDurationSeconds(session.active_duration_seconds)}
                       </span>
                       <StatusChip

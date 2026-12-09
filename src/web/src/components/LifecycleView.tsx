@@ -21,11 +21,13 @@ import type {
 } from '../api/types';
 import {
   DeadlineStatusChip,
+  FileUploadControl,
   GRingSpinner,
   HeroTrackBackdrop,
   ReviewStatusChip,
   StatusChip,
   SubmissionConfirmBadge,
+  UiIcon,
 } from './BrandMark';
 import { EmptyState } from './EmptyState';
 
@@ -457,7 +459,7 @@ export function LifecycleView({
     : -1;
 
   return (
-    <div style={{ display: 'grid', gap: 18 }}>
+    <div className="gt-page">
       <header className="gt-page-header gt-rise">
         <div>
           <div className="gt-eyebrow">Project Lifecycle</div>
@@ -469,8 +471,8 @@ export function LifecycleView({
           </p>
         </div>
 
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12, alignItems: 'center' }}>
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12, fontSize: 12, color: 'var(--gt-muted-ink)' }}>
+        <div className="gt-page-actions">
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 14, fontSize: 13, color: 'var(--gt-muted-ink)' }}>
             <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
               <i style={{ width: 10, height: 10, borderRadius: '50%', background: 'var(--gt-burgundy)' }} />
               Approved
@@ -505,7 +507,14 @@ export function LifecycleView({
             onClick={() => void loadLifecycle(selectedTeam.id)}
             disabled={loading}
           >
-            {loading ? <GRingSpinner label="Refreshing..." /> : 'Refresh'}
+            {loading ? (
+              <GRingSpinner label="Refreshing..." />
+            ) : (
+              <>
+                <UiIcon name="refresh" size={15} />
+                <span>Refresh</span>
+              </>
+            )}
           </button>
         </div>
       </header>
@@ -528,8 +537,8 @@ export function LifecycleView({
           title="No milestones scheduled yet"
           description={
             canManageMilestones
-              ? 'This team has no milestone records in the backend yet. Add the first milestone below to begin tracking deliverables.'
-              : 'This team has no milestone records in the backend yet.'
+              ? 'Add the first milestone to start tracking your project deliverables.'
+              : 'Your project milestones will appear here once they are scheduled.'
           }
           minHeight={250}
         />
@@ -537,7 +546,7 @@ export function LifecycleView({
         <>
           {/* Winding SVG Road matching w_lifecycle.dc.html */}
           <section
-            className="gt-card gt-rise"
+            className="gt-card gt-rise gt-road-scroll"
             aria-label="Milestone roadmap"
             style={{ overflowX: 'auto' }}
           >
@@ -706,7 +715,7 @@ export function LifecycleView({
                     </div>
                   </div>
 
-                  <p style={{ position: 'relative', margin: '10px 0 0', color: 'var(--gt-rose-text)', lineHeight: 1.5, fontSize: 14 }}>
+                  <p style={{ position: 'relative', margin: '10px 0 0', color: 'var(--gt-rose-text)', lineHeight: 1.5, fontSize: 15 }}>
                     {activeNode.milestone.description || 'No description provided for this milestone.'}
                   </p>
                   <div
@@ -720,7 +729,7 @@ export function LifecycleView({
                       gap: 10,
                     }}
                   >
-                    <div style={{ fontSize: 13, color: '#FFFFFF' }}>
+                    <div style={{ fontSize: 14, color: '#FFFFFF' }}>
                       Deadline: <strong>{formatDateTime(activeNode.milestone.due_at)}</strong>
                     </div>
                     {nodes.length > 1 && (
@@ -832,7 +841,7 @@ export function LifecycleView({
                                   tone={version.is_late ? 'error' : 'navy'}
                                 />
                               </div>
-                              <span style={{ fontSize: 12, color: 'var(--gt-muted-ink)' }}>
+                              <span style={{ fontSize: 13, color: 'var(--gt-muted-ink)' }}>
                                 Submitted {formatDateTime(version.submitted_at)}
                               </span>
                             </div>
@@ -844,7 +853,7 @@ export function LifecycleView({
                                 flexWrap: 'wrap',
                                 alignItems: 'center',
                                 gap: 12,
-                                fontSize: 13,
+                                fontSize: 14,
                               }}
                             >
                               {version.source_type === 'link' ? (
@@ -874,9 +883,12 @@ export function LifecycleView({
                                     onClick={() => void handleDownload(version)}
                                     disabled={downloadingVersionId === version.id}
                                   >
-                                    {downloadingVersionId === version.id
-                                      ? 'Downloading...'
-                                      : 'Download file'}
+                                    <UiIcon name="download" size={14} />
+                                    <span>
+                                      {downloadingVersionId === version.id
+                                        ? 'Downloading...'
+                                        : 'Download file'}
+                                    </span>
                                   </button>
                                 </>
                               )}
@@ -890,12 +902,13 @@ export function LifecycleView({
                                   borderRadius: 12,
                                   background: 'var(--gt-white)',
                                   border: '1px solid var(--gt-border)',
+                                  borderLeft: `4px solid ${review.decision === 'approved' ? 'var(--gt-navy)' : 'var(--gt-red-hover)'}`,
                                 }}
                               >
-                                <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--gt-muted-ink)' }}>
+                                <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--gt-muted-ink)' }}>
                                   Supervisor Review · {formatDateTime(review.reviewed_at)}
                                 </div>
-                                <div style={{ marginTop: 4, fontSize: 14 }}>
+                                <div style={{ marginTop: 4, fontSize: 15 }}>
                                   <strong>
                                     {review.decision === 'approved'
                                       ? 'Approved'
@@ -927,24 +940,22 @@ export function LifecycleView({
                     </h3>
 
                     {activeNode.latest?.review_status === 'approved' ? (
-                      <p style={{ margin: '10px 0 0', fontSize: 14, color: 'var(--gt-muted-ink)' }}>
+                      <p style={{ margin: '10px 0 0', fontSize: 15, color: 'var(--gt-muted-ink)', lineHeight: 1.5 }}>
                         This milestone has been approved by the assigned supervisor. Further revisions are locked.
                       </p>
                     ) : activeNode.latest?.review_status === 'pending_review' ? (
                       <div style={{ marginTop: 10, display: 'grid', gap: 10 }}>
-                        <p style={{ margin: 0, fontSize: 14, color: 'var(--gt-muted-ink)' }}>
+                        <p style={{ margin: 0, fontSize: 15, color: 'var(--gt-muted-ink)', lineHeight: 1.5 }}>
                           Version v{activeNode.latest.version_number} is currently pending review. New revisions open only if the supervisor returns this submission.
                         </p>
                       </div>
                     ) : (
                       <form onSubmit={handleSubmission} style={{ display: 'grid', gap: 14, marginTop: 14 }}>
-                        <div style={{ display: 'flex', gap: 8 }}>
+                        <div className="gt-segmented" style={{ width: '100%', display: 'grid', gridTemplateColumns: '1fr 1fr' }}>
                           <button
                             type="button"
-                            className={
-                              submitMode === 'link' ? 'gt-btn-primary' : 'gt-btn-outline'
-                            }
-                            style={{ flex: 1, height: 38 }}
+                            aria-pressed={submitMode === 'link'}
+                            className="gt-segmented-btn"
                             onClick={() => {
                               setSubmitMode('link');
                               setSubmitError(null);
@@ -954,10 +965,8 @@ export function LifecycleView({
                           </button>
                           <button
                             type="button"
-                            className={
-                              submitMode === 'file' ? 'gt-btn-primary' : 'gt-btn-outline'
-                            }
-                            style={{ flex: 1, height: 38 }}
+                            aria-pressed={submitMode === 'file'}
+                            className="gt-segmented-btn"
                             onClick={() => {
                               setSubmitMode('file');
                               setSubmitError(null);
@@ -969,10 +978,7 @@ export function LifecycleView({
 
                         {submitMode === 'link' ? (
                           <div>
-                            <label
-                              htmlFor="gt-submission-url"
-                              style={{ display: 'block', fontSize: 13, fontWeight: 700, marginBottom: 6 }}
-                            >
+                            <label htmlFor="gt-submission-url" className="gt-field-label">
                               Deliverable URL
                             </label>
                             <input
@@ -987,18 +993,19 @@ export function LifecycleView({
                           </div>
                         ) : (
                           <div>
-                            <label
-                              htmlFor="gt-submission-file"
-                              style={{ display: 'block', fontSize: 13, fontWeight: 700, marginBottom: 6 }}
-                            >
+                            <label htmlFor="gt-submission-file" className="gt-field-label">
                               Select File (max 20 MiB)
                             </label>
-                            <input
+                            <FileUploadControl
                               id="gt-submission-file"
-                              type="file"
                               accept={ALLOWED_DOCUMENT_EXTENSIONS.join(',')}
-                              onChange={(e) => setSelectedFile(e.target.files?.[0] ?? null)}
                               disabled={submitting}
+                              busy={submitting}
+                              busyLabel="Uploading deliverable..."
+                              selectedFile={selectedFile}
+                              buttonLabel="Choose deliverable file"
+                              hint="PDF, DOCX, PPTX, ZIP, PNG, JPEG · max 20 MiB"
+                              onFileSelect={(file) => setSelectedFile(file)}
                             />
                           </div>
                         )}
@@ -1061,7 +1068,7 @@ export function LifecycleView({
                       Adjust Milestone Deadline
                     </h3>
                     <form onSubmit={handleUpdateDue} style={{ display: 'grid', gap: 10, marginTop: 12 }}>
-                      <label htmlFor="gt-edit-milestone-due" style={{ fontSize: 13, fontWeight: 700 }}>
+                      <label htmlFor="gt-edit-milestone-due" className="gt-field-label" style={{ marginBottom: 0 }}>
                         Due date &amp; time
                       </label>
                       <input
@@ -1100,7 +1107,7 @@ export function LifecycleView({
             }}
           >
             <div>
-              <label htmlFor="gt-new-ms-name" style={{ display: 'block', fontSize: 13, fontWeight: 700, marginBottom: 6 }}>
+              <label htmlFor="gt-new-ms-name" className="gt-field-label">
                 Milestone title
               </label>
               <input
@@ -1114,7 +1121,7 @@ export function LifecycleView({
               />
             </div>
             <div>
-              <label htmlFor="gt-new-ms-due" style={{ display: 'block', fontSize: 13, fontWeight: 700, marginBottom: 6 }}>
+              <label htmlFor="gt-new-ms-due" className="gt-field-label">
                 New milestone due date &amp; time
               </label>
               <input
@@ -1127,7 +1134,7 @@ export function LifecycleView({
               />
             </div>
             <div>
-              <label htmlFor="gt-new-ms-desc" style={{ display: 'block', fontSize: 13, fontWeight: 700, marginBottom: 6 }}>
+              <label htmlFor="gt-new-ms-desc" className="gt-field-label">
                 Description (optional)
               </label>
               <input

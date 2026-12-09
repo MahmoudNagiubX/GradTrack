@@ -35,6 +35,12 @@
   --gt-ease-settle: cubic-bezier(0.3, 1.4, 0.6, 1);
 
   --gt-shadow-card: 0 8px 24px rgba(53, 22, 27, 0.08);
+  --gt-shadow-card-hover: 0 12px 28px rgba(53, 22, 27, 0.11);
   --gt-shadow-dialog: 0 24px 60px rgba(53, 22, 27, 0.3);
   --gt-ring-focus: 0 0 0 4px rgba(166, 4, 5, 0.14);
+
+  --gt-page-max: 1320px;
+  --gt-page-gap: 20px;
+  --gt-card-radius: 22px;
+  --gt-control-radius: 14px;
 }

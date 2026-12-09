@@ -1,4 +1,5 @@
 import { useEffect, useState, type CSSProperties } from 'react';
+import { formatBytes } from '../api/client';
 import type {
   DeadlineStatus,
   InventoryStatus,
@@ -51,6 +52,22 @@ export function WorkspaceBackdrop() {
           stroke="#A60405"
           strokeOpacity="0.045"
           strokeWidth="1.5"
+        />
+        <circle
+          cx="880"
+          cy="790"
+          r="6"
+          fill="#F5ECEB"
+          stroke="#A60405"
+          strokeOpacity="0.14"
+          strokeWidth="2.5"
+        />
+        <circle
+          cx="1140"
+          cy="734"
+          r="4"
+          fill="#A60405"
+          fillOpacity="0.09"
         />
       </svg>
     </div>
@@ -241,7 +258,7 @@ export function GRingSpinner({
           strokeLinecap="round"
         />
       </svg>
-      <span style={{ fontSize: 13, fontWeight: 600 }}>{label}</span>
+      <span style={{ fontSize: 14, fontWeight: 600 }}>{label}</span>
     </span>
   );
 }
@@ -731,4 +748,179 @@ export function NavIcon({ name }: { name: NavIconName }) {
         </svg>
       );
   }
+}
+
+export type UiIconName =
+  | 'upload'
+  | 'refresh'
+  | 'copy'
+  | 'check'
+  | 'lock'
+  | 'logout'
+  | 'mail'
+  | 'download'
+  | 'plus'
+  | 'eye'
+  | 'eyeOff';
+
+export function UiIcon({
+  name,
+  size = 16,
+}: {
+  name: UiIconName;
+  size?: number;
+}) {
+  const common = {
+    width: size,
+    height: size,
+    viewBox: '0 0 24 24',
+    fill: 'none',
+    stroke: 'currentColor',
+    strokeWidth: 2,
+    strokeLinecap: 'round' as const,
+    strokeLinejoin: 'round' as const,
+    'aria-hidden': true as const,
+    style: { flexShrink: 0 },
+  };
+  switch (name) {
+    case 'upload':
+      return (
+        <svg {...common}>
+          <path d="M12 16V4M6 10l6-6 6 6M4 20h16" />
+        </svg>
+      );
+    case 'refresh':
+      return (
+        <svg {...common}>
+          <path d="M3 12a9 9 0 1 0 3-6.7L3 8" />
+          <path d="M3 3v5h5" />
+        </svg>
+      );
+    case 'copy':
+      return (
+        <svg {...common}>
+          <rect x="9" y="9" width="11" height="11" rx="2" />
+          <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
+        </svg>
+      );
+    case 'check':
+      return (
+        <svg {...common}>
+          <path d="M5 13l4 4L19 7" />
+        </svg>
+      );
+    case 'lock':
+      return (
+        <svg {...common}>
+          <rect x="5" y="11" width="14" height="10" rx="2" />
+          <path d="M8 11V7a4 4 0 0 1 8 0v4" />
+        </svg>
+      );
+    case 'logout':
+      return (
+        <svg {...common}>
+          <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+          <path d="M16 17l5-5-5-5M21 12H9" />
+        </svg>
+      );
+    case 'mail':
+      return (
+        <svg {...common}>
+          <rect x="3" y="5" width="18" height="14" rx="2" />
+          <path d="M3 7l9 6 9-6" />
+        </svg>
+      );
+    case 'download':
+      return (
+        <svg {...common}>
+          <path d="M12 4v12M6 11l6 6 6-6M4 20h16" />
+        </svg>
+      );
+    case 'plus':
+      return (
+        <svg {...common}>
+          <path d="M12 5v14M5 12h14" />
+        </svg>
+      );
+    case 'eye':
+      return (
+        <svg {...common}>
+          <path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7Z" />
+          <circle cx="12" cy="12" r="3" />
+        </svg>
+      );
+    case 'eyeOff':
+      return (
+        <svg {...common}>
+          <path d="M17.9 17.9A10.9 10.9 0 0 1 12 19c-6.4 0-10-7-10-7a18.5 18.5 0 0 1 5.1-5.9M9.9 4.2A10.7 10.7 0 0 1 12 4c6.4 0 10 7 10 7a18.5 18.5 0 0 1-2.5 3.6" />
+          <path d="M14.1 14.1a3 3 0 1 1-4.2-4.2M3 3l18 18" />
+        </svg>
+      );
+  }
+}
+
+export function FileUploadControl({
+  id,
+  ariaLabel,
+  accept,
+  disabled = false,
+  busy = false,
+  busyLabel,
+  selectedFile = null,
+  buttonLabel,
+  hint,
+  onFileSelect,
+}: {
+  id?: string;
+  ariaLabel?: string;
+  accept: string;
+  disabled?: boolean;
+  busy?: boolean;
+  busyLabel?: string;
+  selectedFile?: File | null;
+  buttonLabel: string;
+  hint: string;
+  onFileSelect: (file: File | null) => void;
+}) {
+  return (
+    <div className={`gt-upload-control${disabled ? ' gt-upload-disabled' : ''}`}>
+      <input
+        id={id}
+        aria-label={ariaLabel}
+        type="file"
+        accept={accept}
+        disabled={disabled}
+        className="gt-upload-native-input"
+        onChange={(e) => {
+          const file = e.target.files?.[0] ?? null;
+          onFileSelect(file);
+        }}
+      />
+      <span className="gt-upload-icon" aria-hidden="true">
+        {busy ? (
+          <svg className="gt-spin" width={18} height={18} viewBox="0 0 64 64" fill="none">
+            <path
+              d="M44.7 19.3A18 18 0 1 0 50 32"
+              stroke="var(--gt-burgundy)"
+              strokeWidth="7"
+              strokeLinecap="round"
+            />
+          </svg>
+        ) : (
+          <UiIcon name="upload" size={18} />
+        )}
+      </span>
+      <span className="gt-upload-copy">
+        <span className="gt-upload-title">
+          {busy ? (busyLabel ?? 'Uploading...') : selectedFile ? selectedFile.name : buttonLabel}
+        </span>
+        <span className="gt-upload-meta">
+          {selectedFile ? `${formatBytes(selectedFile.size)} · ${hint}` : hint}
+        </span>
+      </span>
+      <span className="gt-upload-action-pill" aria-hidden="true">
+        {busy ? 'Working…' : selectedFile ? 'Change' : 'Choose'}
+      </span>
+    </div>
+  );
 }

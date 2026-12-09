@@ -1,6 +1,19 @@
 # GradTrack
 A full-stack graduation project management platform featuring a React web dashboard, Flutter mobile companion, collaborative task management, milestone tracking, supervisor reviews, meeting notes and decisions, analytics, and smart notifications.
 
+## Web application
+
+Current screens captured from the running application with synthetic demonstration data:
+
+<p align="center">
+  <img src="docs/assets/web/overview.jpg" width="49%" alt="GradTrack student overview dashboard" />
+  <img src="docs/assets/web/tasks.jpg" width="49%" alt="GradTrack team task board and task details" />
+</p>
+
+<p align="center">
+  <img src="docs/assets/web/lifecycle.jpg" width="80%" alt="GradTrack project lifecycle and milestone track" />
+</p>
+
 ## Run the Docker Compose demo
 
 Docker Desktop (or another Docker Engine with the Compose v2 plugin) and about 2 GiB of free disk space for the initial image download/build are required. From the repository root, make a local environment file and set a random hexadecimal PostgreSQL password and a separate random authentication secret of at least 32 bytes. For PowerShell, generate each value with:

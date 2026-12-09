@@ -576,7 +576,7 @@ describe('Student Workspace sub-views', () => {
     await user.click(screen.getByRole('button', { name: /view profile for nour el-sayed/i }));
     expect(await screen.findByText(/backend & hardware/i)).toBeInTheDocument();
     await user.type(
-      screen.getByLabelText(/student account uuid/i),
+      screen.getByLabelText(/student account id/i),
       '11111111-1111-1111-1111-111111111113',
     );
     await user.click(screen.getByRole('button', { name: /add member/i }));
@@ -981,10 +981,10 @@ describe('Supervisor milestone management and Coordinator oversight', () => {
     render(<App apiClient={client} />);
 
     expect(await screen.findByText(/cohort progress \(1 team\)/i)).toBeInTheDocument();
-    expect(screen.getByText(/unavailable coordinator features/i)).toBeInTheDocument();
-    expect(screen.getByText(/grading & rubrics/i)).toBeInTheDocument();
+    expect(screen.getByText(/current workspace scope/i)).toBeInTheDocument();
+    expect(screen.getByText(/grading sheets are not available yet/i)).toBeInTheDocument();
 
-    await user.type(screen.getByLabelText(/supervisor account uuid/i), SUPERVISOR_USER.id);
+    await user.type(screen.getByLabelText(/supervisor account id/i), SUPERVISOR_USER.id);
     await user.click(screen.getByRole('button', { name: /assign supervisor/i }));
     expect(
       await screen.findByText(new RegExp(`assigned supervisor ${SUPERVISOR_USER.id}`, 'i')),

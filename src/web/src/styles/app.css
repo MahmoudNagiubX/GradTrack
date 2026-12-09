@@ -10,8 +10,80 @@ body {
   background: var(--gt-off-white);
   color: var(--gt-ink);
   font-family: var(--gt-font-body);
+  font-size: 15px;
+  line-height: 1.5;
   -webkit-font-smoothing: antialiased;
   overflow-x: hidden;
+  scrollbar-width: thin;
+  scrollbar-color: var(--gt-border-muted) transparent;
+}
+
+/* Restrained GradTrack scrollbar across root and scrollable panels */
+html::-webkit-scrollbar,
+.gt-scroll::-webkit-scrollbar,
+.gt-sidebar::-webkit-scrollbar,
+.gt-tasks-detail-pane::-webkit-scrollbar,
+.gt-modal-panel::-webkit-scrollbar,
+.gt-stage-track::-webkit-scrollbar,
+.gt-road-scroll::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+html::-webkit-scrollbar-track,
+.gt-scroll::-webkit-scrollbar-track,
+.gt-sidebar::-webkit-scrollbar-track,
+.gt-tasks-detail-pane::-webkit-scrollbar-track,
+.gt-modal-panel::-webkit-scrollbar-track,
+.gt-stage-track::-webkit-scrollbar-track,
+.gt-road-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+html::-webkit-scrollbar-thumb,
+.gt-scroll::-webkit-scrollbar-thumb,
+.gt-sidebar::-webkit-scrollbar-thumb,
+.gt-tasks-detail-pane::-webkit-scrollbar-thumb,
+.gt-modal-panel::-webkit-scrollbar-thumb,
+.gt-stage-track::-webkit-scrollbar-thumb,
+.gt-road-scroll::-webkit-scrollbar-thumb {
+  background: var(--gt-border-muted);
+  border-radius: 999px;
+  border: 2px solid transparent;
+  background-clip: content-box;
+}
+
+html::-webkit-scrollbar-thumb:hover,
+.gt-scroll::-webkit-scrollbar-thumb:hover,
+.gt-sidebar::-webkit-scrollbar-thumb:hover,
+.gt-tasks-detail-pane::-webkit-scrollbar-thumb:hover,
+.gt-modal-panel::-webkit-scrollbar-thumb:hover,
+.gt-stage-track::-webkit-scrollbar-thumb:hover,
+.gt-road-scroll::-webkit-scrollbar-thumb:hover {
+  background: var(--gt-outline);
+  border: 2px solid transparent;
+  background-clip: content-box;
+}
+
+html::-webkit-scrollbar-thumb:active,
+.gt-scroll::-webkit-scrollbar-thumb:active,
+.gt-sidebar::-webkit-scrollbar-thumb:active,
+.gt-tasks-detail-pane::-webkit-scrollbar-thumb:active,
+.gt-modal-panel::-webkit-scrollbar-thumb:active,
+.gt-stage-track::-webkit-scrollbar-thumb:active,
+.gt-road-scroll::-webkit-scrollbar-thumb:active {
+  background: var(--gt-burgundy);
+  border: 2px solid transparent;
+  background-clip: content-box;
+}
+
+.gt-sidebar,
+.gt-tasks-detail-pane,
+.gt-modal-panel,
+.gt-stage-track,
+.gt-road-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: var(--gt-border-muted) transparent;
 }
 
 a {
@@ -214,12 +286,26 @@ select:focus-visible,
 }
 
 /* Shared form & button primitives */
+.gt-field-label {
+  display: block;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--gt-ink);
+  margin-bottom: 6px;
+}
+
+.gt-helper-text {
+  font-size: 13px;
+  color: var(--gt-muted-ink);
+  line-height: 1.45;
+}
+
 .gt-input,
 .gt-textarea,
 .gt-select {
   width: 100%;
   min-width: 0;
-  border-radius: 14px;
+  border-radius: var(--gt-control-radius);
   border: 1.5px solid var(--gt-outline);
   background: var(--gt-white);
   color: var(--gt-ink);
@@ -229,10 +315,23 @@ select:focus-visible,
     box-shadow 0.2s var(--gt-ease-standard);
 }
 
+.gt-select {
+  appearance: none;
+  padding-right: 34px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23765E60' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 10px center;
+  background-size: 16px 16px;
+}
+
 .gt-input,
 .gt-select {
   height: 44px;
   padding: 0 13px;
+}
+
+.gt-select {
+  padding-right: 34px;
 }
 
 .gt-input-sm,
@@ -243,9 +342,15 @@ select:focus-visible,
   font-size: 14px;
 }
 
+.gt-select-sm {
+  padding-right: 32px;
+  background-position: right 9px center;
+}
+
 .gt-textarea {
-  min-height: 104px;
+  min-height: 108px;
   padding: 12px 14px;
+  font-size: 15px;
   line-height: 1.5;
   resize: vertical;
 }
@@ -260,6 +365,99 @@ select:focus-visible,
 
 .gt-input-error {
   border-color: var(--gt-red-hover);
+}
+
+/* Styled accessible file upload control backed by native <input type="file"> */
+.gt-upload-control {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 14px;
+  border-radius: var(--gt-control-radius);
+  border: 1.5px dashed var(--gt-border-muted);
+  background: var(--gt-blush-soft);
+  color: var(--gt-ink);
+  cursor: pointer;
+  transition:
+    border-color 0.2s var(--gt-ease-standard),
+    background 0.2s var(--gt-ease-standard),
+    box-shadow 0.2s var(--gt-ease-standard);
+}
+
+.gt-upload-control:hover:not(.gt-upload-disabled) {
+  border-color: var(--gt-burgundy);
+  background: var(--gt-blush);
+}
+
+.gt-upload-control:focus-within:not(.gt-upload-disabled) {
+  border-color: var(--gt-burgundy);
+  box-shadow: var(--gt-ring-focus);
+  outline: 3px solid var(--gt-cobalt);
+  outline-offset: 2px;
+}
+
+.gt-upload-control.gt-upload-disabled {
+  opacity: 0.62;
+  cursor: not-allowed;
+}
+
+.gt-upload-native-input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: inherit;
+  z-index: 1;
+}
+
+.gt-upload-icon {
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  background: var(--gt-white);
+  border: 1px solid var(--gt-border);
+  color: var(--gt-burgundy);
+  display: inline-grid;
+  place-items: center;
+  flex-shrink: 0;
+}
+
+.gt-upload-copy {
+  min-width: 0;
+  flex: 1 1 auto;
+  display: grid;
+  gap: 2px;
+}
+
+.gt-upload-title {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--gt-ink);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.gt-upload-meta {
+  font-size: 13px;
+  color: var(--gt-muted-ink);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.gt-upload-action-pill {
+  flex-shrink: 0;
+  padding: 5px 11px;
+  border-radius: 10px;
+  background: var(--gt-white);
+  border: 1px solid var(--gt-border-muted);
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--gt-burgundy);
 }
 
 .gt-btn-primary,
@@ -344,8 +542,8 @@ select:focus-visible,
 .gt-card {
   background: var(--gt-white);
   border: 1px solid var(--gt-border);
-  border-radius: 20px;
-  padding: 18px 20px;
+  border-radius: var(--gt-card-radius);
+  padding: 20px 22px;
   min-width: 0;
   transition:
     box-shadow 0.22s var(--gt-ease-standard),
@@ -354,8 +552,21 @@ select:focus-visible,
 }
 
 .gt-card-interactive:hover {
-  box-shadow: var(--gt-shadow-card);
+  box-shadow: var(--gt-shadow-card-hover);
   border-color: var(--gt-border-muted);
+  transform: translateY(-2px);
+}
+
+.gt-page {
+  display: grid;
+  gap: var(--gt-page-gap);
+}
+
+.gt-page-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
 }
 
 .gt-chip {
@@ -403,10 +614,10 @@ select:focus-visible,
 }
 
 .gt-page-subtitle {
-  margin: 4px 0 0;
-  font-size: 14px;
+  margin: 5px 0 0;
+  font-size: 15px;
   color: var(--gt-muted-ink);
-  line-height: 1.45;
+  line-height: 1.5;
   text-wrap: pretty;
 }
 
@@ -429,21 +640,23 @@ select:focus-visible,
 }
 
 .gt-alert-error {
-  padding: 10px 14px;
-  border-radius: 12px;
+  padding: 11px 14px;
+  border-radius: 13px;
   background: var(--gt-error-bg);
   color: var(--gt-red-hover);
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 600;
+  line-height: 1.45;
 }
 
 .gt-alert-success {
-  padding: 10px 14px;
-  border-radius: 12px;
+  padding: 11px 14px;
+  border-radius: 13px;
   background: var(--gt-blue-bg);
   color: var(--gt-navy);
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 600;
+  line-height: 1.45;
 }
 
 /* Sign In split layout (w_signin.dc.html) */
@@ -497,6 +710,7 @@ select:focus-visible,
 .gt-workspace-shell {
   position: relative;
   min-height: 100vh;
+  min-height: 100dvh;
   display: flex;
   align-items: stretch;
   isolation: isolate;
@@ -518,8 +732,8 @@ select:focus-visible,
   position: sticky;
   top: 0;
   z-index: 2;
-  width: 248px;
-  flex: 0 0 248px;
+  width: 252px;
+  flex: 0 0 252px;
   background: var(--gt-white);
   border-right: 1px solid var(--gt-border);
   padding: 20px 14px;
@@ -527,13 +741,14 @@ select:focus-visible,
   flex-direction: column;
   gap: 14px;
   height: 100vh;
+  height: 100dvh;
   overflow-y: auto;
 }
 
 .gt-nav-section-label {
   font-size: 12px;
   font-weight: 700;
-  letter-spacing: 0.12em;
+  letter-spacing: 0.11em;
   text-transform: uppercase;
   color: var(--gt-muted-ink);
   padding: 10px 12px 4px;
@@ -546,7 +761,7 @@ select:focus-visible,
   display: flex;
   align-items: center;
   gap: 10px;
-  height: 38px;
+  height: 40px;
   padding: 0 12px;
   border-radius: 12px;
   color: var(--gt-ink);
@@ -555,8 +770,8 @@ select:focus-visible,
   cursor: pointer;
   text-align: left;
   transition:
-    background 0.2s var(--gt-ease-standard),
-    color 0.2s var(--gt-ease-standard);
+    background 0.18s var(--gt-ease-standard),
+    color 0.18s var(--gt-ease-standard);
 }
 
 .gt-nav-btn:hover {
@@ -594,19 +809,19 @@ select:focus-visible,
   z-index: 1;
   flex: 1 1 0%;
   min-width: 0;
-  padding: 24px clamp(16px, 3vw, 36px) 44px;
+  padding: 28px clamp(16px, 3vw, 40px) 48px;
   display: flex;
   flex-direction: column;
-  gap: 20px;
+  gap: 22px;
 }
 
 .gt-main-inner {
   width: 100%;
-  max-width: 1360px;
+  max-width: var(--gt-page-max);
   margin: 0 auto;
   display: flex;
   flex-direction: column;
-  gap: 20px;
+  gap: 22px;
 }
 
 /* Grid helpers */
@@ -679,10 +894,10 @@ select:focus-visible,
   border: 0;
   background: transparent;
   color: var(--gt-muted-ink);
-  height: 34px;
-  padding: 0 13px;
+  height: 36px;
+  padding: 0 14px;
   border-radius: 10px;
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 600;
   cursor: pointer;
   transition:
@@ -696,6 +911,51 @@ select:focus-visible,
   color: var(--gt-burgundy);
   font-weight: 700;
   box-shadow: 0 1px 3px rgba(53, 22, 27, 0.1);
+}
+
+/* Profile identity card hierarchy */
+.gt-profile-hero {
+  position: relative;
+  overflow: hidden;
+  background: var(--gt-white);
+  border: 1px solid var(--gt-border);
+  border-radius: var(--gt-card-radius);
+  padding: 0;
+}
+
+.gt-profile-banner {
+  position: relative;
+  overflow: hidden;
+  background: var(--gt-burgundy);
+  color: var(--gt-white);
+  padding: 24px 26px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 20px;
+}
+
+.gt-profile-photo-bar {
+  padding: 18px 24px;
+  background: var(--gt-white);
+  border-top: 1px solid var(--gt-border);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.gt-profile-id-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 10px;
+  border-radius: 10px;
+  background: rgba(53, 22, 27, 0.28);
+  border: 1px solid rgba(245, 236, 235, 0.24);
+  font-size: 13px;
+  color: var(--gt-rose-text);
 }
 
 .gt-modal-backdrop {
@@ -751,12 +1011,12 @@ select:focus-visible,
 .gt-calendar-cell {
   background: var(--gt-white);
   border: 1px solid var(--gt-border);
-  border-radius: 13px;
-  padding: 7px;
-  min-height: 74px;
+  border-radius: 14px;
+  padding: 8px;
+  min-height: 82px;
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 5px;
   min-width: 0;
   transition: border-color 0.2s var(--gt-ease-standard);
 }
@@ -812,7 +1072,7 @@ select:focus-visible,
 .gt-overview-hero-meta {
   margin: 6px 0 0;
   color: var(--gt-rose-text);
-  font-size: 14px;
+  font-size: 15px;
 }
 
 .gt-overview-milestones {
@@ -957,6 +1217,7 @@ select:focus-visible,
 
   .gt-sidebar.gt-sidebar-open {
     display: flex;
+    animation: gtRise 0.2s var(--gt-ease-standard) both;
   }
 
   .gt-signin-stage {
@@ -981,6 +1242,12 @@ select:focus-visible,
 }
 
 @media (max-width: 560px) {
+  .gt-upload-title,
+  .gt-upload-meta {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
   .gt-signin-hero {
     flex: 0 1 auto;
     width: 100%;

@@ -10,6 +10,7 @@ import {
   GRingSpinner,
   StatusChip,
 } from './BrandMark';
+import { EmptyState } from './EmptyState';
 
 interface TeamViewProps {
   client: GradTrackApiClient;
@@ -102,7 +103,7 @@ export function TeamView({
 
     const trimmed = memberUserId.trim();
     if (!isValidUuid(trimmed)) {
-      setAddMemberError('Enter a valid student account UUID (xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx).');
+      setAddMemberError('Enter the student account ID shown on their Profile page.');
       return;
     }
 
@@ -147,7 +148,7 @@ export function TeamView({
   }
 
   return (
-    <div style={{ display: 'grid', gap: 18 }}>
+    <div className="gt-page">
       <header className="gt-page-header gt-rise">
         <div>
           <div className="gt-eyebrow">Team</div>
@@ -188,10 +189,18 @@ export function TeamView({
         )}
       </header>
 
-      {selectedTeam && (
+      {!selectedTeam ? (
+        <EmptyState
+          variant="team"
+          eyebrow="Your Team"
+          title="No team selected"
+          description="Create a graduation project team below or share your account ID from Profile with a team leader."
+          minHeight={220}
+        />
+      ) : (
         <div className="gt-grid-2">
           <section className="gt-card">
-            <h2 className="gt-h2" style={{ fontSize: 18 }}>
+            <h2 className="gt-h2" style={{ fontSize: 19 }}>
               Members ({selectedTeam.members.length})
             </h2>
             <ul style={{ listStyle: 'none', padding: 0, margin: '14px 0 0', display: 'grid', gap: 10 }}>
@@ -202,6 +211,7 @@ export function TeamView({
                     padding: 12,
                     borderRadius: 14,
                     background: 'var(--gt-off-white)',
+                    border: '1px solid var(--gt-divider)',
                     display: 'flex',
                     flexWrap: 'wrap',
                     alignItems: 'center',
@@ -214,14 +224,14 @@ export function TeamView({
                       name={member.display_name}
                       hasAvatar={member.has_avatar}
                       loadBlob={fetchMemberAvatar(selectedTeam.id, member.user_id)}
-                      size={38}
+                      size={40}
                       highlighted={member.user_id === user.id}
                     />
                     <div>
-                      <div style={{ fontWeight: 700, fontSize: 14 }}>
+                      <div style={{ fontWeight: 700, fontSize: 15 }}>
                         {member.display_name}
                       </div>
-                      <div style={{ fontSize: 12, color: 'var(--gt-muted-ink)' }}>
+                      <div style={{ fontSize: 13, color: 'var(--gt-muted-ink)' }}>
                         {member.role === 'leader' ? 'Team Leader' : 'Team Member'}
                       </div>
                     </div>
@@ -247,7 +257,7 @@ export function TeamView({
 
           <section className="gt-card" style={{ display: 'grid', gap: 16, alignContent: 'start' }}>
             <div>
-              <h2 className="gt-h2" style={{ fontSize: 18 }}>
+              <h2 className="gt-h2" style={{ fontSize: 19 }}>
                 Member Profile
               </h2>
               {profileLoading ? (
@@ -259,7 +269,7 @@ export function TeamView({
                   {profileError}
                 </div>
               ) : inspectedProfile ? (
-                <div style={{ marginTop: 12, padding: 14, borderRadius: 14, background: 'var(--gt-off-white)', display: 'grid', gap: 8 }}>
+                <div style={{ marginTop: 12, padding: 16, borderRadius: 14, background: 'var(--gt-off-white)', border: '1px solid var(--gt-divider)', display: 'grid', gap: 8 }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
                     <AuthenticatedAvatar
                       name={inspectedProfile.display_name}
@@ -268,27 +278,27 @@ export function TeamView({
                       size={48}
                     />
                     <div>
-                      <div style={{ fontWeight: 800, fontSize: 16 }}>
+                      <div style={{ fontWeight: 800, fontSize: 17 }}>
                         {inspectedProfile.display_name}
                       </div>
-                      <div style={{ fontSize: 12, color: 'var(--gt-muted-ink)' }}>
+                      <div style={{ fontSize: 13, color: 'var(--gt-muted-ink)' }}>
                         {inspectedProfile.team_role === 'leader' ? 'Team Leader' : 'Member'}
                       </div>
                     </div>
                   </div>
-                  <div style={{ fontSize: 13, color: 'var(--gt-muted-ink)' }}>
+                  <div style={{ fontSize: 14, color: 'var(--gt-muted-ink)' }}>
                     Faculty: <strong style={{ color: 'var(--gt-ink)' }}>{inspectedProfile.faculty || 'Not set'}</strong> · Department:{' '}
                     <strong style={{ color: 'var(--gt-ink)' }}>{inspectedProfile.department || 'Not set'}</strong>
                   </div>
-                  <div style={{ fontSize: 13, color: 'var(--gt-muted-ink)' }}>
+                  <div style={{ fontSize: 14, color: 'var(--gt-muted-ink)' }}>
                     Academic level: <strong style={{ color: 'var(--gt-ink)' }}>{inspectedProfile.academic_level || 'Not set'}</strong>
                   </div>
                   {inspectedProfile.bio && (
-                    <p style={{ margin: '4px 0 0', fontSize: 13 }}>{inspectedProfile.bio}</p>
+                    <p style={{ margin: '4px 0 0', fontSize: 14, lineHeight: 1.5 }}>{inspectedProfile.bio}</p>
                   )}
                 </div>
               ) : (
-                <p style={{ margin: '10px 0 0', fontSize: 13, color: 'var(--gt-muted-ink)' }}>
+                <p style={{ margin: '10px 0 0', fontSize: 14, color: 'var(--gt-muted-ink)', lineHeight: 1.5 }}>
                   Select &ldquo;Profile&rdquo; beside a member to view their academic profile.
                 </p>
               )}
@@ -297,15 +307,19 @@ export function TeamView({
             {isLeader && (
               <div style={{ paddingTop: 14, borderTop: '1px solid var(--gt-divider)' }}>
                 <div className="gt-eyebrow">Leader Action</div>
-                <h3 className="gt-h2" style={{ fontSize: 17, marginTop: 4 }}>
+                <h3 className="gt-h2" style={{ fontSize: 18, marginTop: 4 }}>
                   Add Student Member
                 </h3>
-                <p style={{ margin: '6px 0 10px', fontSize: 13, color: 'var(--gt-muted-ink)', lineHeight: 1.45 }}>
-                  Enter the student&rsquo;s GradTrack account UUID (students can copy their ID from their Profile tab; no user directory search endpoint is exposed).
+                <p className="gt-helper-text" style={{ margin: '6px 0 12px', fontSize: 14 }}>
+                  Enter the account ID the student shares from their Profile page.
                 </p>
                 <form onSubmit={handleAddMember} style={{ display: 'grid', gap: 10 }}>
+                  <label htmlFor="gt-team-add-uuid" className="gt-field-label" style={{ marginBottom: 0 }}>
+                    Student account ID
+                  </label>
                   <input
-                    aria-label="Student account UUID"
+                    id="gt-team-add-uuid"
+                    aria-label="Student account ID"
                     type="text"
                     className="gt-input"
                     placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx"
