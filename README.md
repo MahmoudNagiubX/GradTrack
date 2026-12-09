@@ -104,8 +104,8 @@ GradTrack/
 ├── src/web/              React + TypeScript, Nginx image, and web tests
 ├── src/mobile/           Flutter companion, assets, and mobile tests
 ├── features/             Executable Gherkin acceptance scenarios
-├── experiments/gt33_ocr_spike/  Synthetic OCR feasibility research
-├── docs/                 Master Plan, Agile records, API reference, screenshots
+├── docs/                 Master Plan, API reference, Agile evidence, screenshots
+│   └── archive/ocr-spike/ Synthetic OCR SPIDR feasibility research
 ├── .github/workflows/    CI validation jobs
 ├── Dockerfile            FastAPI + English Tesseract image
 ├── compose.yaml          Local PostgreSQL, API, migration, and web stack
@@ -243,6 +243,7 @@ See the [exact-main CI run](https://github.com/MahmoudNagiubX/GradTrack/actions/
 | Resource | Link |
 |---|---|
 | Product requirements | [Master Plan](docs/Graduation_Project_Tracker_Master_Plan.md) |
+| OCR feasibility | [Archived synthetic SPIDR research](docs/archive/ocr-spike/README.md) · [GT-33 feasibility report](docs/developer-tasks/GT-33-ocr-feasibility-report.md) |
 | Agile process and evidence | [Sprint forecast](docs/week4/forecast.md) · [story map](docs/week4/story-map.jpg) · [INVEST and estimation](docs/week4/estimation.md) · [Definition of Done](docs/project/definition-of-done.md) · [Sprint 4 retrospective items](docs/project/sprint4-retrospective-action-items.md) · [feedback record](docs/project/user-feedback-record.md) |
 | API | [Detailed API reference](docs/api-reference.md) |
 | Local containers | [Docker Compose guide](docs/deployment/docker-compose.md) · [GT-55 implementation record](docs/developer-tasks/GT-55-dockerize-local-stack.md) |

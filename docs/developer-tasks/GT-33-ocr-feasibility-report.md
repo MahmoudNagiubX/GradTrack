@@ -36,7 +36,7 @@ A local, offline, CPU-only OCR pipeline utilizing **Tesseract 5.4.0** with offic
 ### 2.2 System & Runtime Observed
 - **OS:** Windows 11 Home Single Language x86_64 (Build 26100.3194).
 - **Main Backend Python:** Python 3.14.6 in `.venv` (untouched, zero OCR dependencies added).
-- **Isolated Spike Environment:** Python 3.12.13 in `experiments/gt33_ocr_spike/.venv` managed via `uv`.
+- **Isolated Spike Environment:** Python 3.12.13 managed via `uv`; the local virtual environment was not tracked and is not included in the archive. Recreate it at `docs/archive/ocr-spike/.venv` using the archived README.
 - **Spike Dependencies:** `pillow==13.0.0`, `pytesseract==0.3.13`, `arabic-reshaper==3.1.0`, `python-bidi==0.6.12`, `pytest==9.2.0`.
 
 ---
@@ -65,7 +65,7 @@ A local, offline, CPU-only OCR pipeline utilizing **Tesseract 5.4.0** with offic
 
 To comply with Master Plan §5.1, Decision F2, and AGENTS.md §13, **zero real university ID cards or real student records were used**. 
 
-The deterministic generator (`experiments/gt33_ocr_spike/generate_synthetic.py`, seed 42) created **40 fictional university card images** (standard ID card aspect ratio 856x540):
+The deterministic generator (`docs/archive/ocr-spike/generate_synthetic.py`, seed 42) created **40 fictional university card images** (standard ID card aspect ratio 856x540):
 
 1. **English Cards (12):**
    - 4 Clean: Front-facing, high contrast, clean white card stock.
@@ -87,7 +87,7 @@ The deterministic generator (`experiments/gt33_ocr_spike/generate_synthetic.py`,
 
 ## 6. Deterministic Field Parsing Strategy
 
-The pure parser (`experiments/gt33_ocr_spike/parse_fields.py`) extracts suggestions without machine learning or heuristics:
+The pure parser (`docs/archive/ocr-spike/parse_fields.py`) extracts suggestions without machine learning or heuristics:
 - **Digit Normalization:** Converts Eastern Arabic (٠١٢٣٤٥٦٧٨٩) and Persian (۰۱۲۳۴۵۶۷۸۹) digits to standard Western ASCII digits.
 - **Bidirectional Control Stripping:** Strips Unicode directional formatting characters (`\u200e`, `\u200f`, `\u202a`–`\u202e`).
 - **RTL Reading Order Adaptation:** When Tesseract scans visual Arabic RTL text in LTR mode, values frequently precede field labels in the character stream (e.g., `أحمد محمود علي الاسم:`). The parser checks both forward (LTR) and backward (RTL) token sequences.
@@ -154,11 +154,13 @@ Across the 36 positive synthetic cards, 13 samples failed either ID or Name exac
 
 ## 9. Tests and Checks Executed
 
-1. **Parser Unit Tests:** `experiments\gt33_ocr_spike\.venv\Scripts\pytest.exe experiments/gt33_ocr_spike/test_parse_fields.py`
+The results below are historical evidence from the original spike run. Command paths have been updated to the archived location for reproduction; the local environment and generated outputs must be recreated as described in `docs/archive/ocr-spike/README.md`.
+
+1. **Parser Unit Tests:** `docs\archive\ocr-spike\.venv\Scripts\pytest.exe docs/archive/ocr-spike/test_parse_fields.py`
    - **Result:** **12 passed in 0.05s** (covering English labels, Arabic labels, bilingual labels, Arabic-Indic digit normalization, RTL stream reading order, bidi control characters, and negative abstention).
-2. **Synthetic Generator:** `experiments\gt33_ocr_spike\.venv\Scripts\python.exe experiments/gt33_ocr_spike/generate_synthetic.py`
+2. **Synthetic Generator:** `docs\archive\ocr-spike\.venv\Scripts\python.exe docs/archive/ocr-spike/generate_synthetic.py`
    - **Result:** **40 synthetic cards generated deterministically** into `generated_cards/` with ground-truth manifest.
-3. **OCR Benchmark:** `experiments\gt33_ocr_spike\.venv\Scripts\python.exe experiments/gt33_ocr_spike/benchmark.py`
+3. **OCR Benchmark:** `docs\archive\ocr-spike\.venv\Scripts\python.exe docs/archive/ocr-spike/benchmark.py`
    - **Result:** Full 40-card evaluation completed, saving detailed metrics to `benchmark_results/tesseract_results.json`.
 4. **Ruff Linter on Backend:** `src\backend\.venv\Scripts\ruff.exe check .`
    - **Result:** Clean, zero errors, zero warnings.
@@ -179,13 +181,13 @@ Across the 36 positive synthetic cards, 13 samples failed either ID or Name exac
   - `docs/developer-tasks/GT-32-profile-backend-execution-report.md` (corrected head SHA evidence)
   - `docs/developer-tasks/GT-33-ocr-feasibility-report.md` (this report)
   - `docs/developer-tasks/GradTrack_GT33_OCR_Feasibility_Antigravity.md` (task specification)
-  - `experiments/gt33_ocr_spike/.gitignore`
-  - `experiments/gt33_ocr_spike/README.md`
-  - `experiments/gt33_ocr_spike/parse_fields.py`
-  - `experiments/gt33_ocr_spike/test_parse_fields.py`
-  - `experiments/gt33_ocr_spike/generate_synthetic.py`
-  - `experiments/gt33_ocr_spike/benchmark.py`
-  - `experiments/gt33_ocr_spike/ground_truth_manifest.json`
+  - `docs/archive/ocr-spike/.gitignore`
+  - `docs/archive/ocr-spike/README.md`
+  - `docs/archive/ocr-spike/parse_fields.py`
+  - `docs/archive/ocr-spike/test_parse_fields.py`
+  - `docs/archive/ocr-spike/generate_synthetic.py`
+  - `docs/archive/ocr-spike/benchmark.py`
+  - `docs/archive/ocr-spike/ground_truth_manifest.json`
 - **Main Backend Untouched:** `src/backend/app/`, `src/backend/requirements.txt`, and database migrations were completely untouched.
 
 ---

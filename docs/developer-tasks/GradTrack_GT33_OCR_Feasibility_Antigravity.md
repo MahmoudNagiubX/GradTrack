@@ -105,7 +105,7 @@ Practical **discussion** targets, not guaranteed acceptance criteria: clean stud
 Preferred small footprint (adapt if repository conventions differ):
 
 ```text
-experiments/gt33_ocr_spike/
+docs/archive/ocr-spike/
   README.md                  # reproducible local commands and candidate versions
   generate_synthetic.py      # deterministic fictional card generation
   benchmark.py               # invokes candidate(s) and writes metrics
