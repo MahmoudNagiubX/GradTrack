@@ -621,6 +621,125 @@ select:focus-visible,
   text-wrap: pretty;
 }
 
+/* Supervisor assigned-teams landing page */
+.gt-supervisor-teams-page { gap: 18px; }
+.gt-supervisor-hero {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 160px auto;
+  align-items: center;
+  gap: 18px;
+  min-height: 138px;
+  padding: 20px 24px;
+  overflow: hidden;
+  border: 1px solid var(--gt-border);
+  border-radius: 23px;
+  background: linear-gradient(110deg, var(--gt-white), var(--gt-blush-soft) 60%, var(--gt-off-white));
+  box-shadow: 0 8px 24px rgba(53, 22, 27, 0.045);
+}
+.gt-supervisor-hero-copy { display: flex; min-width: 0; align-items: center; gap: 15px; }
+.gt-supervisor-hero-mark,
+.gt-supervisor-team-mark {
+  display: grid;
+  flex: 0 0 auto;
+  place-items: center;
+  border: 1px solid var(--gt-border);
+  border-radius: 15px;
+  background: var(--gt-white);
+}
+.gt-supervisor-hero-mark { width: 56px; height: 56px; box-shadow: 0 5px 14px rgba(53, 22, 27, 0.07); }
+.gt-supervisor-hero-title { min-width: 0; }
+.gt-supervisor-hero-title .gt-eyebrow { margin-bottom: 4px; }
+.gt-supervisor-hero-title .gt-h1 { font-size: clamp(28px, 2.7vw, 34px); }
+.gt-supervisor-hero-title .gt-page-subtitle { font-size: 14px; }
+.gt-supervisor-hero-art { display: grid; align-self: stretch; place-items: center; opacity: 0.92; }
+.gt-supervisor-track-art { display: block; width: min(100%, 184px); height: auto; }
+.gt-supervisor-track-art-compact { width: 148px; }
+.gt-supervisor-hero-actions { display: grid; justify-items: end; gap: 9px; }
+.gt-supervisor-queue-summary { display: inline-flex; align-items: center; gap: 7px; color: var(--gt-muted-ink); font-size: 13px; font-weight: 650; white-space: nowrap; }
+.gt-supervisor-queue-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--gt-burgundy); box-shadow: 0 0 0 3px rgba(166, 4, 5, 0.1); }
+.gt-supervisor-queue-count { color: var(--gt-ink); font-size: 17px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.gt-supervisor-review-button { min-height: 42px; white-space: nowrap; }
+
+.gt-supervisor-assigned { display: grid; gap: 12px; }
+.gt-supervisor-section-heading { display: flex; align-items: end; justify-content: space-between; gap: 12px; }
+.gt-supervisor-section-heading .gt-eyebrow { margin-bottom: 3px; }
+.gt-supervisor-section-title { margin: 0; color: var(--gt-ink); font: 800 21px/1.2 var(--gt-font-display); letter-spacing: -0.02em; }
+.gt-supervisor-team-total { padding: 5px 10px; border: 1px solid var(--gt-border); border-radius: 999px; background: var(--gt-white); color: var(--gt-muted-ink); font-size: 12px; font-weight: 700; white-space: nowrap; }
+.gt-supervisor-team-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 410px), 1fr)); align-items: start; gap: 16px; }
+.gt-supervisor-team-card {
+  min-width: 0;
+  overflow: hidden;
+  border: 1px solid var(--gt-border);
+  border-radius: 20px;
+  background: var(--gt-white);
+  box-shadow: 0 7px 22px rgba(53, 22, 27, 0.055);
+  transition: transform 0.2s var(--gt-ease-standard), box-shadow 0.2s var(--gt-ease-standard), border-color 0.2s var(--gt-ease-standard);
+}
+.gt-supervisor-team-card:hover { transform: translateY(-2px); border-color: var(--gt-border-muted); box-shadow: var(--gt-shadow-card-hover); }
+.gt-supervisor-team-card-head { display: grid; gap: 14px; padding: 17px 19px 15px; border-bottom: 1px solid var(--gt-divider); background: linear-gradient(110deg, var(--gt-blush-soft), var(--gt-white) 76%); }
+.gt-supervisor-team-title-row { display: flex; min-width: 0; align-items: center; gap: 11px; }
+.gt-supervisor-team-mark { width: 43px; height: 43px; border-radius: 13px; }
+.gt-supervisor-team-title-copy { min-width: 0; flex: 1 1 auto; }
+.gt-supervisor-team-title-copy .gt-eyebrow { margin-bottom: 2px; font-size: 10px; }
+.gt-supervisor-team-name { margin: 0; overflow-wrap: anywhere; color: var(--gt-ink); font: 800 22px/1.18 var(--gt-font-display); letter-spacing: -0.025em; }
+
+.gt-supervisor-review-status {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 11px;
+  padding: 9px 12px;
+  border: 1px solid var(--gt-border);
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.8);
+}
+.gt-supervisor-review-status-pending { border-color: rgba(13, 74, 188, 0.18); background: var(--gt-blue-bg); }
+.gt-supervisor-review-count { display: grid; width: 34px; height: 34px; flex: 0 0 34px; place-items: center; border-radius: 11px; background: var(--gt-white); color: var(--gt-ink); font-size: 18px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.gt-supervisor-review-status-pending .gt-supervisor-review-count { color: var(--gt-navy); }
+.gt-supervisor-review-copy { display: grid; min-width: 0; gap: 1px; }
+.gt-supervisor-review-copy strong { color: var(--gt-ink); font-size: 13px; line-height: 1.3; }
+.gt-supervisor-review-copy span { overflow: hidden; color: var(--gt-muted-ink); font-size: 12px; line-height: 1.35; text-overflow: ellipsis; }
+.gt-supervisor-review-pulse { display: none; width: 7px; height: 7px; margin-left: auto; flex: 0 0 auto; border-radius: 50%; background: var(--gt-navy); }
+.gt-supervisor-review-status-pending .gt-supervisor-review-pulse { display: block; }
+
+.gt-supervisor-team-metrics { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 9px; padding: 14px 17px 11px; }
+.gt-supervisor-metric { display: flex; min-width: 0; align-items: center; gap: 8px; padding: 9px; border: 1px solid var(--gt-divider); border-radius: 13px; background: #fffdfd; }
+.gt-supervisor-metric-icon { display: grid; width: 31px; height: 31px; flex: 0 0 auto; place-items: center; border-radius: 10px; background: var(--gt-blush); color: var(--gt-burgundy); }
+.gt-supervisor-metric-icon-tasks { background: var(--gt-blush-soft); color: var(--gt-rose-ink); }
+.gt-supervisor-metric-icon-students { background: var(--gt-off-white); color: var(--gt-ink); }
+.gt-supervisor-metric-copy { display: grid; min-width: 0; gap: 1px; }
+.gt-supervisor-metric-label { overflow: hidden; color: var(--gt-muted-ink); font-size: 10px; font-weight: 700; line-height: 1.25; text-overflow: ellipsis; }
+.gt-supervisor-metric-value { color: var(--gt-ink); font: 800 19px/1.15 var(--gt-font-display); font-variant-numeric: tabular-nums; }
+
+.gt-supervisor-roster { padding: 4px 19px 14px; }
+.gt-supervisor-roster-heading { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin-bottom: 7px; }
+.gt-supervisor-roster-heading h4 { margin: 0; color: var(--gt-ink); font: 800 14px var(--gt-font-display); }
+.gt-supervisor-roster-heading > span { color: var(--gt-muted-ink); font-size: 12px; }
+.gt-supervisor-member-list { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; }
+.gt-supervisor-member { display: flex; min-width: 0; min-height: 40px; align-items: center; gap: 9px; padding: 4px 7px; border-radius: 12px; transition: background-color 0.18s var(--gt-ease-standard); }
+.gt-supervisor-member:hover { background: var(--gt-blush-soft); }
+.gt-supervisor-member-name { min-width: 0; flex: 1 1 auto; overflow-wrap: anywhere; color: var(--gt-ink); font-size: 14px; font-weight: 650; }
+.gt-supervisor-member-role { flex: 0 0 auto; padding: 4px 8px; border-radius: 999px; background: var(--gt-off-white); color: var(--gt-muted-ink); font-size: 11px; font-weight: 700; }
+.gt-supervisor-member-role.is-leader { background: var(--gt-blush); color: var(--gt-burgundy); }
+.gt-supervisor-team-footer { display: flex; justify-content: flex-end; padding: 12px 19px 16px; border-top: 1px solid var(--gt-divider); background: #fffdfd; }
+.gt-supervisor-team-footer .gt-btn-primary { min-height: 42px; gap: 10px; }
+
+.gt-supervisor-loading { display: grid; min-height: 108px; place-items: center; padding: 18px; }
+.gt-supervisor-empty { display: grid; grid-template-columns: minmax(120px, 180px) minmax(0, 1fr); align-items: center; gap: 18px; min-height: 145px; padding: 16px 22px; background: linear-gradient(110deg, var(--gt-white), var(--gt-blush-soft)); }
+.gt-supervisor-empty-art { display: grid; place-items: center; }
+.gt-supervisor-empty-copy h3 { margin: 0; color: var(--gt-ink); font: 800 20px var(--gt-font-display); letter-spacing: -0.02em; }
+.gt-supervisor-empty-copy p { margin: 4px 0 0; color: var(--gt-muted-ink); font-size: 14px; line-height: 1.45; }
+
+.gt-supervisor-join-card { display: grid; grid-template-columns: minmax(0, 1fr) minmax(280px, 430px); align-items: center; gap: 20px; padding: 14px 17px; border: 1px solid var(--gt-border); border-radius: 18px; background: linear-gradient(110deg, rgba(249, 230, 228, 0.72), var(--gt-white) 72%); }
+.gt-supervisor-join-copy { display: flex; min-width: 0; align-items: center; gap: 12px; }
+.gt-supervisor-join-icon { display: grid; width: 42px; height: 42px; flex: 0 0 auto; place-items: center; border: 1px solid var(--gt-border); border-radius: 13px; background: var(--gt-white); color: var(--gt-burgundy); }
+.gt-supervisor-join-copy .gt-eyebrow { margin-bottom: 2px; font-size: 10px; }
+.gt-supervisor-join-copy h2 { margin: 0; color: var(--gt-ink); font: 800 17px/1.25 var(--gt-font-display); }
+.gt-supervisor-join-copy p { margin: 2px 0 0; color: var(--gt-muted-ink); font-size: 12px; line-height: 1.35; }
+.gt-supervisor-join-form { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 8px; }
+.gt-supervisor-join-form .gt-input { min-width: 0; min-height: 42px; background: var(--gt-white); }
+.gt-supervisor-join-form .gt-btn-primary { min-height: 42px; white-space: nowrap; }
+.gt-supervisor-join-error { grid-column: 1 / -1; margin: 0; }
 .gt-card-header {
   display: flex;
   justify-content: space-between;
@@ -1442,6 +1561,37 @@ select:focus-visible,
   }
 }
 
+@media (max-width: 900px) {
+  .gt-supervisor-hero { grid-template-columns: minmax(0, 1fr) auto; }
+  .gt-supervisor-hero-art { display: none; }
+  .gt-supervisor-join-card { grid-template-columns: minmax(0, 1fr); gap: 13px; }
+}
+
+@media (max-width: 640px) {
+  .gt-supervisor-hero { grid-template-columns: 1fr; gap: 15px; padding: 16px; border-radius: 19px; }
+  .gt-supervisor-hero-copy { gap: 12px; }
+  .gt-supervisor-hero-mark { width: 48px; height: 48px; }
+  .gt-supervisor-hero-mark svg { width: 35px; height: 35px; }
+  .gt-supervisor-hero-title .gt-h1 { font-size: 26px; }
+  .gt-supervisor-hero-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
+  .gt-supervisor-section-title { font-size: 19px; }
+  .gt-supervisor-team-card-head { gap: 12px; padding: 14px 13px 12px; }
+  .gt-supervisor-team-title-row { gap: 8px; }
+  .gt-supervisor-team-title-row .gt-chip { padding: 4px 7px; font-size: 10px; }
+  .gt-supervisor-team-name { font-size: 19px; }
+  .gt-supervisor-team-metrics { gap: 6px; padding: 11px 11px 9px; }
+  .gt-supervisor-metric { display: grid; justify-items: start; gap: 5px; padding: 8px; }
+  .gt-supervisor-metric-label { white-space: normal; }
+  .gt-supervisor-metric-value { font-size: 17px; }
+  .gt-supervisor-roster { padding: 4px 13px 12px; }
+  .gt-supervisor-team-footer { padding: 10px 13px 13px; }
+  .gt-supervisor-team-footer .gt-btn-primary { width: 100%; justify-content: space-between; }
+  .gt-supervisor-empty { grid-template-columns: 1fr; justify-items: center; gap: 6px; min-height: auto; padding: 12px 15px 16px; text-align: center; }
+  .gt-supervisor-track-art-compact { width: 128px; }
+  .gt-supervisor-join-card { padding: 12px; }
+  .gt-supervisor-join-form { grid-template-columns: 1fr; }
+  .gt-supervisor-join-form .gt-btn-primary { width: 100%; }
+}
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

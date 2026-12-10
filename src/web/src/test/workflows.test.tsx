@@ -970,7 +970,7 @@ describe('Supervisor milestone management and team connection', () => {
     const client = new GradTrackApiClient({ baseUrl: '', fetchImpl: fetchMock });
     render(<App apiClient={client} />);
 
-    expect(await screen.findByRole('heading', { name: /join a graduation team/i })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: /no assigned teams yet/i })).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: /^milestones$/i }));
     expect(await screen.findByText(/invitation code from assigned teams/i)).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: /^team tasks$/i }));

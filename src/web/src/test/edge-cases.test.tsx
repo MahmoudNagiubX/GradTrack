@@ -491,7 +491,7 @@ describe('Role workspace navigation for Student and Supervisor', () => {
     });
     render(<App apiClient={new GradTrackApiClient({ baseUrl: '', fetchImpl: fetchMock })} />);
 
-    expect(await screen.findByRole('heading', { name: /join a graduation team/i })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: /no assigned teams yet/i })).toBeInTheDocument();
     await user.type(screen.getByLabelText(/supervisor team invitation code/i), 'SUPERVISOR-CODE');
     await user.click(screen.getByRole('button', { name: /^join team$/i }));
     expect(await screen.findByText(/alpha grid/i)).toBeInTheDocument();

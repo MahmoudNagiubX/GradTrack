@@ -299,7 +299,7 @@ describe('SignInView and role routing', () => {
     await user.type(screen.getByLabelText(/supervisor access code/i), 'synthetic-shared-code');
     await user.click(screen.getByRole('button', { name: /create supervisor account/i }));
 
-    expect(await screen.findByRole('heading', { name: /join a graduation team/i })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: /no assigned teams yet/i })).toBeInTheDocument();
     expect(registrationBodies).toEqual([
       {
         email: 'hana.supervisor@example.edu',
