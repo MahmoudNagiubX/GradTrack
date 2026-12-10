@@ -993,6 +993,7 @@ select:focus-visible,
 }
 
 .gt-segmented-btn[aria-selected='true'],
+.gt-segmented-btn[aria-checked='true'],
 .gt-segmented-btn[aria-pressed='true'] {
   background: var(--gt-white);
   color: var(--gt-burgundy);

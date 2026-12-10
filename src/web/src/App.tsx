@@ -7,6 +7,7 @@ import {
 } from './api/client';
 import type {
   RegistrationRequest,
+  SupervisorRegistrationRequest,
   TeamResponse,
   UserProfileResponse,
 } from './api/types';
@@ -21,7 +22,6 @@ import {
   type NavIconName,
 } from './components/BrandMark';
 import { CalendarView } from './components/CalendarView';
-import { CoordinatorView } from './components/CoordinatorView';
 import { FocusView } from './components/FocusView';
 import { InventoryView } from './components/InventoryView';
 import { LifecycleView } from './components/LifecycleView';
@@ -31,6 +31,7 @@ import { ProfileView } from './components/ProfileView';
 import { SignInView } from './components/SignInView';
 import { StudentOverviewView } from './components/StudentOverviewView';
 import { SupervisorReviewView } from './components/SupervisorReviewView';
+import { SupervisorTeamsView } from './components/SupervisorTeamsView';
 import { TasksView } from './components/TasksView';
 import { TeamView } from './components/TeamView';
 
@@ -46,8 +47,7 @@ type StudentTab =
   | 'notifications'
   | 'profile';
 
-type SupervisorTab = 'review' | 'lifecycle' | 'tasks' | 'calendar' | 'profile';
-type CoordinatorTab = 'oversight' | 'lifecycle' | 'tasks' | 'calendar' | 'profile';
+type SupervisorTab = 'teams' | 'review' | 'lifecycle' | 'tasks' | 'calendar' | 'profile';
 
 interface AppProps {
   apiClient?: GradTrackApiClient;
@@ -60,8 +60,7 @@ export function App({ apiClient }: AppProps) {
   );
 
   const [studentTab, setStudentTab] = useState<StudentTab>('overview');
-  const [supervisorTab, setSupervisorTab] = useState<SupervisorTab>('review');
-  const [coordinatorTab, setCoordinatorTab] = useState<CoordinatorTab>('oversight');
+  const [supervisorTab, setSupervisorTab] = useState<SupervisorTab>('teams');
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   const [focusedMilestoneId, setFocusedMilestoneId] = useState<string | null>(null);
@@ -85,8 +84,7 @@ export function App({ apiClient }: AppProps) {
     setFocusedMilestoneId(null);
     setUnreadCount(0);
     setStudentTab('overview');
-    setSupervisorTab('review');
-    setCoordinatorTab('oversight');
+    setSupervisorTab('teams');
     setMobileMenuOpen(false);
   }, []);
 
@@ -113,23 +111,25 @@ export function App({ apiClient }: AppProps) {
     }
   }, [client]);
 
-  const loadTeams = useCallback(async () => {
+  const loadTeams = useCallback(async (): Promise<TeamResponse[] | null> => {
     const seq = sessionSeqRef.current;
     setTeamsLoading(true);
     setTeamsError(null);
     try {
       const list = await client.listTeams();
-      if (sessionSeqRef.current !== seq) return;
+      if (sessionSeqRef.current !== seq) return null;
       setTeams(list);
       setSelectedTeamId((prev) => {
         if (prev && list.some((t) => t.id === prev)) return prev;
         return list[0]?.id ?? null;
       });
+      return list;
     } catch (err) {
-      if (sessionSeqRef.current !== seq) return;
+      if (sessionSeqRef.current !== seq) return null;
       setTeamsError(
         err instanceof Error ? err.message : 'Unable to load teams.',
       );
+      return null;
     } finally {
       if (sessionSeqRef.current === seq) {
         setTeamsLoading(false);
@@ -150,8 +150,13 @@ export function App({ apiClient }: AppProps) {
         const profile = await client.getMe();
         if (!active || sessionSeqRef.current !== seq) return;
         setUser(profile);
-        await loadTeams();
+        const loadedTeams = await loadTeams();
         if (!active || sessionSeqRef.current !== seq) return;
+        if (profile.system_role === 'supervisor') {
+          setSupervisorTab('teams');
+        } else if (profile.system_role === 'student' && loadedTeams?.length === 0) {
+          setStudentTab('team');
+        }
         if (profile.system_role === 'student') {
           await loadUnreadCount();
         }
@@ -182,12 +187,14 @@ export function App({ apiClient }: AppProps) {
       setUnreadCount(0);
       setUser(profile);
       setStudentTab('overview');
-      setSupervisorTab('review');
-      setCoordinatorTab('oversight');
+      setSupervisorTab('teams');
       setFocusedMilestoneId(null);
       setMobileMenuOpen(false);
-      await loadTeams();
+      const loadedTeams = await loadTeams();
       if (sessionSeqRef.current !== seq) return;
+      if (profile.system_role === 'student' && loadedTeams?.length === 0) {
+        setStudentTab('team');
+      }
       if (profile.system_role === 'student') {
         await loadUnreadCount();
       }
@@ -203,8 +210,14 @@ export function App({ apiClient }: AppProps) {
     await establishSession(email, password);
   }
 
-  async function handleRegister(payload: RegistrationRequest) {
-    await client.register(payload);
+  async function handleRegister(
+    payload: RegistrationRequest | SupervisorRegistrationRequest,
+  ) {
+    if ('access_code' in payload) {
+      await client.registerSupervisor(payload);
+    } else {
+      await client.register(payload);
+    }
     await establishSession(payload.email, payload.password);
   }
 
@@ -306,11 +319,17 @@ export function App({ apiClient }: AppProps) {
 
           <nav style={{ display: 'grid', gap: 4 }}>
             <div className="gt-nav-section-label">Review &amp; Oversight</div>
+            {renderNavButton('teams', 'Assigned Teams', 'team', supervisorTab === 'teams', () =>
+              setSupervisorTab('teams'),
+            )}
             {renderNavButton('review', 'Review Queue', 'review', supervisorTab === 'review', () =>
               setSupervisorTab('review'),
             )}
             {renderNavButton('lifecycle', 'Milestones', 'lifecycle', supervisorTab === 'lifecycle', () =>
-              setSupervisorTab('lifecycle'),
+              {
+                setFocusedMilestoneId(null);
+                setSupervisorTab('lifecycle');
+              },
             )}
             {renderNavButton('tasks', 'Team Tasks', 'tasks', supervisorTab === 'tasks', () =>
               setSupervisorTab('tasks'),
@@ -357,12 +376,29 @@ export function App({ apiClient }: AppProps) {
 
         <main className="gt-main-content">
           <div className="gt-main-inner">
+            {supervisorTab === 'teams' && (
+              <SupervisorTeamsView
+                client={client}
+                teams={teams}
+                teamsLoading={teamsLoading}
+                teamsError={teamsError}
+                onReloadTeams={async () => { await loadTeams(); }}
+                onOpenReviews={() => setSupervisorTab('review')}
+                onOpenMilestones={(teamId) => {
+                  setSelectedTeamId(teamId);
+                  setFocusedMilestoneId(null);
+                  setSupervisorTab('lifecycle');
+                }}
+                onUnauthorized={handleUnauthorized}
+              />
+            )}
             {supervisorTab === 'review' && (
               <SupervisorReviewView
                 client={client}
                 onUnauthorized={handleUnauthorized}
                 onInspectTeamMilestones={(teamId) => {
                   setSelectedTeamId(teamId);
+                  setFocusedMilestoneId(null);
                   setSupervisorTab('lifecycle');
                 }}
               />
@@ -373,6 +409,7 @@ export function App({ apiClient }: AppProps) {
                 client={client}
                 teams={teams}
                 selectedTeamId={selectedTeamId}
+                initialMilestoneId={focusedMilestoneId}
                 canSubmit={false}
                 canManageMilestones
                 onSelectTeam={setSelectedTeamId}
@@ -419,155 +456,7 @@ export function App({ apiClient }: AppProps) {
     );
   }
 
-  if (user.system_role === 'coordinator') {
-    const navId = 'gt-coordinator-sidebar';
-    return (
-      <div className="gt-workspace-shell">
-        <WorkspaceBackdrop />
-        <div className="gt-mobile-bar">
-          <GradTrackWordmark size={18} />
-          <button
-            type="button"
-            className="gt-btn-outline gt-btn-sm"
-            aria-expanded={mobileMenuOpen}
-            aria-controls={navId}
-            onClick={() => setMobileMenuOpen((prev) => !prev)}
-          >
-            {mobileMenuOpen ? 'Close menu' : 'Menu'}
-          </button>
-        </div>
-
-        <aside
-          id={navId}
-          className={`gt-sidebar${mobileMenuOpen ? ' gt-sidebar-open' : ''}`}
-          aria-label="Coordinator navigation"
-        >
-          <div style={{ padding: '4px 6px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
-            <GradTrackWordmark size={19} />
-            <StatusChip label="Coordinator" tone="burgundy" />
-          </div>
-
-          <nav style={{ display: 'grid', gap: 4 }}>
-            <div className="gt-nav-section-label">Programme</div>
-            {renderNavButton('oversight', 'Programme Oversight', 'overview', coordinatorTab === 'oversight', () =>
-              setCoordinatorTab('oversight'),
-            )}
-            {renderNavButton('lifecycle', 'Milestones', 'lifecycle', coordinatorTab === 'lifecycle', () =>
-              setCoordinatorTab('lifecycle'),
-            )}
-            {renderNavButton('tasks', 'Team Tasks', 'tasks', coordinatorTab === 'tasks', () =>
-              setCoordinatorTab('tasks'),
-            )}
-            {renderNavButton('calendar', 'Calendar', 'calendar', coordinatorTab === 'calendar', () =>
-              setCoordinatorTab('calendar'),
-            )}
-            <div className="gt-nav-section-label">Account</div>
-            {renderNavButton('profile', 'Profile', 'profile', coordinatorTab === 'profile', () =>
-              setCoordinatorTab('profile'),
-            )}
-          </nav>
-
-          <div
-            style={{
-              marginTop: 'auto',
-              paddingTop: 14,
-              borderTop: '1px solid var(--gt-divider)',
-              display: 'grid',
-              gap: 12,
-            }}
-          >
-            <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-              <AuthenticatedAvatar
-                name={user.display_name}
-                hasAvatar={user.has_avatar}
-                loadBlob={loadMyAvatar}
-                size={36}
-                highlighted
-              />
-              <div style={{ minWidth: 0 }}>
-                <div style={{ fontWeight: 700, fontSize: 14, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                  {user.display_name}
-                </div>
-                <div style={{ fontSize: 13, color: 'var(--gt-muted-ink)' }}>Coordinator</div>
-              </div>
-            </div>
-            <button type="button" className="gt-btn-outline" onClick={handleSignOut}>
-              <UiIcon name="logout" size={16} />
-              <span>Sign out</span>
-            </button>
-          </div>
-        </aside>
-
-        <main className="gt-main-content">
-          <div className="gt-main-inner">
-            {coordinatorTab === 'oversight' && (
-              <CoordinatorView
-                client={client}
-                user={user}
-                teams={teams}
-                teamsLoading={teamsLoading}
-                teamsError={teamsError}
-                onReloadTeams={loadTeams}
-                onInspectTeamMilestones={(teamId) => {
-                  setSelectedTeamId(teamId);
-                  setCoordinatorTab('lifecycle');
-                }}
-                onUnauthorized={handleUnauthorized}
-              />
-            )}
-            {coordinatorTab === 'lifecycle' && (
-              <LifecycleView
-                key={selectedTeamId ?? 'coord-no-team'}
-                client={client}
-                teams={teams}
-                selectedTeamId={selectedTeamId}
-                canSubmit={false}
-                canManageMilestones
-                onSelectTeam={setSelectedTeamId}
-                onUnauthorized={handleUnauthorized}
-              />
-            )}
-            {coordinatorTab === 'tasks' && (
-              <TasksView
-                key={selectedTeamId ?? 'coord-tasks-no-team'}
-                client={client}
-                user={user}
-                teams={teams}
-                selectedTeamId={selectedTeamId}
-                onSelectTeam={setSelectedTeamId}
-                onUnauthorized={handleUnauthorized}
-              />
-            )}
-            {coordinatorTab === 'calendar' && (
-              <CalendarView
-                key={selectedTeamId ?? 'coord-cal-no-team'}
-                client={client}
-                teams={teams}
-                selectedTeamId={selectedTeamId}
-                onSelectTeam={setSelectedTeamId}
-                onOpenLifecycle={(msId) => {
-                  setFocusedMilestoneId(msId ?? null);
-                  setCoordinatorTab('lifecycle');
-                }}
-                onOpenTasks={() => setCoordinatorTab('tasks')}
-                onUnauthorized={handleUnauthorized}
-              />
-            )}
-            {coordinatorTab === 'profile' && (
-              <ProfileView
-                client={client}
-                user={user}
-                onProfileUpdated={setUser}
-                onUnauthorized={handleUnauthorized}
-              />
-            )}
-          </div>
-        </main>
-      </div>
-    );
-  }
-
-  // Student experience (role-isolated: no supervisor or coordinator controls)
+  // Student workspace (only public roles: student and supervisor)
   const studentSidebarId = 'gt-student-sidebar';
   return (
     <div className="gt-workspace-shell">
@@ -617,7 +506,10 @@ export function App({ apiClient }: AppProps) {
             setStudentTab('overview'),
           )}
           {renderNavButton('lifecycle', 'Project Lifecycle', 'lifecycle', studentTab === 'lifecycle', () =>
-            setStudentTab('lifecycle'),
+            {
+              setFocusedMilestoneId(null);
+              setStudentTab('lifecycle');
+            },
           )}
           {renderNavButton('tasks', 'Tasks', 'tasks', studentTab === 'tasks', () =>
             setStudentTab('tasks'),
@@ -705,7 +597,7 @@ export function App({ apiClient }: AppProps) {
               teamsError={teamsError}
               selectedTeamId={selectedTeamId}
               onSelectTeam={setSelectedTeamId}
-              onReloadTeams={loadTeams}
+                onReloadTeams={async () => { await loadTeams(); }}
               onOpenLifecycle={(milestoneId) => {
                 setFocusedMilestoneId(milestoneId ?? null);
                 setStudentTab('lifecycle');
@@ -763,7 +655,7 @@ export function App({ apiClient }: AppProps) {
               teams={teams}
               selectedTeamId={selectedTeamId}
               onSelectTeam={setSelectedTeamId}
-              onReloadTeams={loadTeams}
+              onReloadTeams={async () => { await loadTeams(); }}
               onUnauthorized={handleUnauthorized}
             />
           )}

@@ -21,9 +21,10 @@ import type {
   PendingSubmissionResponse,
   PublicUser,
   RegistrationRequest,
+  SupervisorRegistrationRequest,
+  TeamInvitationCreateResponse,
   ReminderItemResponse,
   SubmissionVersionResponse,
-  SupervisorAssignmentResponse,
   SupervisorReviewResponse,
   TaskActivityResponse,
   TaskAttachmentResponse,
@@ -36,7 +37,6 @@ import type {
   TaskStatus,
   TaskUpdateRequest,
   TeamMemberProfileResponse,
-  TeamMemberResponse,
   TeamProgressSummaryResponse,
   TeamResponse,
   UniversityIdOCRResponse,
@@ -537,6 +537,22 @@ export class GradTrackApiClient {
     });
   }
 
+  async registerSupervisor(
+    payload: SupervisorRegistrationRequest,
+  ): Promise<PublicUser> {
+    return this.requestJson<PublicUser>('/auth/register/supervisor', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        email: payload.email.trim().toLowerCase(),
+        display_name: payload.display_name.trim(),
+        password: payload.password,
+        access_code: payload.access_code,
+      }),
+      allowUnauthorizedCallback: false,
+    });
+  }
+
   async scanUniversityId(imageFile: File): Promise<UniversityIdOCRResponse> {
     const formData = new FormData();
     formData.append('image', imageFile);
@@ -599,29 +615,26 @@ export class GradTrackApiClient {
     });
   }
 
-  async addTeamMember(
+  async createTeamInvitation(
     teamId: string,
-    userId: string,
-  ): Promise<TeamMemberResponse> {
-    return this.requestJson<TeamMemberResponse>(`/teams/${teamId}/members`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ user_id: userId.trim() }),
-    });
-  }
-
-  async assignTeamSupervisor(
-    teamId: string,
-    supervisorId: string,
-  ): Promise<SupervisorAssignmentResponse> {
-    return this.requestJson<SupervisorAssignmentResponse>(
-      `/teams/${teamId}/supervisor`,
+    role: 'student' | 'supervisor',
+  ): Promise<TeamInvitationCreateResponse> {
+    return this.requestJson<TeamInvitationCreateResponse>(
+      `/teams/${teamId}/invitations`,
       {
-        method: 'PUT',
+        method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ supervisor_id: supervisorId.trim() }),
+        body: JSON.stringify({ role }),
       },
     );
+  }
+
+  async redeemTeamInvitation(code: string): Promise<TeamResponse> {
+    return this.requestJson<TeamResponse>('/teams/invitations/redeem', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ code: code.trim() }),
+    });
   }
 
   async getTeamMemberProfile(

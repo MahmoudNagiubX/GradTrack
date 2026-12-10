@@ -3,8 +3,8 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { App } from '../App';
+import { SupervisorTeamsView } from '../components/SupervisorTeamsView';
 import { CalendarView } from '../components/CalendarView';
-import { CoordinatorView } from '../components/CoordinatorView';
 import { FocusView } from '../components/FocusView';
 import { InventoryView } from '../components/InventoryView';
 import { LifecycleView } from '../components/LifecycleView';
@@ -61,19 +61,6 @@ const SUPERVISOR_USER: UserProfileResponse = {
   email: 'hana@university.edu',
   display_name: 'Dr. Hana Mostafa',
   system_role: 'supervisor',
-  student_number: null,
-  faculty: 'Engineering',
-  department: 'Computer Engineering',
-  academic_level: null,
-  bio: null,
-  has_avatar: false,
-};
-
-const COORDINATOR_USER: UserProfileResponse = {
-  id: '99999999-9999-9999-9999-999999999999',
-  email: 'coord@university.edu',
-  display_name: 'Dr. Karim Nabil',
-  system_role: 'coordinator',
   student_number: null,
   faculty: 'Engineering',
   department: 'Computer Engineering',
@@ -226,7 +213,7 @@ describe('SignInView validation, OCR error handling, and show/hide password', ()
     // Toggle registration password & trigger 409 conflict
     await user.clear(screen.getByLabelText(/student id/i));
     await user.type(screen.getByLabelText(/email address/i), 'mariam@university.edu');
-    await user.type(screen.getByLabelText(/password \(exactly 8/i), 'Gr@d2026');
+    await user.type(screen.getByLabelText(/password \(8 characters\)/i), 'Gr@d2026');
     await user.click(screen.getByRole('button', { name: /show registration password/i }));
     await user.click(screen.getByRole('button', { name: /create student account/i }));
     expect(
@@ -324,7 +311,7 @@ describe('Empty team onboarding, file submission, keyboard lifecycle, and non-le
     expect(await screen.findByRole('heading', { name: 'Alpha Grid' })).toBeInTheDocument();
 
     // Open lifecycle and switch to Upload File mode
-    await user.click(screen.getByRole('button', { name: /open project lifecycle/i }));
+    await user.click(screen.getByRole('button', { name: /project lifecycle/i }));
     const svgNode = await screen.findByRole('button', { name: /milestone 1: architecture spec/i });
     fireEvent.keyDown(svgNode, { key: 'Enter' });
 
@@ -449,7 +436,7 @@ describe('Empty team onboarding, file submission, keyboard lifecycle, and non-le
   });
 });
 
-describe('Role workspace navigation for Supervisor and Coordinator', () => {
+describe('Role workspace navigation for Student and Supervisor', () => {
   afterEach(() => {
     clearSessionToken();
   });
@@ -473,6 +460,8 @@ describe('Role workspace navigation for Supervisor and Coordinator', () => {
     const client = new GradTrackApiClient({ baseUrl: '', fetchImpl: fetchMock });
     render(<App apiClient={client} />);
 
+    expect(await screen.findByRole('heading', { name: /assigned teams/i })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /^review queue$/i }));
     expect(await screen.findByRole('heading', { name: /submission review queue/i })).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: /^team tasks$/i }));
     expect(await screen.findByText(/read-only oversight view/i)).toBeInTheDocument();
@@ -484,36 +473,29 @@ describe('Role workspace navigation for Supervisor and Coordinator', () => {
     expect(await screen.findByRole('button', { name: /^sign in$/i })).toBeInTheDocument();
   });
 
-  it('allows Coordinator to switch tabs, inspect milestones, and validates invalid supervisor UUID', async () => {
-    writeSessionToken('coord-jwt');
+  it('lets a Supervisor join a team with a role-specific invitation', async () => {
+    writeSessionToken('sup-jwt');
     const user = userEvent.setup();
-    const fetchMock = vi.fn<typeof fetch>(async (input) => {
+    let joined = false;
+    const fetchMock = vi.fn<typeof fetch>(async (input, init) => {
       const url = typeof input === 'string' ? input : input.toString();
-      if (url === '/auth/me') return jsonResponse(COORDINATOR_USER);
-      if (url === '/teams') return jsonResponse([TEAM_ALPHA]);
-      if (url === `/teams/${TEAM_ALPHA.id}/progress`) return jsonResponse(PROGRESS_ALPHA);
-      if (url === `/teams/${TEAM_ALPHA.id}/milestones`) return jsonResponse([MILESTONE_ALPHA]);
-      if (url.startsWith(`/teams/${TEAM_ALPHA.id}/milestones/`)) return jsonResponse([]);
-      if (url === `/teams/${TEAM_ALPHA.id}/tasks`) return jsonResponse([]);
-      if (url.startsWith(`/teams/${TEAM_ALPHA.id}/calendar`)) return jsonResponse([]);
+      const method = init?.method ?? 'GET';
+      if (url === '/auth/me') return jsonResponse(SUPERVISOR_USER);
+      if (url === '/teams' && method === 'GET') return jsonResponse(joined ? [TEAM_ALPHA] : []);
+      if (url === '/teams/invitations/redeem' && method === 'POST') {
+        joined = true;
+        return jsonResponse(TEAM_ALPHA);
+      }
+      if (url === '/supervisor/teams/progress') return jsonResponse([PROGRESS_ALPHA]);
       return jsonResponse({ detail: 'Not found' }, 404);
     });
+    render(<App apiClient={new GradTrackApiClient({ baseUrl: '', fetchImpl: fetchMock })} />);
 
-    const client = new GradTrackApiClient({ baseUrl: '', fetchImpl: fetchMock });
-    render(<App apiClient={client} />);
-
-    expect(await screen.findByText(/cohort progress \(1 team\)/i)).toBeInTheDocument();
-    await user.type(screen.getByLabelText(/supervisor account id/i), 'bad-uuid');
-    await user.click(screen.getByRole('button', { name: /assign supervisor/i }));
-    expect(screen.getByText(/enter the supervisor account id shown on their profile page/i)).toBeInTheDocument();
-
-    await user.click(screen.getByRole('button', { name: /milestones & deadlines/i }));
-    expect(await screen.findByRole('heading', { name: /alpha grid milestone track/i })).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: /^team tasks$/i }));
-    expect(await screen.findByText(/read-only oversight view/i)).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: /^calendar$/i }));
-    await user.click(screen.getByRole('button', { name: /^profile$/i }));
-    expect(await screen.findByRole('heading', { name: /profile settings/i })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: /join a graduation team/i })).toBeInTheDocument();
+    await user.type(screen.getByLabelText(/supervisor team invitation code/i), 'SUPERVISOR-CODE');
+    await user.click(screen.getByRole('button', { name: /^join team$/i }));
+    expect(await screen.findByText(/alpha grid/i)).toBeInTheDocument();
+    expect(fetchMock).toHaveBeenCalledWith('/teams/invitations/redeem', expect.objectContaining({ method: 'POST' }));
   });
 });
 
@@ -545,12 +527,31 @@ describe('Additional validation, edit, filter, and error/retry coverage', () => 
           ...TEAM_ALPHA,
           id: 'team-beta',
           name: 'Beta Robotics',
+          supervisor_id: null,
         };
         teams = [...teams, created];
         return jsonResponse(created, 201);
       }
-      if (url === `/teams/${TEAM_ALPHA.id}/members` && method === 'POST') {
-        return jsonResponse({ detail: 'The account is already a team member' }, 409);
+      if (/^\/teams\/[^/]+\/invitations$/.test(url) && method === 'POST') {
+        const role = JSON.parse(String(init?.body)).role as 'student' | 'supervisor';
+        const teamId = url.split('/')[2];
+        return jsonResponse({
+          code: role === 'student' ? 'SYNTHETIC-STUDENT-CODE' : 'SYNTHETIC-SUPERVISOR-CODE',
+          team_id: teamId,
+          role,
+          expires_at: '2027-01-10T12:00:00Z',
+        }, 201);
+      }
+      if (url === '/teams/invitations/redeem' && method === 'POST') {
+        const joined: TeamResponse = {
+          id: 'team-gamma',
+          name: 'Gamma Capstone',
+          created_at: '2026-12-01T09:00:00Z',
+          supervisor_id: null,
+          members: [],
+        };
+        teams = [...teams, joined];
+        return jsonResponse(joined);
       }
       if (url.endsWith('/progress')) return jsonResponse(PROGRESS_ALPHA);
       if (url.endsWith('/milestones')) return jsonResponse([MILESTONE_ALPHA]);
@@ -581,22 +582,32 @@ describe('Additional validation, edit, filter, and error/retry coverage', () => 
     await user.click(screen.getByRole('tab', { name: /^unread$/i }));
     expect(await screen.findByText(/no unread reminders/i)).toBeInTheDocument();
 
-    // TeamView invalid UUID, 409 error, and creating second team
+    // Team invitation generation and creating second team
     await user.click(screen.getByRole('button', { name: /^team$/i }));
-    await user.type(screen.getByLabelText(/student account id/i), 'invalid-uuid');
-    await user.click(screen.getByRole('button', { name: /add member/i }));
-    expect(screen.getByText(/enter the student account id shown on their profile page/i)).toBeInTheDocument();
-
-    await user.clear(screen.getByLabelText(/student account id/i));
-    await user.type(screen.getByLabelText(/student account id/i), MEMBER_USER.id);
-    await user.click(screen.getByRole('button', { name: /add member/i }));
-    expect(await screen.findByText(/already a team member/i)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /invite student/i }));
+    expect(await screen.findByText('SYNTHETIC-STUDENT-CODE')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /invite supervisor/i })).toBeDisabled();
 
     await user.click(screen.getByRole('button', { name: /^create team$/i }));
     expect(screen.getByText(/enter a team name/i)).toBeInTheDocument();
     await user.type(screen.getByLabelText(/new team name/i), 'Beta Robotics');
     await user.click(screen.getByRole('button', { name: /^create team$/i }));
     expect(await screen.findByRole('heading', { name: 'Beta Robotics' })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /invite supervisor/i }));
+    expect(await screen.findByText('SYNTHETIC-SUPERVISOR-CODE')).toBeInTheDocument();
+    expect(fetchMock).toHaveBeenCalledWith(
+      '/teams/team-beta/invitations',
+      expect.objectContaining({
+        method: 'POST',
+        body: JSON.stringify({ role: 'supervisor' }),
+      }),
+    );
+    await user.click(screen.getByRole('button', { name: /copy code/i }));
+    expect(writeTextMock).toHaveBeenCalledWith('SYNTHETIC-SUPERVISOR-CODE');
+    expect(screen.getByText(/invitation code copied/i)).toBeInTheDocument();
+    await user.type(screen.getByLabelText(/student team invitation code/i), 'GAMMA-CODE');
+    await user.click(screen.getByRole('button', { name: /^join team$/i }));
+    expect(await screen.findByRole('heading', { name: 'Gamma Capstone' })).toBeInTheDocument();
 
     // ProfileView copy ID, validation errors, and invalid avatar type
     await user.click(screen.getByRole('button', { name: /^profile$/i }));
@@ -867,7 +878,7 @@ describe('Additional validation, edit, filter, and error/retry coverage', () => 
     expect(await screen.findByText(/inventory is empty/i)).toBeInTheDocument();
   });
 
-  it('covers Overview quick actions, Tasks error retry/create validation, and Coordinator teams retry', async () => {
+  it('covers Overview quick actions and Tasks error retry/create validation', async () => {
     writeSessionToken('leader-jwt');
     const user = userEvent.setup();
     let failTasks = false;
@@ -931,17 +942,18 @@ describe('Additional validation, edit, filter, and error/retry coverage', () => 
     await user.click(screen.getByRole('button', { name: /^cancel$/i }));
   });
 
-  it('retries Coordinator teams load failure', async () => {
-    writeSessionToken('coord-jwt');
+  it('retries assigned-team progress failure for a Supervisor', async () => {
+    writeSessionToken('sup-jwt');
     const user = userEvent.setup();
-    let failTeams = true;
+    let failProgress = true;
 
     const fetchMock = vi.fn<typeof fetch>(async (input) => {
       const url = typeof input === 'string' ? input : input.toString();
-      if (url === '/auth/me') return jsonResponse(COORDINATOR_USER);
-      if (url === '/teams') {
-        if (failTeams) return jsonResponse({ detail: 'Teams DB offline' }, 503);
-        return jsonResponse([]);
+      if (url === '/auth/me') return jsonResponse(SUPERVISOR_USER);
+      if (url === '/teams') return jsonResponse([TEAM_ALPHA]);
+      if (url === '/supervisor/teams/progress') {
+        if (failProgress) return jsonResponse({ detail: 'Teams DB offline' }, 503);
+        return jsonResponse([PROGRESS_ALPHA]);
       }
       return jsonResponse({ detail: 'Not found' }, 404);
     });
@@ -950,9 +962,9 @@ describe('Additional validation, edit, filter, and error/retry coverage', () => 
     render(<App apiClient={client} />);
 
     expect(await screen.findByText(/teams db offline/i)).toBeInTheDocument();
-    failTeams = false;
+    failProgress = false;
     await user.click(screen.getByRole('button', { name: /^retry$/i }));
-    expect(await screen.findByText(/cohort progress \(0 teams\)/i)).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: /milestones and deadlines/i })).toBeInTheDocument();
   });
 });
 
@@ -1578,7 +1590,7 @@ describe('Stale asynchronous state guards (reversed-response tests)', () => {
     });
   });
 
-  it('prevents an older CoordinatorView progress response from overwriting a newer roster', async () => {
+  it('prevents stale assigned-team progress from replacing the latest supervisor roster', async () => {
     const TEAM_BETA: TeamResponse = {
       ...TEAM_ALPHA,
       id: '88888888-8888-8888-8888-888888888888',
@@ -1589,39 +1601,31 @@ describe('Stale asynchronous state guards (reversed-response tests)', () => {
 
     const fetchMock = vi.fn<typeof fetch>(async (input) => {
       const url = typeof input === 'string' ? input : input.toString();
-      if (url === `/teams/${TEAM_ALPHA.id}/progress`) {
+      if (url === '/supervisor/teams/progress') {
         alphaCalls += 1;
         if (alphaCalls === 1) {
           return await new Promise<Response>((resolve) => {
             resolveFirstAlphaProgress = resolve;
           });
         }
-        return jsonResponse({
-          ...PROGRESS_ALPHA,
-          milestones: { ...PROGRESS_ALPHA.milestones, total: 1, approved: 1, pending_review: 0 },
-        });
-      }
-      if (url === `/teams/${TEAM_BETA.id}/progress`) {
-        return jsonResponse({
-          ...PROGRESS_ALPHA,
-          team_id: TEAM_BETA.id,
-          team_name: TEAM_BETA.name,
-          milestones: { ...PROGRESS_ALPHA.milestones, total: 1, approved: 1, pending_review: 0 },
-        });
+        return jsonResponse([
+          { ...PROGRESS_ALPHA, milestones: { ...PROGRESS_ALPHA.milestones, total: 1, approved: 1, pending_review: 0 } },
+          { ...PROGRESS_ALPHA, team_id: TEAM_BETA.id, team_name: TEAM_BETA.name, milestones: { ...PROGRESS_ALPHA.milestones, total: 1, approved: 1, pending_review: 0 } },
+        ]);
       }
       return jsonResponse({ detail: 'Not found' }, 404);
     });
     const client = new GradTrackApiClient({ baseUrl: '', fetchImpl: fetchMock });
 
     const { rerender } = render(
-      <CoordinatorView
+      <SupervisorTeamsView
         client={client}
-        user={COORDINATOR_USER}
         teams={[TEAM_ALPHA]}
         teamsLoading={false}
         teamsError={null}
         onReloadTeams={vi.fn(async () => {})}
-        onInspectTeamMilestones={vi.fn()}
+        onOpenReviews={vi.fn()}
+        onOpenMilestones={vi.fn()}
         onUnauthorized={vi.fn()}
       />,
     );
@@ -1630,21 +1634,19 @@ describe('Stale asynchronous state guards (reversed-response tests)', () => {
 
     // Newer 2-team roster loads and settles immediately
     rerender(
-      <CoordinatorView
+      <SupervisorTeamsView
         client={client}
-        user={COORDINATOR_USER}
         teams={[TEAM_ALPHA, TEAM_BETA]}
         teamsLoading={false}
         teamsError={null}
         onReloadTeams={vi.fn(async () => {})}
-        onInspectTeamMilestones={vi.fn()}
+        onOpenReviews={vi.fn()}
+        onOpenMilestones={vi.fn()}
         onUnauthorized={vi.fn()}
       />,
     );
 
-    expect(
-      await screen.findByText(/2 of 2 milestones approved across 2 teams/i),
-    ).toBeInTheDocument();
+    await waitFor(() => expect(screen.getAllByText('1/1')).toHaveLength(2));
 
     // Late resolution of the older 1-team progress request must not overwrite 2-team totals
     resolveFirstAlphaProgress?.(
@@ -1655,10 +1657,8 @@ describe('Stale asynchronous state guards (reversed-response tests)', () => {
     );
 
     await waitFor(() => {
-      expect(
-        screen.getByText(/2 of 2 milestones approved across 2 teams/i),
-      ).toBeInTheDocument();
-      expect(screen.queryByText(/0 of 5 milestones approved/i)).not.toBeInTheDocument();
+      expect(screen.getAllByText('1/1')).toHaveLength(2);
+      expect(screen.queryByText('0/5')).not.toBeInTheDocument();
     });
   });
 });

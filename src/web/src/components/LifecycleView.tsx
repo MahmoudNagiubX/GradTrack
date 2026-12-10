@@ -109,7 +109,7 @@ export function LifecycleView({
   const [downloadingVersionId, setDownloadingVersionId] = useState<string | null>(null);
   const [downloadError, setDownloadError] = useState<string | null>(null);
 
-  // Supervisor / Coordinator milestone creation & deadline edit state
+  // Assigned Supervisor milestone creation and deadline edit state
   const [newMilestoneName, setNewMilestoneName] = useState('');
   const [newMilestoneDesc, setNewMilestoneDesc] = useState('');
   const [newMilestoneDue, setNewMilestoneDue] = useState('');
@@ -395,7 +395,9 @@ export function LifecycleView({
         headingLevel="h1"
         eyebrow="Project Lifecycle"
         title="No team selected"
-        description="Join or create a team from the Student Overview to track milestones."
+        description={canManageMilestones
+          ? 'Join a team with an invitation code from Assigned Teams.'
+          : 'Create or join a team from Team to track milestones.'}
         minHeight={260}
       />
     );

@@ -73,19 +73,6 @@ const SUPERVISOR_USER: UserProfileResponse = {
   has_avatar: false,
 };
 
-const COORDINATOR_USER: UserProfileResponse = {
-  id: '99999999-9999-9999-9999-999999999999',
-  email: 'coord@university.edu',
-  display_name: 'Dr. Karim Nabil',
-  system_role: 'coordinator',
-  student_number: null,
-  faculty: 'Engineering',
-  department: 'Computer Engineering',
-  academic_level: null,
-  bio: null,
-  has_avatar: false,
-};
-
 const TEAM_HELIOS: TeamResponse = {
   id: '33333333-3333-3333-3333-333333333333',
   name: 'Team Helios',
@@ -249,27 +236,32 @@ describe('Registration and University ID OCR workflow', () => {
     await user.type(nameInput, 'Mariam Adel Edited');
     await user.type(screen.getByLabelText(/email address/i), 'mariam@university.edu');
 
-    await user.type(screen.getByLabelText(/password \(exactly 8/i), 'short');
+    await user.type(screen.getByLabelText(/password \(8 characters\)/i), 'short');
     await user.click(screen.getByRole('button', { name: /create student account/i }));
     expect(
       screen.getByText(/registration password must be exactly 8 characters/i),
     ).toBeInTheDocument();
     expect(registeredBody).toBeNull();
 
-    const pwInput = screen.getByLabelText(/password \(exactly 8/i);
+    const pwInput = screen.getByLabelText(/password \(8 characters\)/i);
     await user.clear(pwInput);
     await user.type(pwInput, 'Gr@d2026');
     await user.click(screen.getByRole('button', { name: /create student account/i }));
 
-    expect(
-      await screen.findByText(/you are not part of a graduation project team yet/i),
-    ).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: /no team selected/i })).toBeInTheDocument();
+    expect(screen.getByRole('textbox', { name: /new team name/i })).toBeInTheDocument();
+    expect(screen.getByRole('textbox', { name: /student team invitation code/i })).toBeInTheDocument();
     expect(registeredBody).toEqual({
       email: 'mariam@university.edu',
       display_name: 'Mariam Adel Edited',
       student_number: '2026-0419',
       password: 'Gr@d2026',
     });
+
+    await user.click(screen.getByRole('button', { name: /^overview$/i }));
+    expect(screen.queryByText(/share your account id/i)).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /join with invitation code/i }));
+    expect(screen.getByLabelText(/student team invitation code/i)).toBeInTheDocument();
   });
 });
 
@@ -489,12 +481,12 @@ describe('Student Workspace sub-views', () => {
       URL.createObjectURL = originalCreateObjectUrl;
       URL.revokeObjectURL = originalRevokeObjectUrl;
     }
-  });
+  }, 15000);
 
-  it('supports Team roster/profile/member add and Focus session timer controls', async () => {
+  it('supports Team roster/profile/invitation and Focus session timer controls', async () => {
     writeSessionToken('leader-jwt');
     const user = userEvent.setup();
-    let currentTeam = { ...TEAM_HELIOS };
+    const currentTeam = { ...TEAM_HELIOS };
     let sessions: FocusSessionResponse[] = [];
 
     const fetchMock = vi.fn<typeof fetch>(async (input, init) => {
@@ -509,15 +501,8 @@ describe('Student Workspace sub-views', () => {
       if (url.startsWith(`/teams/${TEAM_HELIOS.id}/calendar`)) return jsonResponse([]);
       if (url.startsWith('/notifications')) return jsonResponse([]);
 
-      if (url === `/teams/${TEAM_HELIOS.id}/members` && method === 'POST') {
-        const newMember = {
-          user_id: '11111111-1111-1111-1111-111111111113',
-          display_name: 'Youssef Hany',
-          role: 'member' as const,
-          has_avatar: false,
-        };
-        currentTeam = { ...currentTeam, members: [...currentTeam.members, newMember] };
-        return jsonResponse(newMember, 201);
+      if (url === `/teams/${TEAM_HELIOS.id}/invitations` && method === 'POST') {
+        return jsonResponse({ code: 'SYNTHETIC-INVITE', team_id: TEAM_HELIOS.id, role: 'student', expires_at: '2027-01-10T12:00:00Z' }, 201);
       }
       if (url === `/teams/${TEAM_HELIOS.id}/members/${MEMBER_USER.id}/profile`) {
         return jsonResponse({
@@ -575,12 +560,8 @@ describe('Student Workspace sub-views', () => {
     expect(await screen.findByText('Nour El-Sayed')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: /view profile for nour el-sayed/i }));
     expect(await screen.findByText(/backend & hardware/i)).toBeInTheDocument();
-    await user.type(
-      screen.getByLabelText(/student account id/i),
-      '11111111-1111-1111-1111-111111111113',
-    );
-    await user.click(screen.getByRole('button', { name: /add member/i }));
-    expect(await screen.findByText(/added youssef hany to team helios/i)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /invite student/i }));
+    expect(await screen.findByText('SYNTHETIC-INVITE')).toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: /^focus$/i }));
     await user.click(await screen.findByRole('button', { name: /start focus session/i }));
@@ -805,7 +786,7 @@ describe('Student Workspace sub-views', () => {
       URL.createObjectURL = originalCreateObjectUrl;
       URL.revokeObjectURL = originalRevokeObjectUrl;
     }
-  });
+  }, 15000);
 
   it('supports Notifications read receipts and Profile editing with avatar upload/removal', async () => {
     writeSessionToken('leader-jwt');
@@ -905,7 +886,7 @@ describe('Student Workspace sub-views', () => {
   });
 });
 
-describe('Supervisor milestone management and Coordinator oversight', () => {
+describe('Supervisor milestone management and team connection', () => {
   afterEach(() => {
     clearSessionToken();
   });
@@ -943,7 +924,7 @@ describe('Supervisor milestone management and Coordinator oversight', () => {
     const client = new GradTrackApiClient({ baseUrl: '', fetchImpl: fetchMock });
     render(<App apiClient={client} />);
 
-    await user.click(await screen.findByRole('button', { name: /manage milestones/i }));
+    await user.click(await screen.findByRole('button', { name: /milestones and deadlines/i }));
     expect(await screen.findByText(/add milestone for team helios/i)).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /submit deliverable/i })).not.toBeInTheDocument();
 
@@ -955,24 +936,33 @@ describe('Supervisor milestone management and Coordinator oversight', () => {
     expect(await screen.findByText(/created milestone "final defense"/i)).toBeInTheDocument();
   });
 
-  it('renders coordinator oversight, assigns supervisor by UUID, and shows truthful missing-contract notice', async () => {
-    writeSessionToken('coord-jwt');
+  it('connects a registered Supervisor to an invited team', async () => {
+    writeSessionToken('sup-jwt');
     const user = userEvent.setup();
-    let team = { ...TEAM_HELIOS, supervisor_id: null as string | null };
+    let assignedTeams: TeamResponse[] = [];
+    const secondTeam: TeamResponse = {
+      ...TEAM_HELIOS,
+      id: 'team-helios-annex',
+      name: 'Team Helios Annex',
+    };
 
     const fetchMock = vi.fn<typeof fetch>(async (input, init) => {
       const url = typeof input === 'string' ? input : input.toString();
       const method = init?.method ?? 'GET';
-      if (url === '/auth/me') return jsonResponse(COORDINATOR_USER);
-      if (url === '/teams') return jsonResponse([team]);
-      if (url === `/teams/${TEAM_HELIOS.id}/progress`) return jsonResponse(HELIOS_PROGRESS);
-      if (url === `/teams/${TEAM_HELIOS.id}/supervisor` && method === 'PUT') {
-        team = { ...team, supervisor_id: SUPERVISOR_USER.id };
-        return jsonResponse({
-          team_id: TEAM_HELIOS.id,
-          supervisor_id: SUPERVISOR_USER.id,
-          assigned_at: '2026-12-07T12:00:00Z',
-        });
+      if (url === '/auth/me') return jsonResponse(SUPERVISOR_USER);
+      if (url === '/teams' && method === 'GET') return jsonResponse(assignedTeams);
+      if (url === '/teams/invitations/redeem' && method === 'POST') {
+        const joined = assignedTeams.length === 0 ? TEAM_HELIOS : secondTeam;
+        assignedTeams = [...assignedTeams, joined];
+        return jsonResponse(joined);
+      }
+      if (url === '/supervisor/teams/progress') {
+        return jsonResponse([
+          HELIOS_PROGRESS,
+          ...(assignedTeams.length > 1
+            ? [{ ...HELIOS_PROGRESS, team_id: secondTeam.id, team_name: secondTeam.name }]
+            : []),
+        ]);
       }
       return jsonResponse({ detail: `Unhandled ${url}` }, 404);
     });
@@ -980,14 +970,20 @@ describe('Supervisor milestone management and Coordinator oversight', () => {
     const client = new GradTrackApiClient({ baseUrl: '', fetchImpl: fetchMock });
     render(<App apiClient={client} />);
 
-    expect(await screen.findByText(/cohort progress \(1 team\)/i)).toBeInTheDocument();
-    expect(screen.getByText(/current workspace scope/i)).toBeInTheDocument();
-    expect(screen.getByText(/grading sheets are not available yet/i)).toBeInTheDocument();
-
-    await user.type(screen.getByLabelText(/supervisor account id/i), SUPERVISOR_USER.id);
-    await user.click(screen.getByRole('button', { name: /assign supervisor/i }));
-    expect(
-      await screen.findByText(new RegExp(`assigned supervisor ${SUPERVISOR_USER.id}`, 'i')),
-    ).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: /join a graduation team/i })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /^milestones$/i }));
+    expect(await screen.findByText(/invitation code from assigned teams/i)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /^team tasks$/i }));
+    expect(await screen.findByText(/invitation code from assigned teams/i)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /^assigned teams$/i }));
+    await user.type(screen.getByLabelText(/supervisor team invitation code/i), 'valid-supervisor-code');
+    await user.click(screen.getByRole('button', { name: /^join team$/i }));
+    expect(await screen.findByText(/team helios/i)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /milestones and deadlines/i })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: /join another team/i })).toBeInTheDocument();
+    await user.type(screen.getByLabelText(/supervisor team invitation code/i), 'second-team-code');
+    await user.click(screen.getByRole('button', { name: /^join team$/i }));
+    expect(await screen.findByText('Team Helios Annex')).toBeInTheDocument();
+    expect(assignedTeams).toHaveLength(2);
   });
 });

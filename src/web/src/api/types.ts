@@ -1,4 +1,4 @@
-export type SystemRole = 'student' | 'supervisor' | 'coordinator';
+export type SystemRole = 'student' | 'supervisor';
 
 export interface AccessTokenResponse {
   access_token: string;
@@ -27,6 +27,20 @@ export interface RegistrationRequest {
   display_name: string;
   student_number?: string | null;
   password: string;
+}
+
+export interface SupervisorRegistrationRequest {
+  email: string;
+  display_name: string;
+  password: string;
+  access_code: string;
+}
+
+export interface TeamInvitationCreateResponse {
+  code: string;
+  team_id: string;
+  role: 'student' | 'supervisor';
+  expires_at: string;
 }
 
 export interface UserProfileUpdateRequest {
@@ -71,12 +85,6 @@ export interface TeamMemberProfileResponse {
   academic_level: string | null;
   bio: string | null;
   has_avatar: boolean;
-}
-
-export interface SupervisorAssignmentResponse {
-  team_id: string;
-  supervisor_id: string;
-  assigned_at: string;
 }
 
 export type DeadlineStatus = 'scheduled' | 'due_soon' | 'overdue';

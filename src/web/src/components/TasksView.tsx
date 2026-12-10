@@ -459,7 +459,9 @@ export function TasksView({
         headingLevel="h1"
         eyebrow="Tasks"
         title="No team selected"
-        description="Join or create a team to manage project tasks."
+        description={user.system_role === 'supervisor'
+          ? 'Join a team with an invitation code from Assigned Teams.'
+          : 'Create or join a team from Team to manage project tasks.'}
         minHeight={260}
       />
     );

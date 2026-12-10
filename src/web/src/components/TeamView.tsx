@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
-import { ApiError, formatDate, GradTrackApiClient, isValidUuid } from '../api/client';
+import { ApiError, formatDate, GradTrackApiClient } from '../api/client';
 import type {
   TeamMemberProfileResponse,
   TeamResponse,
@@ -35,10 +35,13 @@ export function TeamView({
   const [creatingTeam, setCreatingTeam] = useState(false);
   const [createTeamError, setCreateTeamError] = useState<string | null>(null);
 
-  const [memberUserId, setMemberUserId] = useState('');
-  const [addingMember, setAddingMember] = useState(false);
-  const [addMemberError, setAddMemberError] = useState<string | null>(null);
-  const [addMemberSuccess, setAddMemberSuccess] = useState<string | null>(null);
+  const [invitationCode, setInvitationCode] = useState('');
+  const [joiningTeam, setJoiningTeam] = useState(false);
+  const [joinError, setJoinError] = useState<string | null>(null);
+  const [creatingInvitation, setCreatingInvitation] = useState<'student' | 'supervisor' | null>(null);
+  const [createdInvitation, setCreatedInvitation] = useState<{ code: string; role: 'student' | 'supervisor'; expires_at: string } | null>(null);
+  const [invitationError, setInvitationError] = useState<string | null>(null);
+  const [invitationCopyStatus, setInvitationCopyStatus] = useState<string | null>(null);
 
   const [inspectedProfile, setInspectedProfile] = useState<TeamMemberProfileResponse | null>(null);
   const [profileLoading, setProfileLoading] = useState(false);
@@ -53,8 +56,9 @@ export function TeamView({
     setInspectedProfile(null);
     setProfileLoading(false);
     setProfileError(null);
-    setAddMemberError(null);
-    setAddMemberSuccess(null);
+    setInvitationError(null);
+    setCreatedInvitation(null);
+    setInvitationCopyStatus(null);
   }, [selectedTeamId]);
   const isLeader =
     user.system_role === 'student' &&
@@ -95,32 +99,62 @@ export function TeamView({
     }
   }
 
-  async function handleAddMember(event: FormEvent<HTMLFormElement>) {
+  async function handleJoinTeam(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!selectedTeam || !isLeader || addingMember) return;
-    setAddMemberError(null);
-    setAddMemberSuccess(null);
-
-    const trimmed = memberUserId.trim();
-    if (!isValidUuid(trimmed)) {
-      setAddMemberError('Enter the student account ID shown on their Profile page.');
+    if (joiningTeam) return;
+    const trimmed = invitationCode.trim();
+    if (!trimmed) {
+      setJoinError('Enter the team invitation code.');
       return;
     }
-
-    setAddingMember(true);
+    setJoiningTeam(true);
+    setJoinError(null);
     try {
-      const added = await client.addTeamMember(selectedTeam.id, trimmed);
-      setMemberUserId('');
-      setAddMemberSuccess(`Added ${added.display_name} to ${selectedTeam.name}.`);
+      const joined = await client.redeemTeamInvitation(trimmed);
+      setInvitationCode('');
       await onReloadTeams();
+      onSelectTeam(joined.id);
     } catch (err) {
       if (err instanceof ApiError && err.status === 401) {
         onUnauthorized();
         return;
       }
-      setAddMemberError(err instanceof Error ? err.message : 'Unable to add team member.');
+      setJoinError(err instanceof Error ? err.message : 'Unable to join this team.');
     } finally {
-      setAddingMember(false);
+      setJoiningTeam(false);
+    }
+  }
+
+  async function handleCreateInvitation(role: 'student' | 'supervisor') {
+    if (!selectedTeam || !isLeader || creatingInvitation) return;
+    setCreatingInvitation(role);
+    setInvitationError(null);
+    setCreatedInvitation(null);
+    setInvitationCopyStatus(null);
+    try {
+      setCreatedInvitation(await client.createTeamInvitation(selectedTeam.id, role));
+    } catch (err) {
+      if (err instanceof ApiError && err.status === 401) {
+        onUnauthorized();
+        return;
+      }
+      setInvitationError(err instanceof Error ? err.message : 'Unable to create invitation.');
+    } finally {
+      setCreatingInvitation(null);
+    }
+  }
+
+  async function handleCopyInvitation() {
+    if (!createdInvitation) return;
+    if (!navigator.clipboard?.writeText) {
+      setInvitationCopyStatus('Copy is not available in this browser.');
+      return;
+    }
+    try {
+      await navigator.clipboard.writeText(createdInvitation.code);
+      setInvitationCopyStatus('Invitation code copied.');
+    } catch {
+      setInvitationCopyStatus('Could not copy the invitation code.');
     }
   }
 
@@ -194,7 +228,7 @@ export function TeamView({
           variant="team"
           eyebrow="Your Team"
           title="No team selected"
-          description="Create a graduation project team below or share your account ID from Profile with a team leader."
+          description="Create a team or join with an invitation from a team leader."
           minHeight={220}
         />
       ) : (
@@ -307,40 +341,33 @@ export function TeamView({
             {isLeader && (
               <div style={{ paddingTop: 14, borderTop: '1px solid var(--gt-divider)' }}>
                 <div className="gt-eyebrow">Leader Action</div>
-                <h3 className="gt-h2" style={{ fontSize: 18, marginTop: 4 }}>
-                  Add Student Member
-                </h3>
+                <h3 className="gt-h2" style={{ fontSize: 18, marginTop: 4 }}>Invite to your team</h3>
                 <p className="gt-helper-text" style={{ margin: '6px 0 12px', fontSize: 14 }}>
-                  Enter the account ID the student shares from their Profile page.
+                  Invitation codes are single-use and expire in 30 days.
                 </p>
-                <form onSubmit={handleAddMember} style={{ display: 'grid', gap: 10 }}>
-                  <label htmlFor="gt-team-add-uuid" className="gt-field-label" style={{ marginBottom: 0 }}>
-                    Student account ID
-                  </label>
-                  <input
-                    id="gt-team-add-uuid"
-                    aria-label="Student account ID"
-                    type="text"
-                    className="gt-input"
-                    placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx"
-                    value={memberUserId}
-                    onChange={(e) => setMemberUserId(e.target.value)}
-                    disabled={addingMember}
-                  />
-                  {addMemberError && (
-                    <div role="alert" className="gt-alert-error">
-                      {addMemberError}
-                    </div>
-                  )}
-                  {addMemberSuccess && (
-                    <div role="status" className="gt-alert-success">
-                      {addMemberSuccess}
-                    </div>
-                  )}
-                  <button type="submit" className="gt-btn-primary" disabled={addingMember}>
-                    {addingMember ? <GRingSpinner inverse label="Adding..." /> : 'Add member'}
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+                  <button type="button" className="gt-btn-primary" disabled={creatingInvitation !== null} onClick={() => void handleCreateInvitation('student')}>
+                    {creatingInvitation === 'student' ? <GRingSpinner inverse label="Creating..." /> : 'Invite Student'}
                   </button>
-                </form>
+                  <button type="button" className="gt-btn-outline" disabled={creatingInvitation !== null || Boolean(selectedTeam.supervisor_id)} onClick={() => void handleCreateInvitation('supervisor')}>
+                    {creatingInvitation === 'supervisor' ? <GRingSpinner label="Creating..." /> : 'Invite Supervisor'}
+                  </button>
+                </div>
+                {selectedTeam.supervisor_id && (
+                  <p className="gt-helper-text" style={{ marginTop: 8 }}>
+                    A supervisor is already assigned to this team.
+                  </p>
+                )}
+                {invitationError && <div role="alert" className="gt-alert-error" style={{ marginTop: 10 }}>{invitationError}</div>}
+                {createdInvitation && (
+                  <div role="status" className="gt-alert-success" style={{ marginTop: 10 }}>
+                    <strong>{createdInvitation.role === 'student' ? 'Student' : 'Supervisor'} invitation</strong>
+                    <code style={{ display: 'block', margin: '8px 0', overflowWrap: 'anywhere' }}>{createdInvitation.code}</code>
+                    <span>Share this code before {new Date(createdInvitation.expires_at).toLocaleDateString()}.</span>
+                    <button type="button" className="gt-btn-outline gt-btn-sm" style={{ marginLeft: 8 }} onClick={() => void handleCopyInvitation()}>Copy code</button>
+                    {invitationCopyStatus && <span aria-live="polite">{invitationCopyStatus}</span>}
+                  </div>
+                )}
               </div>
             )}
           </section>
@@ -372,6 +399,11 @@ export function TeamView({
               {createTeamError}
             </div>
           )}
+          <form onSubmit={(event) => void handleJoinTeam(event)} style={{ marginTop: 18, paddingTop: 16, borderTop: '1px solid var(--gt-divider)', display: 'flex', flexWrap: 'wrap', gap: 10 }}>
+            <input aria-label="Student team invitation code" className="gt-input" placeholder="Team invitation code" value={invitationCode} onChange={(event) => setInvitationCode(event.target.value)} disabled={joiningTeam} style={{ flex: '1 1 260px' }} />
+            <button type="submit" className="gt-btn-outline" disabled={joiningTeam}>{joiningTeam ? <GRingSpinner label="Joining..." /> : 'Join team'}</button>
+            {joinError && <div role="alert" className="gt-alert-error" style={{ flexBasis: '100%' }}>{joinError}</div>}
+          </form>
         </section>
       )}
     </div>

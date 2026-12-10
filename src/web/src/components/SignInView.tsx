@@ -6,7 +6,11 @@ import {
   REGISTRATION_PASSWORD_LENGTH,
   validateUploadFile,
 } from '../api/client';
-import type { RegistrationRequest, UniversityIdOCRResponse } from '../api/types';
+import type {
+  RegistrationRequest,
+  SupervisorRegistrationRequest,
+  UniversityIdOCRResponse,
+} from '../api/types';
 import {
   FileUploadControl,
   GradTrackWordmark,
@@ -17,7 +21,9 @@ import {
 
 interface SignInViewProps {
   onSignIn: (email: string, password: string) => Promise<void>;
-  onRegister?: (payload: RegistrationRequest) => Promise<void>;
+  onRegister?: (
+    payload: RegistrationRequest | SupervisorRegistrationRequest,
+  ) => Promise<void>;
   onScanUniversityId?: (file: File) => Promise<UniversityIdOCRResponse>;
 }
 
@@ -27,6 +33,9 @@ export function SignInView({
   onScanUniversityId,
 }: SignInViewProps) {
   const [mode, setMode] = useState<'signin' | 'register'>('signin');
+  const [registrationRole, setRegistrationRole] = useState<'student' | 'supervisor'>(
+    'student',
+  );
 
   // Sign-in state
   const [email, setEmail] = useState('');
@@ -38,6 +47,7 @@ export function SignInView({
   const [regStudentNumber, setRegStudentNumber] = useState('');
   const [regEmail, setRegEmail] = useState('');
   const [regPassword, setRegPassword] = useState('');
+  const [supervisorAccessCode, setSupervisorAccessCode] = useState('');
   const [showRegPassword, setShowRegPassword] = useState(false);
 
   // OCR state
@@ -148,7 +158,11 @@ export function SignInView({
       triggerValidationError('Enter your full name (1 to 160 characters).');
       return;
     }
-    if (trimmedNumber && !/^[A-Za-z0-9_/-]{1,40}$/.test(trimmedNumber)) {
+    if (
+      registrationRole === 'student' &&
+      trimmedNumber &&
+      !/^[A-Za-z0-9_/-]{1,40}$/.test(trimmedNumber)
+    ) {
       triggerValidationError(
         'Student ID may contain letters, numbers, dashes, underscores, or slashes (max 40 characters).',
       );
@@ -158,21 +172,41 @@ export function SignInView({
       triggerValidationError('Enter a valid email address.');
       return;
     }
-    if (regPasswordCharacterCount !== REGISTRATION_PASSWORD_LENGTH) {
+    if (
+      registrationRole === 'student' &&
+      regPasswordCharacterCount !== REGISTRATION_PASSWORD_LENGTH
+    ) {
       triggerValidationError(
         `Registration password must be exactly ${REGISTRATION_PASSWORD_LENGTH} characters.`,
       );
       return;
     }
+    if (registrationRole === 'supervisor' && (regPasswordCharacterCount < 15 || regPasswordCharacterCount > 128)) {
+      triggerValidationError('Supervisor passwords must be 15 to 128 characters.');
+      return;
+    }
+    if (registrationRole === 'supervisor' && !supervisorAccessCode.trim()) {
+      triggerValidationError('Enter the Supervisor access code.');
+      return;
+    }
 
     setSubmitting(true);
     try {
-      await onRegister({
-        email: trimmedEmail,
-        display_name: trimmedName,
-        student_number: trimmedNumber || null,
-        password: regPassword,
-      });
+      if (registrationRole === 'supervisor') {
+        await onRegister({
+          email: trimmedEmail,
+          display_name: trimmedName,
+          password: regPassword,
+          access_code: supervisorAccessCode.trim(),
+        });
+      } else {
+        await onRegister({
+          email: trimmedEmail,
+          display_name: trimmedName,
+          student_number: trimmedNumber || null,
+          password: regPassword,
+        });
+      }
     } catch (error) {
       if (error instanceof ApiError) {
         setServerError(error.message);
@@ -434,7 +468,7 @@ export function SignInView({
             boxShadow: 'var(--gt-shadow-card)',
           }}
         >
-          {onRegister && (
+                  {onRegister && (
             <div
               role="tablist"
               aria-label="Account access mode"
@@ -566,7 +600,7 @@ export function SignInView({
                         cursor: 'pointer',
                       }}
                     >
-                      Create a student account
+                      Create an account
                     </button>
                   </p>
                 )}
@@ -576,7 +610,7 @@ export function SignInView({
             <>
               <div style={{ marginBottom: 16 }}>
                 <h2 className="gt-h2" style={{ fontSize: 28 }}>
-                  Create student account
+                  Create an account
                 </h2>
                 <p
                   style={{
@@ -586,11 +620,39 @@ export function SignInView({
                     lineHeight: 1.5,
                   }}
                 >
-                  Scan your university ID to fill your details, or enter them manually.
+                  {registrationRole === 'student'
+                    ? 'Scan your university ID or enter your details manually.'
+                    : 'Use your Supervisor access code to register.'}
                 </p>
               </div>
 
-              {onScanUniversityId && (
+              <div
+                role="radiogroup"
+                aria-label="Account type"
+                className="gt-segmented"
+                style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', marginBottom: 16 }}
+              >
+                {(['student', 'supervisor'] as const).map((role) => (
+                  <button
+                    key={role}
+                    type="button"
+                    role="radio"
+                    aria-checked={registrationRole === role}
+                    className="gt-segmented-btn"
+                    disabled={submitting || ocrBusy}
+                    onClick={() => {
+                      setRegistrationRole(role);
+                      setFieldError(null);
+                      setServerError(null);
+                      setOcrError(null);
+                    }}
+                  >
+                    {role === 'student' ? 'Student' : 'Supervisor'}
+                  </button>
+                ))}
+              </div>
+
+              {registrationRole === 'student' && onScanUniversityId && (
                 <div
                   style={{
                     marginBottom: 16,
@@ -675,20 +737,22 @@ export function SignInView({
                   />
                 </div>
 
-                <div>
-                  <label htmlFor="gt-reg-student-number" className="gt-field-label">
-                    Student ID (optional)
-                  </label>
-                  <input
-                    id="gt-reg-student-number"
-                    type="text"
-                    className="gt-input"
-                    placeholder="e.g., 2026-0419"
-                    value={regStudentNumber}
-                    onChange={(e) => setRegStudentNumber(e.target.value)}
-                    disabled={submitting}
-                  />
-                </div>
+                {registrationRole === 'student' && (
+                  <div>
+                    <label htmlFor="gt-reg-student-number" className="gt-field-label">
+                      Student ID (optional)
+                    </label>
+                    <input
+                      id="gt-reg-student-number"
+                      type="text"
+                      className="gt-input"
+                      placeholder="e.g., 2026-0419"
+                      value={regStudentNumber}
+                      onChange={(e) => setRegStudentNumber(e.target.value)}
+                      disabled={submitting}
+                    />
+                  </div>
+                )}
 
                 <div>
                   <label htmlFor="gt-reg-email" className="gt-field-label">
@@ -709,7 +773,9 @@ export function SignInView({
 
                 <div>
                   <label htmlFor="gt-reg-password" className="gt-field-label">
-                    Password (exactly 8 characters)
+                    {registrationRole === 'student'
+                      ? 'Password (8 characters)'
+                      : 'Supervisor password (15–128 characters)'}
                   </label>
                   <div style={{ display: 'flex', gap: 8 }}>
                     <input
@@ -718,7 +784,7 @@ export function SignInView({
                       autoComplete="new-password"
                       required
                       className="gt-input"
-                      placeholder="8-character password"
+                      placeholder={registrationRole === 'student' ? '8-character password' : 'Strong password'}
                       value={regPassword}
                       onChange={(e) => setRegPassword(e.target.value)}
                       disabled={submitting}
@@ -736,9 +802,30 @@ export function SignInView({
                     </button>
                   </div>
                   <div className="gt-helper-text" style={{ marginTop: 4 }}>
-                    Character count: <strong className="gt-tabular">{regPasswordCharacterCount}/8</strong>
+                    {registrationRole === 'student' ? (
+                      <>Character count: <strong className="gt-tabular">{regPasswordCharacterCount}/8</strong></>
+                    ) : (
+                      <>Use 15–128 characters.</>
+                    )}
                   </div>
                 </div>
+
+                {registrationRole === 'supervisor' && (
+                  <div>
+                    <label htmlFor="gt-supervisor-access-code" className="gt-field-label">
+                      Supervisor access code
+                    </label>
+                    <input
+                      id="gt-supervisor-access-code"
+                      type="password"
+                      autoComplete="off"
+                      className="gt-input"
+                      value={supervisorAccessCode}
+                      onChange={(event) => setSupervisorAccessCode(event.target.value)}
+                      disabled={submitting}
+                    />
+                  </div>
+                )}
 
                 {fieldError && (
                   <div role="alert" className="gt-alert-error">
@@ -758,7 +845,7 @@ export function SignInView({
                   disabled={submitting || ocrBusy}
                   style={{ width: '100%', height: 50, marginTop: 4 }}
                 >
-                  {submitting ? <GRingSpinner inverse label="Creating account..." /> : 'Create student account'}
+                  {submitting ? <GRingSpinner inverse label="Creating account..." /> : `Create ${registrationRole} account`}
                 </button>
               </form>
             </>

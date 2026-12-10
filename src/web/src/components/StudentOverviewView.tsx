@@ -291,7 +291,7 @@ export function StudentOverviewView({
           </div>
         </div>
         <p style={{ margin: 0, color: 'var(--gt-muted-ink)', fontSize: 15, lineHeight: 1.55 }}>
-          You are not part of a graduation project team yet. Create one below or share your account ID (<code style={{ fontSize: 13 }}>{user.id}</code>) with a team leader.
+          You are not part of a graduation project team yet. Create one or join with an invitation code from a team leader.
         </p>
 
         <form onSubmit={handleCreateTeam} style={{ display: 'grid', gap: 10 }}>
@@ -319,6 +319,11 @@ export function StudentOverviewView({
             </div>
           )}
         </form>
+        {onOpenTeam && (
+          <button type="button" className="gt-btn-outline" onClick={onOpenTeam}>
+            Join with invitation code
+          </button>
+        )}
       </div>
     );
   }

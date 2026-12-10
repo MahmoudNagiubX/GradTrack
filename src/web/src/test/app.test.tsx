@@ -269,6 +269,51 @@ describe('SignInView and role routing', () => {
     expect(JSON.parse(String(init?.body))).toMatchObject({ password: 'G7r!m2Qp' });
   });
 
+  it('registers a Supervisor with the backend access code and opens the supervisor workspace', async () => {
+    const user = userEvent.setup();
+    const registrationBodies: Array<Record<string, unknown>> = [];
+    const fetchMock = vi.fn<typeof fetch>(async (input, init) => {
+      const url = typeof input === 'string' ? input : input.toString();
+      if (url === '/auth/register/supervisor' && init?.method === 'POST') {
+        registrationBodies.push(JSON.parse(String(init.body)) as Record<string, unknown>);
+        return jsonResponse(SUPERVISOR_USER, 201);
+      }
+      if (url === '/auth/login' && init?.method === 'POST') {
+        return jsonResponse({ access_token: 'new-supervisor-jwt', expires_in: 3600 });
+      }
+      if (url === '/auth/me') return jsonResponse(SUPERVISOR_USER);
+      if (url === '/teams') return jsonResponse([]);
+      if (url === '/supervisor/teams/progress') return jsonResponse([]);
+      return jsonResponse({ detail: `Unhandled ${url}` }, 404);
+    });
+
+    render(<App apiClient={new GradTrackApiClient({ baseUrl: '', fetchImpl: fetchMock })} />);
+
+    await user.click(screen.getByRole('tab', { name: /create account/i }));
+    await user.click(screen.getByRole('radio', { name: /^supervisor$/i }));
+    expect(screen.getByRole('radio', { name: /^supervisor$/i })).toHaveAttribute('aria-checked', 'true');
+    expect(screen.queryByLabelText(/student id/i)).not.toBeInTheDocument();
+    await user.type(screen.getByLabelText(/full name/i), 'Dr. Hana Supervisor');
+    await user.type(screen.getByLabelText(/email address/i), 'hana.supervisor@example.edu');
+    await user.type(screen.getByLabelText(/supervisor password/i), 'Synthetic!Supervisor-2026');
+    await user.type(screen.getByLabelText(/supervisor access code/i), 'synthetic-shared-code');
+    await user.click(screen.getByRole('button', { name: /create supervisor account/i }));
+
+    expect(await screen.findByRole('heading', { name: /join a graduation team/i })).toBeInTheDocument();
+    expect(registrationBodies).toEqual([
+      {
+        email: 'hana.supervisor@example.edu',
+        display_name: 'Dr. Hana Supervisor',
+        password: 'Synthetic!Supervisor-2026',
+        access_code: 'synthetic-shared-code',
+      },
+    ]);
+    expect(fetchMock).toHaveBeenCalledWith(
+      '/auth/login',
+      expect.objectContaining({ method: 'POST' }),
+    );
+  });
+
   it('measures the login limit in Unicode code points like the API', async () => {
     const user = userEvent.setup();
     const password = '🔐'.repeat(65);
@@ -280,7 +325,9 @@ describe('SignInView and role routing', () => {
     render(<App apiClient={client} />);
 
     await user.type(screen.getByLabelText(/email address/i), 'sara@university.edu');
-    await user.type(screen.getByLabelText(/^password$/i), password);
+    fireEvent.change(screen.getByLabelText(/^password$/i), {
+      target: { value: password },
+    });
     await user.click(screen.getByRole('button', { name: /^sign in$/i }));
 
     await screen.findByRole('alert');
@@ -562,6 +609,7 @@ describe('SupervisorReviewView workflow', () => {
     const fetchMock = vi.fn<typeof fetch>(async (input, init) => {
       const url = typeof input === 'string' ? input : input.toString();
       if (url === '/auth/me') return jsonResponse(SUPERVISOR_USER);
+      if (url === '/teams') return jsonResponse([SAMPLE_TEAM]);
       if (url === '/supervisor/submissions/pending') return jsonResponse(queue);
       if (url === '/supervisor/teams/progress') return jsonResponse([SAMPLE_PROGRESS]);
       if (url.endsWith('/review') && init?.method === 'POST') {
@@ -586,6 +634,9 @@ describe('SupervisorReviewView workflow', () => {
 
     const client = new GradTrackApiClient({ baseUrl: '', fetchImpl: fetchMock });
     render(<App apiClient={client} />);
+
+    await screen.findByRole('heading', { name: /assigned teams/i });
+    await user.click(screen.getByRole('button', { name: /^open review queue$/i }));
 
     expect(
       await screen.findByRole('heading', { name: /submission review queue/i }),
@@ -625,6 +676,10 @@ describe('SupervisorReviewView workflow', () => {
     expect(
       screen.getByText(/no pending submissions waiting for review/i),
     ).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: /^profile$/i }));
+    expect(await screen.findByRole('heading', { name: /profile settings/i })).toBeInTheDocument();
+    expect(screen.queryByLabelText(/^student id$/i)).not.toBeInTheDocument();
   });
 
   it('delays blob URL revocation on supervisor deliverable download', async () => {
@@ -667,6 +722,7 @@ describe('SupervisorReviewView workflow', () => {
       const fetchMock = vi.fn<typeof fetch>(async (input) => {
         const url = typeof input === 'string' ? input : input.toString();
         if (url === '/auth/me') return jsonResponse(SUPERVISOR_USER);
+        if (url === '/teams') return jsonResponse([SAMPLE_TEAM]);
         if (url === '/supervisor/submissions/pending') {
           return jsonResponse([filePendingItem]);
         }
@@ -688,7 +744,11 @@ describe('SupervisorReviewView workflow', () => {
       });
 
       const client = new GradTrackApiClient({ baseUrl: '', fetchImpl: fetchMock });
+      const user = userEvent.setup();
       render(<App apiClient={client} />);
+
+      await screen.findByRole('heading', { name: /assigned teams/i });
+      await user.click(screen.getByRole('button', { name: /^open review queue$/i }));
 
       const downloadBtn = await screen.findByRole('button', {
         name: /download deliverable/i,
@@ -739,6 +799,7 @@ describe('SupervisorReviewView workflow', () => {
     const fetchMock = vi.fn<typeof fetch>(async (input, init) => {
       const url = typeof input === 'string' ? input : input.toString();
       if (url === '/auth/me') return jsonResponse(SUPERVISOR_USER);
+      if (url === '/teams') return jsonResponse([SAMPLE_TEAM]);
       if (url === '/supervisor/submissions/pending') {
         if (failQueueLoad) {
           return jsonResponse({ detail: 'Supervisor access required.' }, 403);
@@ -765,6 +826,9 @@ describe('SupervisorReviewView workflow', () => {
 
     const client = new GradTrackApiClient({ baseUrl: '', fetchImpl: fetchMock });
     render(<App apiClient={client} />);
+
+    await screen.findByRole('heading', { name: /assigned teams/i });
+    await user.click(screen.getByRole('button', { name: /^open review queue$/i }));
 
     expect(
       await screen.findByText(/supervisor access required\./i),
@@ -797,6 +861,8 @@ describe('SupervisorReviewView workflow', () => {
     try {
       writeSessionToken('supervisor-jwt');
       render(<App />);
+      await screen.findByRole('heading', { name: /assigned teams/i });
+      await user.click(screen.getByRole('button', { name: /^open review queue$/i }));
       expect(
         await screen.findByRole('heading', { name: /submission review queue/i }),
       ).toBeInTheDocument();

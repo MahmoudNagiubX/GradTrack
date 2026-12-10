@@ -268,19 +268,21 @@ export function ProfileView({
                   disabled={saving}
                 />
               </div>
-              <div>
-                <label htmlFor="gt-prof-student-number" className="gt-field-label">
-                  Student ID
-                </label>
-                <input
-                  id="gt-prof-student-number"
-                  type="text"
-                  className="gt-input"
-                  value={studentNumber}
-                  onChange={(e) => setStudentNumber(e.target.value)}
-                  disabled={saving}
-                />
-              </div>
+              {user.system_role === 'student' && (
+                <div>
+                  <label htmlFor="gt-prof-student-number" className="gt-field-label">
+                    Student ID
+                  </label>
+                  <input
+                    id="gt-prof-student-number"
+                    type="text"
+                    className="gt-input"
+                    value={studentNumber}
+                    onChange={(e) => setStudentNumber(e.target.value)}
+                    disabled={saving}
+                  />
+                </div>
+              )}
             </div>
 
             <div>
