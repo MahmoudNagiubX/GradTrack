@@ -42,16 +42,16 @@ Selected screens from the running web and mobile applications, using demonstrati
 ### Web application
 
 <p align="center">
-  <a href="docs/developer-tasks/evidence/phase-w/dashboard-desktop.png"><img src="docs/developer-tasks/evidence/phase-w/dashboard-desktop.png" alt="GradTrack student dashboard" width="48%" /></a>
-  <a href="docs/developer-tasks/evidence/phase-w/supervisor-review-desktop.png"><img src="docs/developer-tasks/evidence/phase-w/supervisor-review-desktop.png" alt="Supervisor submission review" width="48%" /></a>
+  <a href="docs/assets/web/auth-entry.png"><img src="docs/assets/web/auth-entry.png" alt="GradTrack sign-in and account creation screen" width="48%" /></a>
+  <a href="docs/assets/web/dashboard.png"><img src="docs/assets/web/dashboard.png" alt="GradTrack student dashboard" width="48%" /></a>
 </p>
-<p align="center"><em>Student overview · Supervisor review</em></p>
+<p align="center"><em>Sign-in · Student dashboard</em></p>
 
 <p align="center">
-  <a href="docs/assets/web/lifecycle.jpg"><img src="docs/assets/web/lifecycle.jpg" alt="Project milestone lifecycle" width="48%" /></a>
-  <a href="docs/assets/web/tasks.jpg"><img src="docs/assets/web/tasks.jpg" alt="Team task management" width="48%" /></a>
+  <a href="docs/assets/web/calendar.png"><img src="docs/assets/web/calendar.png" alt="GradTrack project calendar" width="48%" /></a>
+  <a href="docs/assets/web/focus.png"><img src="docs/assets/web/focus.png" alt="GradTrack focus timer and session history" width="48%" /></a>
 </p>
-<p align="center"><em>Project lifecycle · Task management</em></p>
+<p align="center"><em>Calendar · Focus timer</em></p>
 
 <!-- Optional additional web screenshots. Add the files, then uncomment this block.
 <p align="center">
