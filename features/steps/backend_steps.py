@@ -1,15 +1,16 @@
 """Gherkin steps that exercise GradTrack through its running HTTP API."""
 
 import json
+import os
 import uuid
 from datetime import UTC, datetime, timedelta
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
 from app.database import SessionLocal
-from app.models import SupervisorReview, User
+from app.models import SupervisorReview
 from behave import given, then, when
-from sqlalchemy import select, update
+from sqlalchemy import select
 
 
 def api(
@@ -89,12 +90,32 @@ def login(context, alias):
     return context.tokens[alias]
 
 
-def promote_test_account(account, role):
-    """Provision a synthetic role for scenario setup, never through public API."""
-    with SessionLocal.begin() as session:
-        session.execute(
-            update(User).where(User.email == account["email"]).values(system_role=role)
-        )
+def register_supervisor(context, alias):
+    access_code = os.environ.get("GRADTRACK_SUPERVISOR_ACCESS_CODE")
+    assert access_code, "Set a synthetic supervisor access code for acceptance"
+    identity = uuid.uuid4().hex
+    account = {
+        "email": f"{alias}-{identity}@example.com",
+        "password": "Synthetic!Supervisor-Passphrase-2026",
+        "display_name": f"Synthetic {alias.title()} {identity[:6]}",
+        "access_code": access_code,
+    }
+    result = api(
+        context,
+        "POST",
+        "/auth/register/supervisor",
+        payload=account,
+        expected=201,
+    )
+    context.accounts[alias] = {**account, "id": result["id"]}
+    return context.accounts[alias]
+
+
+def ensure_unassigned_supervisor(context):
+    """Register the second supervisor only in scenarios that need one."""
+    if "other-supervisor" not in context.accounts:
+        register_supervisor(context, "other-supervisor")
+        login(context, "other-supervisor")
 
 
 def create_student(context, alias="student"):
@@ -119,21 +140,22 @@ def create_team(context, *, owner="student"):
 def provision_review_team(context, *, due_at: datetime | None = None):
     create_student(context)
     create_team(context)
-    register_student(context, "coordinator")
-    register_student(context, "supervisor")
-    register_student(context, "other-supervisor")
-    promote_test_account(context.accounts["coordinator"], "coordinator")
-    promote_test_account(context.accounts["supervisor"], "supervisor")
-    promote_test_account(context.accounts["other-supervisor"], "supervisor")
-    login(context, "coordinator")
+    register_supervisor(context, "supervisor")
     login(context, "supervisor")
-    login(context, "other-supervisor")
+    invitation = api(
+        context,
+        "POST",
+        f"/teams/{context.team['id']}/invitations",
+        payload={"role": "supervisor"},
+        token=context.tokens["student"],
+        expected=201,
+    )
     api(
         context,
-        "PUT",
-        f"/teams/{context.team['id']}/supervisor",
-        payload={"supervisor_id": context.accounts["supervisor"]["id"]},
-        token=context.tokens["coordinator"],
+        "POST",
+        "/teams/invitations/redeem",
+        payload={"code": invitation["code"]},
+        token=context.tokens["supervisor"],
         expected=200,
     )
     if due_at is None:
@@ -238,14 +260,22 @@ def step_load_dashboard_data(context):
 def step_team_and_teammate(context):
     create_student(context, "student")
     create_team(context)
-    teammate = create_student(context, "teammate")
+    create_student(context, "teammate")
+    invitation = api(
+        context,
+        "POST",
+        f"/teams/{context.team['id']}/invitations",
+        payload={"role": "student"},
+        token=context.tokens["student"],
+        expected=201,
+    )
     api(
         context,
         "POST",
-        f"/teams/{context.team['id']}/members",
-        payload={"user_id": teammate["id"]},
-        token=context.tokens["student"],
-        expected=201,
+        "/teams/invitations/redeem",
+        payload={"code": invitation["code"]},
+        token=context.tokens["teammate"],
+        expected=200,
     )
 
 
@@ -447,6 +477,7 @@ def step_history_has_revision(context):
 
 @then("an unassigned supervisor cannot approve the submission")
 def step_unassigned_supervisor_denied(context):
+    ensure_unassigned_supervisor(context)
     response = api(
         context,
         "POST",
@@ -505,6 +536,7 @@ def step_approval_is_recorded_for_assigned_supervisor(context):
 
 @when("an unassigned supervisor attempts to approve the submission")
 def step_unassigned_supervisor_attempts_approval(context):
+    ensure_unassigned_supervisor(context)
     context.review = api(
         context,
         "POST",

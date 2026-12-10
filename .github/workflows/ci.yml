@@ -49,6 +49,7 @@ jobs:
     env:
       GRADTRACK_DATABASE_URL: postgresql+psycopg://gradtrack_test:gradtrack_test@localhost:5432/gradtrack_test
       GRADTRACK_AUTH_SECRET_KEY: synthetic-only-gradtrack-auth-test-key-32-bytes-minimum
+      GRADTRACK_SUPERVISOR_ACCESS_CODE: synthetic-ci-only-supervisor-access-code
       GRADTRACK_PRIVATE_UPLOAD_DIR: /tmp/gradtrack-acceptance-private
     defaults:
       run:

@@ -29,7 +29,7 @@ Nine stages. One team. One place.
 
 ## Overview
 
-GradTrack is a graduation project management platform that brings student teams, supervisors and programme coordinators into a shared workspace. It connects everyday collaboration with formal academic milestones, submissions and feedback, from team formation to final handover.
+GradTrack is a graduation project management platform that brings student teams and their assigned supervisors into a shared workspace. It connects everyday collaboration with formal academic milestones, submissions and feedback, from team formation to final handover. Student and Supervisor are the only public account types; a Team Leader is a student with team-level permissions.
 
 The React web application is the primary workspace, while the Flutter Android companion provides convenient access on mobile. Both use the same backend and database.
 

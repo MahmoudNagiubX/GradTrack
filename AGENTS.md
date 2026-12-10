@@ -249,7 +249,7 @@ Enforce approved business rules on the backend, not only in the UI.
 2. Only the team's currently assigned supervisor may approve that team's submission.
 3. Students cannot approve their own submissions or change their supervisor assignment.
 4. Team data, submissions, attachments, and files must be isolated from other teams.
-5. Users cannot self-grant supervisor, coordinator, or team-leader permissions through editable profile fields.
+5. Users cannot self-grant the Supervisor system role or Team Leader permission through editable profile fields.
 6. Every protected backend operation must verify the user's identity, role, team membership, and permission for that specific resource/action.
 
 When a task touches these rules, add tests for both allowed and forbidden actions. Include deadline boundary cases when relevant.

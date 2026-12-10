@@ -1,10 +1,10 @@
-# GradTrack Backend API and Setup Reference
+﻿# GradTrack Backend API and Setup Reference
 
 This document preserves the detailed backend setup, endpoint contracts, authorization rules, validation limits, database schema and test commands previously maintained in the root README. For a concise project overview and quick start, see [README.md](../README.md).
 
 ## Backend setup - Phases 0-9
 
-The FastAPI backend provides process and database health endpoints, a migration-managed PostgreSQL persistence foundation, manual student registration with Argon2id password hashing and short-lived JWT bearer access tokens, team creation and membership, supervisor assignment, team-scoped milestone and deadline APIs, and first-version file or HTTPS-link milestone submissions, supervisor reviews, feedback, approval, and returned-version revisions with immutable deadline snapshots.
+The FastAPI backend provides process and database health endpoints, migration-managed PostgreSQL persistence, Student and Supervisor registration with Argon2id password hashing and short-lived JWT bearer access tokens, team-scoped invitations and supervisor assignment, milestone and deadline APIs, and file or HTTPS-link submissions, supervisor reviews, feedback, approval, and revisions with immutable deadline snapshots.
 
 Use Python 3.12 or newer. From the repository root, create the backend virtual environment and move into the backend directory:
 
@@ -83,6 +83,7 @@ OpenAPI documentation is available at <http://127.0.0.1:8000/docs>. Authenticati
 | Endpoint | Purpose | Result |
 |---|---|---|
 | `POST /auth/register` | Register a student account with normalized email, validated display name, optional user-reviewed `student_number`, and password | Public account fields; the server always assigns the `student` role |
+| `POST /auth/register/supervisor` | Register a Supervisor with normalized email, display name, 15-128 character password, and backend access code | Public account fields; requires `GRADTRACK_SUPERVISOR_ACCESS_CODE`; disabled with `503` if unset, wrong code returns `403`, throttled attempts return `429` |
 | `POST /auth/login` | Verify email and password | A 15-minute `Bearer` access token |
 | `POST /auth/university-id/scan` | Optional unauthenticated multipart OCR suggestion using the `image` field | Suggested name and student number with field confidence; does not save profile fields |
 | `GET /auth/me` | Read the authenticated account | ID, email, display name, system role, and optional academic/profile details (`student_number`, `faculty`, `department`, `academic_level`, `bio`, `has_avatar`) |
@@ -101,38 +102,38 @@ sudo apt-get install tesseract-ocr tesseract-ocr-eng
 
 If the executable is not on `PATH`, set `GRADTRACK_TESSERACT_CMD` to its absolute path before starting the API. Tesseract normally discovers its installed English data automatically. If its installation uses a nonstandard location, set `GRADTRACK_TESSDATA_DIR` to the absolute `tessdata` directory containing `eng.traineddata`; see `.env.example`. Before each OCR call, GradTrack removes an inherited blank `TESSDATA_PREFIX`, while a configured `GRADTRACK_TESSDATA_DIR` explicitly overrides that prefix. A configured data directory without `eng.traineddata` returns HTTP 503 with manual-registration guidance. Manual registration remains usable if Tesseract or its English data is unavailable. The API reads process environment variables directly and does not load `.env` files itself. The committed OCR fixtures are fictional synthetic cards and can be checked from `src/backend` with `python -m pytest tests/test_university_id_ocr.py`. Owner-supplied real reference cards, if used locally, belong only in the ignored `src/backend/tests/fixtures/private/ecu_id/` folder and must not be committed or logged.
 
-Send the login token in `Authorization: Bearer <access_token>` when calling `/auth/me`. Password hashes and plaintext passwords are never included in response schemas. Unknown accounts and wrong passwords use the same generic login error. A disabled account cannot log in or use a previously issued token. The shared auth module also provides server-side system-role and team-membership/leader dependencies for protected routes; no public supervisor/coordinator provisioning or role-elevation endpoint exists. Privileged-role accounts are created only by synthetic database fixtures in tests.
+Send the login token in `Authorization: Bearer <access_token>` when calling `/auth/me`. Password hashes, plaintext passwords, and the supervisor access code are never included in response schemas or logs. The access code is configured only on the backend and compared in constant time. Supervisor registration is throttled to ten attempts per client per rolling 60 seconds; it counts accepted attempts too. Unknown accounts and wrong passwords use the same generic login error. Legacy Coordinator accounts remain stored unchanged but login returns `403` and their existing bearer tokens are rejected with `401` until an explicitly authorized manual migration is run. The migration script requires explicit confirmation, one account ID, and one or more team IDs; it invalidates old tokens and creates only the selected assignments. No automatic conversion or public Coordinator access remains.
 
-New registrations require exactly eight Unicode characters. A compact case-insensitive denylist rejects a small set of common eight-character passwords; it is not a comprehensive compromised-password database. Registration and login preserve password input exactly without trimming or truncating it. Login accepts 1–128 characters so existing accounts with longer passwords remain usable. Argon2id hashing is unchanged.
+New registrations require exactly eight Unicode characters. A compact case-insensitive denylist rejects a small set of common eight-character passwords; it is not a comprehensive compromised-password database. Registration and login preserve password input exactly without trimming or truncating it. Login accepts 1â€“128 characters so existing accounts with longer passwords remain usable. Argon2id hashing is unchanged.
 
-The eight-character registration limit is a Product Owner constraint and materially reduces password entropy compared with longer passphrases. Students should choose a unique password that they do not reuse elsewhere. Failed logins are throttled at 10 attempts per client IP per rolling 60 seconds and return HTTP 429 with `Retry-After`. This limiter is process-local; production deployments with multiple workers or instances must also apply a shared rate limit at the trusted reverse proxy or gateway. The API does not trust arbitrary `X-Forwarded-For` headers for this limit.
+The eight-character student registration limit is a Product Owner constraint and materially reduces password entropy compared with longer passphrases. Students should choose a unique password that they do not reuse elsewhere. Supervisor registration uses a 15-128 character password. Failed logins are throttled at 10 attempts per client IP per rolling 60 seconds and return HTTP 429 with `Retry-After`. These limiters are process-local; production deployments with multiple workers or instances must also apply a shared rate limit at the trusted reverse proxy or gateway. The API does not trust arbitrary `X-Forwarded-For` headers for these limits.
 
 ### Team and supervisor APIs
 
-Team data is restricted server-side. `GET /teams` lists only a student's member teams or a supervisor's currently assigned teams. A coordinator can list all pilot teams. `GET /teams/{team_id}` follows the same access rules; unauthorized team reads return `404` to avoid disclosing whether another team's ID exists.
+Team data is restricted server-side. `GET /teams` lists only a student's member teams or a Supervisor's currently assigned teams. `GET /teams/{team_id}` follows the same access rules; unauthorized team reads return `404` to avoid disclosing whether another team's ID exists.
 
 | Request | Permission | Behavior |
 |---|---|---|
 | `POST /teams` | Authenticated student | Creates a team and its first leader membership in one database transaction. |
-| `GET /teams` | Authenticated account | Lists only teams allowed by the caller's membership, assignment, or coordinator role. |
-| `GET /teams/{team_id}` | Member, currently assigned supervisor, or coordinator | Reads one authorized team and its member display names/roles. |
-| `POST /teams/{team_id}/members` | Student who is that team's leader | Adds an existing active student as a regular member; duplicate membership returns `409`. |
-| `PUT /teams/{team_id}/supervisor` | Authenticated Programme Coordinator | Assigns or reassigns the team's current supervisor. The selected account must be an active supervisor. |
-| `GET /teams/{team_id}/members/{user_id}/profile` | Member, currently assigned supervisor, or coordinator | Reads limited display profile of a team member (name, team role, academic attributes, avatar flag; email and student number suppressed). |
-| `GET /teams/{team_id}/members/{user_id}/avatar` | Member, currently assigned supervisor, or coordinator | Streams an authorized team member's avatar photo (`image/png` or `image/jpeg`). |
+| `GET /teams` | Authenticated Student or Supervisor | Lists only teams allowed by the caller's membership or current supervisor assignment. |
+| `GET /teams/{team_id}` | Member or currently assigned Supervisor | Reads one authorized team and its student member display names/roles. |
+| `POST /teams/{team_id}/invitations` | Student who is that team's leader | Creates a one-time invitation for `student` or `supervisor`; returns the code once, stores only its digest, and expires it after 30 days. A team with an assigned Supervisor cannot create another supervisor invitation. |
+| `POST /teams/invitations/redeem` | Authenticated account whose role matches the invitation | Redeems `{ "code": "..." }` once. A Student joins as a regular member; a Supervisor becomes the team's assigned Supervisor. Expired, used, invalid, or role-mismatched codes are rejected. |
+| `GET /teams/{team_id}/members/{user_id}/profile` | Member or currently assigned Supervisor | Reads limited display profile of a student team member (name, team role, academic attributes, avatar flag; email and student number suppressed). |
+| `GET /teams/{team_id}/members/{user_id}/avatar` | Member or currently assigned Supervisor | Streams an authorized team member's avatar photo (`image/png` or `image/jpeg`). |
 
-The current schema has no `Programme` entity or team-to-programme relationship. For the single-programme pilot, coordinator assignment and team visibility are temporarily global across teams. Add programme-specific coordinator scoping when the schema supports multiple programmes. Students, team leaders, and supervisors cannot assign or change supervisor assignments.
+Only a Student team leader can create invitations. Student and Supervisor codes are role-specific, single-use, and expire after 30 days. Only an invitation can establish membership or an assignment; there is no public direct member-add or supervisor-assignment endpoint. A team can have only one assigned Supervisor, and an invitation cannot replace an existing assignment.
 
 ### Milestone and deadline APIs
 
-Milestones belong to a team in the current single-programme MVP. Team members, the team's currently assigned supervisor, and a coordinator can read them. A coordinator or the currently assigned supervisor can create a milestone and change its deadline; students and team leaders cannot write milestones. A former supervisor loses access after reassignment. Coordinator visibility and writes are temporarily global because the current schema has no `Programme` entity; scope coordinator access when programme membership is introduced.
+Milestones belong to a team. Current team members and the currently assigned Supervisor can read them. Only the team's currently assigned Supervisor can create a milestone or change its deadline. Students, including team leaders, cannot write milestones. A former Supervisor loses access after assignment changes.
 
 | Request | Permission | Behavior |
 |---|---|---|
-| `GET /teams/{team_id}/milestones` | Team member, current supervisor, or coordinator | Returns an array ordered by UTC deadline and then milestone ID. An empty team returns `[]`; clients should show a friendly empty state. |
+| `GET /teams/{team_id}/milestones` | Team member or current Supervisor | Returns an array ordered by UTC deadline and then milestone ID. An empty team returns `[]`; clients should show a friendly empty state. |
 | `GET /teams/{team_id}/milestones/{milestone_id}` | Same team-scoped readers | Reads one milestone only through its owning team. Cross-team and mismatched IDs return `404`. |
-| `POST /teams/{team_id}/milestones` | Coordinator or currently assigned supervisor | Creates a team-owned milestone with a nonblank name, optional description, and offset-aware `due_at`. |
-| `PATCH /teams/{team_id}/milestones/{milestone_id}` | Coordinator or currently assigned supervisor | Changes only the deadline; the new value is saved and returned. Past deadlines are permitted. |
+| `POST /teams/{team_id}/milestones` | Currently assigned Supervisor | Creates a team-owned milestone with a nonblank name, optional description, and offset-aware `due_at`. |
+| `PATCH /teams/{team_id}/milestones/{milestone_id}` | Currently assigned Supervisor | Changes only the deadline; the new value is saved and returned. Past deadlines are permitted. |
 
 Example request bodies:
 
@@ -152,9 +153,9 @@ Example request bodies:
 
 `due_at` must include a timezone offset. The API stores and returns it in UTC. Each response includes a derived `deadline_status`: `scheduled` when more than seven days remain, `due_soon` when the deadline is in the next seven days or is exactly at the current instant, and `overdue` only after the deadline has passed. This planning state is not persisted and is separate from Phase 5A's submission lateness and review state.
 
-### Milestone submission APIs â€” Phase 5A
+### Milestone submission APIs Ã¢â‚¬â€ Phase 5A
 
-Only an active student who currently belongs to the milestone's team can create its first submission. A milestone can have one initial submission in this phase; a second attempt returns `409` and cannot replace the accepted version. Team members, the currently assigned supervisor, and a coordinator can list/read versions within their authorized team scope. Coordinator access is temporarily global for the single-programme pilot because the schema has no `Programme` entity. A former supervisor loses access after reassignment.
+Only an active student who currently belongs to the milestone's team can create its first submission. A milestone can have one initial submission in this phase; a second attempt returns `409` and cannot replace the accepted version. Team members and the currently assigned Supervisor can list/read versions within their team scope. A former Supervisor loses access after assignment changes.
 
 | Request | Permission | Behavior |
 |---|---|---|
@@ -209,7 +210,7 @@ Local private storage is approved for the single-server course-development/demo 
 
 ### Supervisor review and revision APIs - Phase 5B
 
-The review workflow uses the existing submission thread and private storage. The authenticated active supervisor currently assigned to a team may decide its latest pending version. A return requires 1-2000 characters of trimmed feedback; approval may include optional feedback. Students, team leaders, coordinators, other supervisors, and former supervisors cannot approve or return submissions. In this single-programme pilot, coordinators retain global read oversight but cannot write reviews.
+The review workflow uses the existing submission thread and private storage. The authenticated active Supervisor currently assigned to a team may decide its latest pending version. A return requires 1-2000 characters of trimmed feedback; approval may include optional feedback. Students, other Supervisors, and former Supervisors cannot approve or return submissions, and no account can access unrelated team data.
 
 | Request | Permission | Behavior |
 |---|---|---|
@@ -221,7 +222,7 @@ The review workflow uses the existing submission thread and private storage. The
 
 A pending version cannot be replaced. A returned version can receive one new link or file version, which returns the thread to `pending_review`; each version retains its own review status and feedback. Approval is final. Every version keeps its own submission timestamp, deadline snapshot, and late flag. Review and revision operations lock the submission thread before changing its state, and PostgreSQL prevents edits or deletion of review and version history. Existing secure download authorization applies to revised files as well.
 
-### Team Task Management APIs â€” Phase 6A
+### Team Task Management APIs Ã¢â‚¬â€ Phase 6A
 
 Phase 6A implements team-scoped task management, assignment, progress updates, one-level subtasks, checklists, and append-only audit activity.
 
@@ -231,7 +232,7 @@ Phase 6A implements team-scoped task management, assignment, progress updates, o
 | `GET /teams/{team_id}/tasks/{task_id}` | Current team viewer | Detailed task view including child subtasks and ordered checklist items. |
 | `POST /teams/{team_id}/tasks` | Active team leader | Creates and assigns task to an active student member of the same team; optional same-team milestone and 1-level parent task. |
 | `PATCH /teams/{team_id}/tasks/{task_id}` | Active team leader | Updates task metadata, priority, due date, estimated minutes, milestone, parent, or reassigns task. |
-| `PATCH /teams/{team_id}/tasks/{task_id}/status` | Assignee or team leader | Updates progress (`todo` â†” `in_progress` â†” `done`); marks completion timestamp/actor; reopening clears completion metadata. |
+| `PATCH /teams/{team_id}/tasks/{task_id}/status` | Assignee or team leader | Updates progress (`todo` Ã¢â€ â€ `in_progress` Ã¢â€ â€ `done`); marks completion timestamp/actor; reopening clears completion metadata. |
 | `GET /teams/{team_id}/tasks/{task_id}/activity` | Current team viewer | Chronological immutable audit history of task mutations. |
 | `POST /teams/{team_id}/tasks/{task_id}/checklist` | Active team leader | Adds a checklist item to a task. |
 | `PATCH /teams/{team_id}/tasks/{task_id}/checklist/{item_id}` | Assignee or team leader | Marks checklist item done/incomplete; leader may also edit text. |
@@ -256,14 +257,14 @@ Example status change payload:
 }
 ```
 
-### Team Task Collaboration APIs â€” Phase 6B
+### Team Task Collaboration APIs Ã¢â‚¬â€ Phase 6B
 
 Phase 6B introduces team-scoped task comments and validated private file/image attachments with authorized streaming downloads.
 
 | Request | Permission | Behavior |
 |---|---|---|
 | `GET /teams/{team_id}/tasks/{task_id}/comments` | Current team viewer | Lists chronological comments on a task with author attribution and UTC timestamps. |
-| `POST /teams/{team_id}/tasks/{task_id}/comments` | Active team student member | Posts an append-only comment (1â€“2000 chars trimmed); records `comment_added` activity. |
+| `POST /teams/{team_id}/tasks/{task_id}/comments` | Active team student member | Posts an append-only comment (1Ã¢â‚¬â€œ2000 chars trimmed); records `comment_added` activity. |
 | `GET /teams/{team_id}/tasks/{task_id}/attachments` | Current team viewer | Lists metadata for private attachments (original filename, size, media type, uploader). |
 | `POST /teams/{team_id}/tasks/{task_id}/attachments` | Active team student member | Uploads a validated private file or image (up to 20 MiB); records `attachment_uploaded` activity. |
 | `GET /teams/{team_id}/tasks/{task_id}/attachments/{attachment_id}/download` | Current team viewer | Private streaming download with `nosniff`, `no-store`, and RFC 5987 `Content-Disposition`. |
@@ -275,7 +276,7 @@ Example comment payload:
 }
 ```
 
-### Timeline / Calendar Data and Progress Dashboards â€” Phase 7A
+### Timeline / Calendar Data and Progress Dashboards Ã¢â‚¬â€ Phase 7A
 
 Phase 7A introduces unified timeline calendar data and derived progress summaries for student teams and assigned supervisors. All metrics are computed dynamically from existing tables without adding database tables or scheduled aggregation jobs.
 
@@ -365,7 +366,7 @@ Example team progress summary:
 }
 ```
 
-### In-App Deadline Reminders â€” Phase 7B
+### In-App Deadline Reminders Ã¢â‚¬â€ Phase 7B
 
 Phase 7B provides pull-based in-app deadline reminders and read receipts for active student team members. Reminder notifications are derived dynamically from existing tasks and milestones on-the-fly when the app opens or refreshes.
 
@@ -395,14 +396,14 @@ Example reminder payload:
 ]
 ```
 
-### Focus Sessions â€” Phase 8 / GT-34
+### Focus Sessions Ã¢â‚¬â€ Phase 8 / GT-34
 
 Focus sessions are personal records owned by the authenticated student. A session may be linked to a task only when the student is currently a member of that task's team. The API records lifecycle timestamps on the server in UTC, permits more than one running session per student, excludes paused intervals, and freezes the active duration when a session is finished. Durations are returned in seconds and integer microseconds.
 
 | Request | Permission | Behavior |
 |---|---|---|
 | `POST /focus-sessions` | Student | Starts a running session. Send `{}` or omit the body for an unlinked session; optionally send `{"task_id":"TASK_UUID"}`. |
-| `GET /focus-sessions?limit=50&offset=0` | Student | Returns only the caller's history, newest first, with current or final active duration. `limit` is 1â€“100. |
+| `GET /focus-sessions?limit=50&offset=0` | Student | Returns only the caller's history, newest first, with current or final active duration. `limit` is 1Ã¢â‚¬â€œ100. |
 | `GET /focus-sessions/{session_id}` | Owner | Reads one of the caller's sessions; another user's session returns 404. |
 | `POST /focus-sessions/{session_id}/pause` | Owner | Pauses a running session. |
 | `POST /focus-sessions/{session_id}/resume` | Owner | Resumes a paused session and excludes its pause interval. |
@@ -444,7 +445,7 @@ Example item request:
 }
 ```
 
-Expected and actual costs are per-unit decimal values. Each line total is `quantity Ã— unit cost`, rounded to two decimal places with half-up rounding; a missing cost contributes zero. Private uploads use `GRADTRACK_PRIVATE_UPLOAD_DIR`, existing file-type/content validation, and a 20 MiB file limit. Downloads require current team membership.
+Expected and actual costs are per-unit decimal values. Each line total is `quantity Ãƒâ€” unit cost`, rounded to two decimal places with half-up rounding; a missing cost contributes zero. Private uploads use `GRADTRACK_PRIVATE_UPLOAD_DIR`, existing file-type/content validation, and a 20 MiB file limit. Downloads require current team membership.
 
 ### Meeting notes, decisions and action items - GT-38
 
@@ -477,6 +478,7 @@ Configuration is read from environment variables. Defaults are safe for local de
 | `GRADTRACK_LOG_LEVEL` | `INFO` | `DEBUG`, `INFO`, `WARNING`, `ERROR`, `CRITICAL` |
 | `GRADTRACK_DATABASE_URL` | `postgresql+psycopg://gradtrack:gradtrack@127.0.0.1:5432/gradtrack_dev` | PostgreSQL URL using the Psycopg 3 driver |
 | `GRADTRACK_AUTH_SECRET_KEY` | No default | Required for authentication; at least 32 UTF-8 bytes |
+| `GRADTRACK_SUPERVISOR_ACCESS_CODE` | No default | Backend-only registration code for new Supervisor accounts; registration returns HTTP 503 when unset. Never include it in the frontend or logs. |
 | `GRADTRACK_PRIVATE_UPLOAD_DIR` | No default | Required for private file uploads/downloads; absolute path outside the repository and public roots |
 | `GRADTRACK_TESSERACT_CMD` | `tesseract` | Optional absolute path to the local Tesseract executable; install English (`eng`) data |
 | `GRADTRACK_TESSDATA_DIR` | Tesseract default | Optional absolute `tessdata` directory containing `eng.traineddata`; overrides inherited `TESSDATA_PREFIX` |
@@ -485,7 +487,7 @@ For example, in PowerShell set `$env:GRADTRACK_DEBUG = "true"` before starting U
 
 ### Phases 1-10 schema
 
-- `users` stores UUID keys, lowercase/trimmed unique email, password-hash storage, a nonempty display name, active state, and timezone-aware timestamps. Allowed system roles are `student`, `supervisor`, and `coordinator`.
+- `users` stores UUID keys, lowercase/trimmed unique email, password-hash storage, a nonempty display name, active state, and timezone-aware timestamps. Student and Supervisor are the only API-supported roles. The database retains the legacy `coordinator` value to preserve old rows; those accounts are blocked at authentication and authorization until manually migrated with explicit team assignments.
 - `teams` stores UUID keys and nonblank names. A team can be unassigned.
 - `team_memberships` references a user and team, permits `member` or `leader` as a team-scoped role, and prevents duplicate membership for the same user/team pair.
 - `supervisor_assignments` stores only the current assignment. Its team key allows at most one current supervisor; absence of a row means unassigned. Reassignment updates that row, and the domain function verifies that the referenced user has the supervisor system role. This phase does not keep assignment history.
@@ -496,7 +498,7 @@ For example, in PowerShell set `$env:GRADTRACK_DEBUG = "true"` before starting U
 - `tasks` stores team-owned tasks with trimmed title, optional description, status (`todo`, `in_progress`, `done`), priority (`low`, `medium`, `high`), creator, active student member assignee, last updater, completion actor and timestamp, optional UTC deadline, bounded estimated minutes, nullable same-team milestone link, and nullable one-level same-team parent task link.
 - `task_checklist_items` stores simple checklist items with task foreign key, nonblank item text, completion boolean, creator, completer, and server timestamps.
 - `task_activities` stores immutable chronological audit entries tracking creation, assignment/reassignment, status transitions/reopening, metadata updates, checklist additions/modifications, comment additions, and attachment uploads. A PostgreSQL trigger prevents mutation or deletion.
-- `task_comments` stores append-only comments posted by active team student members with trimmed content (1â€“2000 chars), author foreign key, and server UTC timestamps.
+- `task_comments` stores append-only comments posted by active team student members with trimmed content (1Ã¢â‚¬â€œ2000 chars), author foreign key, and server UTC timestamps.
 - `task_attachments` stores validated private file/image attachments with task foreign key, uploader foreign key, opaque 64-character storage key, original filename, bounded file size (<= 20 MiB), media type, and server UTC timestamps.
 - `notification_read_receipts` stores persistent read receipts for derived deadline reminders with user foreign key, deterministic reminder UUID, and UTC read timestamp with primary key `(user_id, reminder_id)`.
 - `focus_sessions` stores a student's private session, optional task association, UTC lifecycle timestamps, cumulative paused microseconds, and finalized active microseconds. Multiple sessions may be running concurrently; deleting a task clears the optional association without deleting history.

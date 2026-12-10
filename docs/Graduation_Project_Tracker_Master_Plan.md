@@ -850,3 +850,7 @@ When this file is supplied in a new conversation:
 - Kept human review, CI, secure handling, honest team contributions, and course evidence requirements mandatory.
 
 *End of master plan — v1.1. Future changes must be explicit and preserve scope history.*
+
+### Product Owner release clarification — 10 December 2026
+
+For the current release, the only public account types are **Student** and **Supervisor**. Team Leader remains a student team permission. Supervisor is the canonical name for the review responsibility previously called Coordinator; there is no separate Coordinator registration, dashboard, or navigation. Existing legacy Coordinator records are preserved but cannot authenticate or use privileged APIs until an explicitly authorized manual migration converts a selected account to Supervisor and assigns only the selected teams. No account is converted automatically.
