@@ -133,7 +133,7 @@ class SessionController extends ChangeNotifier {
           ? SessionPhase.welcome
           : SessionPhase.onboarding;
     }
-    if (!user.isStudent) {
+    if (!user.isSupportedAccount) {
       return SessionPhase.unsupportedRole;
     }
     if (_teams.isEmpty) {
@@ -190,7 +190,7 @@ class SessionController extends ChangeNotifier {
           );
           if (startEpoch != _authEpoch) return;
 
-          final teams = me.isStudent
+          final teams = me.isSupportedAccount
               ? await teamRepository.listTeams()
               : const <Team>[];
           if (startEpoch != _authEpoch) return;
@@ -292,7 +292,7 @@ class SessionController extends ChangeNotifier {
 
       final me = await authRepository.fetchMe();
       if (requestEpoch != _authEpoch) return;
-      final teams = me.isStudent
+      final teams = me.isSupportedAccount
           ? await teamRepository.listTeams()
           : const <Team>[];
       if (requestEpoch != _authEpoch) return;
@@ -336,7 +336,26 @@ class SessionController extends ChangeNotifier {
     await signIn(email: email, password: password);
   }
 
+  Future<void> registerSupervisor({
+    required String email,
+    required String displayName,
+    required String password,
+    required String accessCode,
+  }) async {
+    await authRepository.registerSupervisor(
+      email: email,
+      displayName: displayName,
+      password: password,
+      accessCode: accessCode,
+    );
+    _freshRegistrationCelebrationPending = false;
+    await signIn(email: email, password: password);
+  }
+
   Future<Team> createTeam(String name) async {
+    if (_currentUser?.isStudent != true) {
+      throw const ApiException(message: 'Only students can create a team.');
+    }
     final startEpoch = _authEpoch;
     final team = await teamRepository.createTeam(name);
     if (startEpoch != _authEpoch) return team;
@@ -357,7 +376,7 @@ class SessionController extends ChangeNotifier {
 
   Future<void> refreshTeams() async {
     final user = _currentUser;
-    if (user == null || !user.isStudent) return;
+    if (user == null || !user.isSupportedAccount) return;
     final startEpoch = _authEpoch;
     final teams = await teamRepository.listTeams();
     if (startEpoch != _authEpoch) return;
@@ -374,25 +393,39 @@ class SessionController extends ChangeNotifier {
     notifyListeners();
   }
 
+  Future<Team> redeemTeamInvitation(String code) async {
+    final user = _currentUser;
+    if (user == null || !user.isSupportedAccount) {
+      throw const ApiException(message: 'Sign in to join a team.');
+    }
+    final startEpoch = _authEpoch;
+    final joined = await teamRepository.redeemInvitation(code);
+    if (startEpoch != _authEpoch) return joined;
+    await refreshTeams();
+    if (startEpoch == _authEpoch) {
+      _selectedTeamId = joined.id;
+      _phase = _resolveAuthenticatedPhase();
+      notifyListeners();
+    }
+    return joined;
+  }
+
+  Future<TeamInvitation> createTeamInvitation(String role) async {
+    final team = selectedTeam;
+    if (team == null || !isCurrentUserTeamLeader) {
+      throw const ApiException(
+        message: 'Only the team leader can invite members.',
+      );
+    }
+    return teamRepository.createInvitation(teamId: team.id, role: role);
+  }
+
   void selectTeam(String teamId) {
     if (_selectedTeamId == teamId) return;
     if (_teams.any((t) => t.id == teamId)) {
       _selectedTeamId = teamId;
       notifyListeners();
     }
-  }
-
-  Future<TeamMember> addMemberToSelectedTeam(String userId) async {
-    final team = selectedTeam;
-    if (team == null) {
-      throw const ApiException(message: 'Select a team first.');
-    }
-    final member = await teamRepository.addTeamMember(
-      teamId: team.id,
-      userId: userId,
-    );
-    await refreshTeams();
-    return member;
   }
 
   Future<UserProfile> updateProfile(UserProfileUpdate update) async {

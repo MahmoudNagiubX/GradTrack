@@ -12,6 +12,7 @@ import 'ui/screens/main_shell_screen.dart';
 import 'ui/screens/onboarding_complete_screen.dart';
 import 'ui/screens/onboarding_screen.dart';
 import 'ui/screens/splash_screen.dart';
+import 'ui/screens/supervisor_workspace_screen.dart';
 import 'ui/screens/team_setup_screen.dart';
 import 'ui/screens/unsupported_role_screen.dart';
 import 'ui/screens/welcome_screen.dart';
@@ -129,7 +130,7 @@ class _GradTrackAppState extends State<GradTrackApp> {
               );
             case SessionPhase.needsTeam:
               if (_session.currentUser != null &&
-                  !_session.currentUser!.isStudent) {
+                  !_session.currentUser!.isSupportedAccount) {
                 screen = UnsupportedRoleScreen(
                   key: const ValueKey('phase_unsupported_role'),
                   session: _session,
@@ -142,7 +143,7 @@ class _GradTrackAppState extends State<GradTrackApp> {
               }
             case SessionPhase.onboardingComplete:
               final user = _session.currentUser;
-              if (user != null && !user.isStudent) {
+              if (user != null && !user.isSupportedAccount) {
                 screen = UnsupportedRoleScreen(
                   key: const ValueKey('phase_unsupported_role'),
                   session: _session,
@@ -169,9 +170,14 @@ class _GradTrackAppState extends State<GradTrackApp> {
                   key: const ValueKey('phase_auth'),
                   session: _session,
                 );
-              } else if (!user.isStudent) {
+              } else if (!user.isSupportedAccount) {
                 screen = UnsupportedRoleScreen(
                   key: const ValueKey('phase_unsupported_role'),
+                  session: _session,
+                );
+              } else if (user.isSupervisor) {
+                screen = SupervisorWorkspaceScreen(
+                  key: const ValueKey('phase_supervisor_ready'),
                   session: _session,
                 );
               } else {

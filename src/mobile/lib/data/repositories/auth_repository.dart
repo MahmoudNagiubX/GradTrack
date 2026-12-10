@@ -85,6 +85,26 @@ class AuthRepository {
     return UserProfile.fromJson(json as Map<String, dynamic>);
   }
 
+  Future<UserProfile> registerSupervisor({
+    required String email,
+    required String displayName,
+    required String password,
+    required String accessCode,
+  }) async {
+    final json = await _client.postJson(
+      '/auth/register/supervisor',
+      body: {
+        'email': email.trim().toLowerCase(),
+        'display_name': displayName.trim(),
+        'password': password,
+        'access_code': accessCode,
+      },
+      allowUnauthorizedCallback: false,
+      timeout: _coldStartTimeout,
+    );
+    return UserProfile.fromJson(json as Map<String, dynamic>);
+  }
+
   Future<AccessTokenResponse> login({
     required String email,
     required String password,

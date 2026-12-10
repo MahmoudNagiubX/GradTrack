@@ -13,6 +13,7 @@ import 'package:gradtrack_mobile/state/session_controller.dart';
 import 'package:gradtrack_mobile/state/workspace_controller.dart';
 import 'package:gradtrack_mobile/ui/screens/auth_screen.dart';
 import 'package:gradtrack_mobile/ui/screens/main_shell_screen.dart';
+import 'package:gradtrack_mobile/ui/screens/team_setup_screen.dart';
 import 'package:gradtrack_mobile/ui/screens/unsupported_role_screen.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -935,7 +936,7 @@ void main() {
 
   group('Non-student mobile route guard', () {
     testWidgets(
-      'Supervisor login renders explicit unsupported-role screen with working sign-out',
+      'Supervisor login opens the team invitation flow with working sign-out',
       (tester) async {
         tester.view.physicalSize = const Size(412, 915);
         tester.view.devicePixelRatio = 1.0;
@@ -980,19 +981,26 @@ void main() {
         await tester.tap(find.byKey(const Key('auth_submit_button')));
         await tester.pumpAndSettle();
 
-        expect(session.phase, SessionPhase.unsupportedRole);
-        expect(find.byType(UnsupportedRoleScreen), findsOneWidget);
+        expect(session.phase, SessionPhase.needsTeam);
+        expect(find.byType(TeamSetupScreen), findsOneWidget);
         expect(find.byType(MainShellScreen), findsNothing);
-        expect(find.text('Supervisor account'), findsOneWidget);
-        expect(find.text('Student workspace only on mobile'), findsOneWidget);
-        expect(find.text('Dr. Tariq Hassan'), findsOneWidget);
+        expect(find.text('Join an assigned team'), findsOneWidget);
+        expect(
+          find.byKey(const Key('team_invitation_code_field')),
+          findsOneWidget,
+        );
+        expect(
+          tester
+              .widget<TextField>(
+                find.byKey(const Key('team_invitation_code_field')),
+              )
+              .textCapitalization,
+          TextCapitalization.none,
+        );
+        expect(find.text('Create a team'), findsNothing);
+        expect(find.text('Join as Supervisor'), findsOneWidget);
 
-        await tester.ensureVisible(
-          find.byKey(const Key('unsupported_role_sign_out_button')),
-        );
-        await tester.tap(
-          find.byKey(const Key('unsupported_role_sign_out_button')),
-        );
+        await tester.tap(find.text('Sign out'));
         await tester.pumpAndSettle();
 
         expect(session.isAuthenticated, isFalse);
@@ -1003,7 +1011,7 @@ void main() {
     );
 
     testWidgets(
-      'Coordinator bootstrap renders explicit unsupported-role screen instead of student shell',
+      'Legacy Coordinator bootstrap stays outside both supported workspaces',
       (tester) async {
         tester.view.physicalSize = const Size(412, 915);
         tester.view.devicePixelRatio = 1.0;
@@ -1040,7 +1048,8 @@ void main() {
         expect(session.phase, SessionPhase.unsupportedRole);
         expect(find.byType(UnsupportedRoleScreen), findsOneWidget);
         expect(find.byType(MainShellScreen), findsNothing);
-        expect(find.text('Coordinator account'), findsOneWidget);
+        expect(find.text('Unsupported account'), findsOneWidget);
+        expect(find.textContaining('Coordinator'), findsNothing);
         expect(find.text('Dr. Mona Sami'), findsOneWidget);
       },
     );

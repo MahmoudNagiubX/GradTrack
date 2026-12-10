@@ -34,8 +34,10 @@ class _AuthScreenState extends State<AuthScreen> {
   final _nameController = TextEditingController();
   final _studentNumberController = TextEditingController();
   final _passwordController = TextEditingController();
+  final _supervisorAccessCodeController = TextEditingController();
 
   late bool _isRegister;
+  String _registrationRole = 'student';
   bool _obscurePassword = true;
   bool _isSubmitting = false;
   bool _isChangingServer = false;
@@ -69,6 +71,7 @@ class _AuthScreenState extends State<AuthScreen> {
     _nameController.dispose();
     _studentNumberController.dispose();
     _passwordController.dispose();
+    _supervisorAccessCodeController.dispose();
     super.dispose();
   }
 
@@ -147,8 +150,13 @@ class _AuthScreenState extends State<AuthScreen> {
     final raw = value ?? '';
     final characterCount = raw.runes.length;
     if (raw.isEmpty) return 'Enter your password.';
-    if (_isRegister && characterCount != 8) {
+    if (_isRegister && _registrationRole == 'student' && characterCount != 8) {
       return 'Use exactly 8 characters for a new account ($characterCount/8).';
+    }
+    if (_isRegister &&
+        _registrationRole == 'supervisor' &&
+        (characterCount < 15 || characterCount > 128)) {
+      return 'Supervisor password must contain 15 to 128 characters.';
     }
     if (characterCount > 128) {
       return 'Password must be 128 characters or fewer.';
@@ -170,12 +178,21 @@ class _AuthScreenState extends State<AuthScreen> {
     setState(() => _isSubmitting = true);
     try {
       if (_isRegister) {
-        await widget.session.register(
-          email: _emailController.text,
-          displayName: _nameController.text,
-          studentNumber: _studentNumberController.text,
-          password: _passwordController.text,
-        );
+        if (_registrationRole == 'supervisor') {
+          await widget.session.registerSupervisor(
+            email: _emailController.text,
+            displayName: _nameController.text,
+            password: _passwordController.text,
+            accessCode: _supervisorAccessCodeController.text,
+          );
+        } else {
+          await widget.session.register(
+            email: _emailController.text,
+            displayName: _nameController.text,
+            studentNumber: _studentNumberController.text,
+            password: _passwordController.text,
+          );
+        }
       } else {
         await widget.session.signIn(
           email: _emailController.text,
@@ -318,7 +335,7 @@ class _AuthScreenState extends State<AuthScreen> {
                       children: [
                         Text(
                           _isRegister
-                              ? 'STUDENT ACCOUNT'
+                              ? '${_registrationRole.toUpperCase()} ACCOUNT'
                               : 'GRADTRACK COMPANION',
                           style: GtTheme.body(
                             size: 12,
@@ -330,7 +347,9 @@ class _AuthScreenState extends State<AuthScreen> {
                         const SizedBox(height: 8),
                         Text(
                           _isRegister
-                              ? 'Create your student workspace.'
+                              ? _registrationRole == 'student'
+                                    ? 'Create your student account.'
+                                    : 'Create your supervisor account.'
                               : 'Welcome back.',
                           style: GtTheme.display(
                             size: 26,
@@ -357,64 +376,96 @@ class _AuthScreenState extends State<AuthScreen> {
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
                           if (_isRegister) ...[
-                            Container(
-                              key: const Key('auth_scan_id_card'),
-                              padding: const EdgeInsets.all(14),
-                              decoration: BoxDecoration(
-                                color: GtColors.softBlush,
-                                borderRadius: BorderRadius.circular(18),
-                                border: Border.all(color: GtColors.cardBorder),
-                              ),
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Row(
-                                    children: [
-                                      const Icon(
-                                        Icons.badge_outlined,
-                                        size: 20,
-                                        color: GtColors.burgundy,
-                                      ),
-                                      const SizedBox(width: 8),
-                                      Expanded(
-                                        child: Text(
-                                          'Optional university ID scan',
-                                          style: GtTheme.body(
-                                            size: 14,
-                                            weight: FontWeight.w700,
+                            Wrap(
+                              spacing: 8,
+                              children: [
+                                ChoiceChip(
+                                  key: const Key('register_student_role'),
+                                  label: const Text('Student'),
+                                  selected: _registrationRole == 'student',
+                                  onSelected: _isSubmitting
+                                      ? null
+                                      : (_) => setState(() {
+                                          _registrationRole = 'student';
+                                          _serverFieldErrors = const {};
+                                        }),
+                                ),
+                                ChoiceChip(
+                                  key: const Key('register_supervisor_role'),
+                                  label: const Text('Supervisor'),
+                                  selected: _registrationRole == 'supervisor',
+                                  onSelected: _isSubmitting
+                                      ? null
+                                      : (_) => setState(() {
+                                          _registrationRole = 'supervisor';
+                                          _serverFieldErrors = const {};
+                                        }),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 12),
+                            if (_registrationRole == 'student')
+                              Container(
+                                key: const Key('auth_scan_id_card'),
+                                padding: const EdgeInsets.all(14),
+                                decoration: BoxDecoration(
+                                  color: GtColors.softBlush,
+                                  borderRadius: BorderRadius.circular(18),
+                                  border: Border.all(
+                                    color: GtColors.cardBorder,
+                                  ),
+                                ),
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Row(
+                                      children: [
+                                        const Icon(
+                                          Icons.badge_outlined,
+                                          size: 20,
+                                          color: GtColors.burgundy,
+                                        ),
+                                        const SizedBox(width: 8),
+                                        Expanded(
+                                          child: Text(
+                                            'Optional university ID scan',
+                                            style: GtTheme.body(
+                                              size: 14,
+                                              weight: FontWeight.w700,
+                                            ),
                                           ),
                                         ),
+                                      ],
+                                    ),
+                                    const SizedBox(height: 4),
+                                    Text(
+                                      'English name and ID suggestions. Review before saving; image not stored.',
+                                      style: GtTheme.body(
+                                        size: 12,
+                                        color: GtColors.mutedInk,
                                       ),
-                                    ],
-                                  ),
-                                  const SizedBox(height: 4),
-                                  Text(
-                                    'English name and ID suggestions. Review before saving; image not stored.',
-                                    style: GtTheme.body(
-                                      size: 12,
-                                      color: GtColors.mutedInk,
                                     ),
-                                  ),
-                                  const SizedBox(height: 10),
-                                  OutlinedButton.icon(
-                                    key: const Key('auth_scan_id_button'),
-                                    onPressed: _isSubmitting
-                                        ? null
-                                        : _openIdScanHelper,
-                                    style: OutlinedButton.styleFrom(
-                                      backgroundColor: GtColors.surfaceWhite,
-                                      minimumSize: const Size(48, 44),
+                                    const SizedBox(height: 10),
+                                    OutlinedButton.icon(
+                                      key: const Key('auth_scan_id_button'),
+                                      onPressed: _isSubmitting
+                                          ? null
+                                          : _openIdScanHelper,
+                                      style: OutlinedButton.styleFrom(
+                                        backgroundColor: GtColors.surfaceWhite,
+                                        minimumSize: const Size(48, 44),
+                                      ),
+                                      icon: const Icon(
+                                        Icons.document_scanner_outlined,
+                                        size: 18,
+                                      ),
+                                      label: const Text('Scan university ID'),
                                     ),
-                                    icon: const Icon(
-                                      Icons.document_scanner_outlined,
-                                      size: 18,
-                                    ),
-                                    label: const Text('Scan university ID'),
-                                  ),
-                                ],
+                                  ],
+                                ),
                               ),
-                            ),
-                            if (_ocrAppliedBanner) ...[
+                            if (_registrationRole == 'student' &&
+                                _ocrAppliedBanner) ...[
                               const SizedBox(height: 12),
                               Container(
                                 key: const Key('auth_ocr_suggestion_banner'),
@@ -458,18 +509,40 @@ class _AuthScreenState extends State<AuthScreen> {
                                 hintText: 'Your full name',
                               ),
                             ),
-                            const SizedBox(height: 14),
-                            _FieldLabel('Student ID (optional)'),
-                            const SizedBox(height: 6),
-                            TextFormField(
-                              key: const Key('auth_student_number_field'),
-                              controller: _studentNumberController,
-                              textInputAction: TextInputAction.next,
-                              validator: _validateStudentNumber,
-                              decoration: const InputDecoration(
-                                hintText: 'University student ID',
+                            if (_registrationRole == 'student') ...[
+                              const SizedBox(height: 14),
+                              _FieldLabel('Student ID (optional)'),
+                              const SizedBox(height: 6),
+                              TextFormField(
+                                key: const Key('auth_student_number_field'),
+                                controller: _studentNumberController,
+                                textInputAction: TextInputAction.next,
+                                validator: _validateStudentNumber,
+                                decoration: const InputDecoration(
+                                  hintText: 'University student ID',
+                                ),
                               ),
-                            ),
+                            ],
+                            if (_registrationRole == 'supervisor') ...[
+                              const SizedBox(height: 14),
+                              _FieldLabel('Supervisor access code'),
+                              const SizedBox(height: 6),
+                              TextFormField(
+                                key: const Key(
+                                  'auth_supervisor_access_code_field',
+                                ),
+                                controller: _supervisorAccessCodeController,
+                                obscureText: true,
+                                textInputAction: TextInputAction.next,
+                                validator: (value) =>
+                                    value == null || value.trim().isEmpty
+                                    ? 'Enter the Supervisor access code.'
+                                    : null,
+                                decoration: const InputDecoration(
+                                  hintText: 'Access code',
+                                ),
+                              ),
+                            ],
                             const SizedBox(height: 14),
                           ],
                           _FieldLabel('University email'),
@@ -498,7 +571,9 @@ class _AuthScreenState extends State<AuthScreen> {
                             validator: _validatePassword,
                             decoration: InputDecoration(
                               hintText: _isRegister
-                                  ? 'Unique 8-character password'
+                                  ? _registrationRole == 'student'
+                                        ? '8-character password'
+                                        : '15–128 characters'
                                   : 'Your password',
                               suffixIcon: IconButton(
                                 tooltip: _obscurePassword

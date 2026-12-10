@@ -128,3 +128,52 @@ class SupervisorReview {
     );
   }
 }
+
+class PendingReviewSubmission {
+  const PendingReviewSubmission({
+    required this.id,
+    required this.teamId,
+    required this.teamName,
+    required this.milestoneId,
+    required this.milestoneName,
+    required this.versionNumber,
+    required this.submitterName,
+    required this.submittedAt,
+    required this.isLate,
+    required this.sourceType,
+    this.originalFilename,
+    this.fileSizeBytes,
+    this.url,
+  });
+
+  final String id;
+  final String teamId;
+  final String teamName;
+  final String milestoneId;
+  final String milestoneName;
+  final int versionNumber;
+  final String submitterName;
+  final DateTime submittedAt;
+  final bool isLate;
+  final String sourceType;
+  final String? originalFilename;
+  final int? fileSizeBytes;
+  final String? url;
+
+  factory PendingReviewSubmission.fromJson(Map<String, dynamic> json) =>
+      PendingReviewSubmission(
+        id: json['id'] as String,
+        teamId: json['team_id'] as String,
+        teamName: json['team_name'] as String,
+        milestoneId: json['milestone_id'] as String,
+        milestoneName: json['milestone_name'] as String,
+        versionNumber: (json['version_number'] as num).toInt(),
+        submitterName: json['submitter_name'] as String,
+        submittedAt: DateTime.parse(json['submitted_at'] as String).toUtc(),
+        isLate: json['is_late'] as bool,
+        sourceType: json['source_type'] as String,
+        originalFilename: json['original_filename'] as String?,
+        fileSizeBytes: (json['file_size_bytes'] as num?)?.toInt(),
+        url: json['url'] as String?,
+      );
+}

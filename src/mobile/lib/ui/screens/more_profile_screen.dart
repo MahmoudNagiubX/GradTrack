@@ -46,7 +46,7 @@ class _MoreProfileScreenState extends State<MoreProfileScreen> {
   Future<void> _addMemberDialog() async {
     await showDialog<void>(
       context: context,
-      builder: (_) => _AddMemberDialog(session: widget.session),
+      builder: (_) => _TeamInvitationDialog(session: widget.session),
     );
   }
 
@@ -134,7 +134,7 @@ class _MoreProfileScreenState extends State<MoreProfileScreen> {
                                 Icons.person_add_alt_1_rounded,
                                 size: 16,
                               ),
-                              label: const Text('Add'),
+                              label: const Text('Invite'),
                             ),
                         ],
                       ),
@@ -1201,53 +1201,41 @@ class _MenuCard extends StatelessWidget {
   }
 }
 
-class _AddMemberDialog extends StatefulWidget {
-  const _AddMemberDialog({required this.session});
+class _TeamInvitationDialog extends StatefulWidget {
+  const _TeamInvitationDialog({required this.session});
 
   final SessionController session;
 
   @override
-  State<_AddMemberDialog> createState() => _AddMemberDialogState();
+  State<_TeamInvitationDialog> createState() => _TeamInvitationDialogState();
 }
 
-class _AddMemberDialogState extends State<_AddMemberDialog> {
-  final _controller = TextEditingController();
-  String? _errorMsg;
+class _TeamInvitationDialogState extends State<_TeamInvitationDialog> {
   bool _busy = false;
+  String? _error;
+  String? _code;
+  String? _role;
+  DateTime? _expiresAt;
 
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
-
-  Future<void> _submit() async {
+  Future<void> _create(String role) async {
     if (_busy) return;
-    final raw = _controller.text.trim();
-    if (raw.isEmpty) {
-      setState(() => _errorMsg = 'Enter a student User ID.');
-      return;
-    }
     setState(() {
       _busy = true;
-      _errorMsg = null;
+      _error = null;
+      _code = null;
     });
     try {
-      await widget.session.addMemberToSelectedTeam(raw);
+      final invitation = await widget.session.createTeamInvitation(role);
       if (!mounted) return;
-      final messenger = ScaffoldMessenger.maybeOf(context);
-      Navigator.pop(context);
-      messenger
-        ?..hideCurrentSnackBar()
-        ..showSnackBar(const SnackBar(content: Text('Team member added.')));
-    } on ApiException catch (e) {
-      if (mounted) {
-        setState(() => _errorMsg = e.message);
-      }
+      setState(() {
+        _code = invitation.code;
+        _role = role;
+        _expiresAt = invitation.expiresAt;
+      });
+    } on ApiException catch (error) {
+      if (mounted) setState(() => _error = error.message);
     } finally {
-      if (mounted) {
-        setState(() => _busy = false);
-      }
+      if (mounted) setState(() => _busy = false);
     }
   }
 
@@ -1255,44 +1243,80 @@ class _AddMemberDialogState extends State<_AddMemberDialog> {
   Widget build(BuildContext context) {
     return AlertDialog(
       backgroundColor: GtColors.surfaceWhite,
-      title: const Text('Add team member'),
+      title: const Text('Invite to your team'),
       content: Column(
         mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Text(
-            'Paste your teammate’s Student User ID from their Profile or Team sheet.',
+            'Codes are single-use and expire after 30 days.',
             style: GtTheme.body(size: 13, color: GtColors.mutedInk),
           ),
-          const SizedBox(height: 12),
-          TextField(
-            controller: _controller,
-            enabled: !_busy,
-            textInputAction: TextInputAction.done,
-            onSubmitted: (_) => _submit(),
-            decoration: InputDecoration(
-              labelText: 'Student User ID',
-              errorText: _errorMsg,
-            ),
+          const SizedBox(height: 14),
+          OutlinedButton.icon(
+            onPressed: _busy ? null : () => _create('student'),
+            icon: const Icon(Icons.school_outlined),
+            label: const Text('Invite Student'),
           ),
+          OutlinedButton.icon(
+            onPressed: _busy ? null : () => _create('supervisor'),
+            icon: const Icon(Icons.supervisor_account_outlined),
+            label: const Text('Invite Supervisor'),
+          ),
+          if (_busy)
+            const Center(
+              child: Padding(
+                padding: EdgeInsets.all(8),
+                child: GtRingSpinner(size: 20, color: GtColors.burgundy),
+              ),
+            ),
+          if (_error != null)
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: Text(
+                _error!,
+                style: const TextStyle(color: GtColors.supportingRed),
+              ),
+            ),
+          if (_code != null) ...[
+            const SizedBox(height: 10),
+            Text(
+              '${_role == 'student' ? 'Student' : 'Supervisor'} invitation',
+              style: GtTheme.body(size: 13, weight: FontWeight.w700),
+            ),
+            const SizedBox(height: 6),
+            SelectableText(
+              _code!,
+              style: GtTheme.body(
+                size: 14,
+                weight: FontWeight.w700,
+                tabular: true,
+              ),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              'Expires ${_expiresAt!.toLocal().toString().split('.').first}',
+              style: GtTheme.body(size: 12, color: GtColors.mutedInk),
+            ),
+            TextButton.icon(
+              onPressed: () async {
+                final messenger = ScaffoldMessenger.of(context);
+                await Clipboard.setData(ClipboardData(text: _code!));
+                if (!mounted) return;
+                messenger.showSnackBar(
+                  const SnackBar(content: Text('Invitation code copied.')),
+                );
+              },
+              icon: const Icon(Icons.copy_rounded),
+              label: const Text('Copy code'),
+            ),
+          ],
         ],
       ),
       actions: [
         TextButton(
           onPressed: _busy ? null : () => Navigator.pop(context),
-          child: const Text('Cancel'),
-        ),
-        FilledButton(
-          onPressed: _busy ? null : _submit,
-          child: _busy
-              ? const Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    GtRingSpinner(size: 16, color: GtColors.surfaceWhite),
-                    SizedBox(width: 8),
-                    Text('Adding…'),
-                  ],
-                )
-              : const Text('Add'),
+          child: const Text('Close'),
         ),
       ],
     );

@@ -28,6 +28,66 @@ class MilestoneRepository {
     return Milestone.fromJson(json as Map<String, dynamic>);
   }
 
+  Future<Milestone> createMilestone({
+    required String teamId,
+    required String name,
+    required DateTime dueAt,
+    String? description,
+  }) async {
+    final json = await _client.postJson(
+      '/teams/$teamId/milestones',
+      body: {
+        'name': name.trim(),
+        'description': description?.trim().isEmpty == true
+            ? null
+            : description?.trim(),
+        'due_at': dueAt.toUtc().toIso8601String(),
+      },
+    );
+    return Milestone.fromJson(json as Map<String, dynamic>);
+  }
+
+  Future<Milestone> updateMilestoneDeadline({
+    required String teamId,
+    required String milestoneId,
+    required DateTime dueAt,
+  }) async {
+    final json = await _client.patchJson(
+      '/teams/$teamId/milestones/$milestoneId',
+      body: {'due_at': dueAt.toUtc().toIso8601String()},
+    );
+    return Milestone.fromJson(json as Map<String, dynamic>);
+  }
+
+  Future<List<PendingReviewSubmission>> listPendingReviews() async {
+    final json = await _client.getJson('/supervisor/submissions/pending');
+    final list = json as List<dynamic>;
+    return list
+        .map(
+          (entry) =>
+              PendingReviewSubmission.fromJson(entry as Map<String, dynamic>),
+        )
+        .toList();
+  }
+
+  Future<SupervisorReview> reviewSubmission({
+    required String teamId,
+    required String milestoneId,
+    required String versionId,
+    required String decision,
+    String? feedback,
+  }) async {
+    final json = await _client.postJson(
+      '/teams/$teamId/milestones/$milestoneId/submissions/$versionId/review',
+      body: {
+        'decision': decision,
+        if (feedback != null && feedback.trim().isNotEmpty)
+          'feedback': feedback.trim(),
+      },
+    );
+    return SupervisorReview.fromJson(json as Map<String, dynamic>);
+  }
+
   Future<List<SubmissionVersion>> listSubmissions({
     required String teamId,
     required String milestoneId,

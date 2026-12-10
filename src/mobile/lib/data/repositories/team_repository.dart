@@ -17,20 +17,28 @@ class TeamRepository {
     return Team.fromJson(json as Map<String, dynamic>);
   }
 
-  Future<Team> getTeam(String teamId) async {
-    final json = await _client.getJson('/teams/$teamId');
+  Future<Team> redeemInvitation(String code) async {
+    final json = await _client.postJson(
+      '/teams/invitations/redeem',
+      body: {'code': code.trim()},
+    );
     return Team.fromJson(json as Map<String, dynamic>);
   }
 
-  Future<TeamMember> addTeamMember({
+  Future<TeamInvitation> createInvitation({
     required String teamId,
-    required String userId,
+    required String role,
   }) async {
     final json = await _client.postJson(
-      '/teams/$teamId/members',
-      body: {'user_id': userId.trim()},
+      '/teams/$teamId/invitations',
+      body: {'role': role},
     );
-    return TeamMember.fromJson(json as Map<String, dynamic>);
+    return TeamInvitation.fromJson(json as Map<String, dynamic>);
+  }
+
+  Future<Team> getTeam(String teamId) async {
+    final json = await _client.getJson('/teams/$teamId');
+    return Team.fromJson(json as Map<String, dynamic>);
   }
 
   Future<TeamMemberProfile> getMemberProfile({
@@ -42,4 +50,25 @@ class TeamRepository {
     );
     return TeamMemberProfile.fromJson(json as Map<String, dynamic>);
   }
+}
+
+class TeamInvitation {
+  const TeamInvitation({
+    required this.code,
+    required this.teamId,
+    required this.role,
+    required this.expiresAt,
+  });
+
+  final String code;
+  final String teamId;
+  final String role;
+  final DateTime expiresAt;
+
+  factory TeamInvitation.fromJson(Map<String, dynamic> json) => TeamInvitation(
+    code: json['code'] as String,
+    teamId: json['team_id'] as String,
+    role: json['role'] as String,
+    expiresAt: DateTime.parse(json['expires_at'] as String).toUtc(),
+  );
 }

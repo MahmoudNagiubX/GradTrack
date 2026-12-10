@@ -559,7 +559,7 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(find.byType(AuthScreen), findsOneWidget);
-        expect(find.text('Create your student workspace.'), findsOneWidget);
+        expect(find.text('Create your student account.'), findsOneWidget);
         expect(find.byKey(const Key('auth_scan_id_button')), findsOneWidget);
         expect(
           tester
@@ -595,7 +595,7 @@ void main() {
               )
               .decoration
               ?.hintText,
-          'Unique 8-character password',
+          '8-character password',
         );
         expect(
           find.text('Use your university email and an 8-character password.'),

@@ -225,16 +225,17 @@ class _M1FakeBackend {
         return http.Response(_userJson(), 200);
       }
 
-      if (path == '/teams/team-1/members' && request.method == 'POST') {
+      if (path == '/teams/team-1/invitations' && request.method == 'POST') {
         final body = jsonDecode(request.body) as Map<String, dynamic>;
-        final member = <String, dynamic>{
-          'user_id': body['user_id'] as String,
-          'display_name': 'Ali Hassan',
-          'role': 'member',
-          'has_avatar': false,
-        };
-        extraMembers.add(member);
-        return http.Response(jsonEncode(member), 201);
+        return http.Response(
+          jsonEncode({
+            'code': 'SYNTHETIC-INVITE-CODE',
+            'team_id': 'team-1',
+            'role': body['role'],
+            'expires_at': '2027-01-08T10:00:00Z',
+          }),
+          201,
+        );
       }
 
       if (path == '/teams') {
@@ -612,9 +613,9 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(find.byType(GtEmptyIllustration), findsOneWidget);
-        expect(find.text('Set up your graduation team'), findsOneWidget);
+        expect(find.text('Set up your team'), findsOneWidget);
         expect(find.text('Create a new team'), findsOneWidget);
-        expect(find.text('Joining an existing team?'), findsOneWidget);
+        expect(find.text('Join a team'), findsOneWidget);
         expect(find.textContaining('UUID'), findsNothing);
       },
     );
@@ -1253,27 +1254,22 @@ void main() {
         expect(find.byType(GtScreenTrackBackdrop), findsOneWidget);
         expect(find.text('Alerts'), findsOneWidget);
 
-        // Team sheet -> Add member validation & server add.
+        // Team sheet -> create a single-use role-specific invitation.
         await tester.tap(find.byKey(const Key('more_tile_team')));
         await tester.pumpAndSettle();
         expect(find.text('Supervisor assigned'), findsOneWidget);
 
         await tester.tap(find.byKey(const Key('team_sheet_add_member_button')));
         await tester.pumpAndSettle();
-        await tester.tap(find.text('Add').last);
+        await tester.tap(find.text('Invite Student'));
         await tester.pumpAndSettle();
-        expect(find.text('Enter a student User ID.'), findsOneWidget);
-
-        await tester.enterText(
-          find.widgetWithText(TextField, 'Student User ID'),
-          'u-ali',
-        );
-        await tester.tap(find.text('Add').last);
-        await tester.pumpAndSettle();
-        expect(find.text('Ali Hassan'), findsOneWidget);
-        expect(find.text('Team member added.'), findsOneWidget);
+        expect(find.text('SYNTHETIC-INVITE-CODE'), findsOneWidget);
+        expect(find.text('Invite Supervisor'), findsOneWidget);
 
         Navigator.of(tester.element(find.text('Team · Team Helios'))).pop();
+        await tester.pumpAndSettle();
+        Navigator.of(tester.element(find.textContaining('Team Helios').first))
+            .pop();
         await tester.pumpAndSettle();
 
         // API server bottom sheet -> validation, Test /health, and Save.

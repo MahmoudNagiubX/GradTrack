@@ -45,7 +45,7 @@ class UserProfile {
 
   bool get isStudent => systemRole == 'student';
   bool get isSupervisor => systemRole == 'supervisor';
-  bool get isCoordinator => systemRole == 'coordinator';
+  bool get isSupportedAccount => isStudent || isSupervisor;
 
   String get firstName {
     final trimmed = displayName.trim();

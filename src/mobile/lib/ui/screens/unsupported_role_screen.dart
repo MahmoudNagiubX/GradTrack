@@ -8,8 +8,7 @@ import '../widgets/gt_illustrations.dart';
 import '../widgets/gt_logo.dart';
 import '../widgets/gt_states.dart';
 
-/// Explicit unsupported-role screen shown when a non-student account
-/// (such as supervisor or coordinator) signs into the student mobile companion.
+/// Fallback for an account role this application does not recognize.
 class UnsupportedRoleScreen extends StatelessWidget {
   const UnsupportedRoleScreen({super.key, required this.session});
 
@@ -17,12 +16,8 @@ class UnsupportedRoleScreen extends StatelessWidget {
 
   String _roleLabel(String? role) {
     switch (role) {
-      case 'supervisor':
-        return 'Supervisor account';
-      case 'coordinator':
-        return 'Coordinator account';
       default:
-        return 'Non-student account';
+        return 'Unsupported account';
     }
   }
 
@@ -88,12 +83,12 @@ class UnsupportedRoleScreen extends StatelessWidget {
                           ),
                           const SizedBox(height: 8),
                           Text(
-                            'Student workspace only on mobile',
+                            'This account cannot continue',
                             style: GtTheme.display(size: 26, height: 1.15),
                           ),
                           const SizedBox(height: 10),
                           Text(
-                            'GradTrack Mobile is for students. Supervisor reviews and coordinator tools live on GradTrack Web.',
+                            'Sign in with a Student or Supervisor account to continue.',
                             style: GtTheme.body(
                               size: 15,
                               color: GtColors.mutedInk,
