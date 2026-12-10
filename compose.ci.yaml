@@ -7,6 +7,7 @@ services:
     environment:
       GRADTRACK_DATABASE_URL: "postgresql+psycopg://${POSTGRES_USER:-gradtrack}:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}@db:5432/${POSTGRES_DB:-gradtrack}"
       GRADTRACK_AUTH_SECRET_KEY: ${GRADTRACK_AUTH_SECRET_KEY:?Set GRADTRACK_AUTH_SECRET_KEY in .env}
+      GRADTRACK_SUPERVISOR_ACCESS_CODE: ${GRADTRACK_SUPERVISOR_ACCESS_CODE:-}
       GRADTRACK_ACCEPTANCE_API_URL: http://web:8080/api
       GRADTRACK_PRIVATE_UPLOAD_DIR: /tmp/gradtrack-acceptance-private
       PYTHONPATH: /workspace/src/backend

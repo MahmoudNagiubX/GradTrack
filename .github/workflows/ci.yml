@@ -228,6 +228,7 @@ jobs:
       POSTGRES_USER: gradtrack_ci
       POSTGRES_PASSWORD: ci-only-not-a-secret
       GRADTRACK_AUTH_SECRET_KEY: synthetic-only-ci-auth-key-with-at-least-32-bytes
+      GRADTRACK_SUPERVISOR_ACCESS_CODE: synthetic-ci-only-supervisor-access-code
       GRADTRACK_DEBUG: "false"
       GRADTRACK_LOG_LEVEL: WARNING
       GRADTRACK_WEB_BIND_ADDRESS: 127.0.0.1
