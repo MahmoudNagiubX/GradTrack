@@ -45,6 +45,9 @@ class User(Base):
             "length(password_hash) > 0", name="ck_users_password_hash_nonempty"
         ),
         CheckConstraint(
+            "auth_token_version >= 0", name="ck_users_auth_token_version_nonnegative"
+        ),
+        CheckConstraint(
             "system_role IN ('student', 'supervisor', 'coordinator')",
             name="ck_users_system_role",
         ),
@@ -66,6 +69,9 @@ class User(Base):
     display_name: Mapped[str] = mapped_column(Text, nullable=False)
     system_role: Mapped[str] = mapped_column(
         String(32), nullable=False, default="student", server_default="student"
+    )
+    auth_token_version: Mapped[int] = mapped_column(
+        Integer, nullable=False, default=0, server_default="0"
     )
     is_active: Mapped[bool] = mapped_column(
         Boolean, nullable=False, default=True, server_default=text("true")
@@ -171,6 +177,55 @@ class SupervisorAssignment(Base):
         nullable=False,
         server_default=func.now(),
         onupdate=func.now(),
+    )
+
+
+class TeamInvitation(Base):
+    """One-time, role-scoped invitation code for a single team."""
+
+    __tablename__ = "team_invitations"
+    __table_args__ = (
+        UniqueConstraint("token_digest", name="uq_team_invitations_token_digest"),
+        CheckConstraint(
+            "role IN ('student', 'supervisor')", name="ck_team_invitations_role"
+        ),
+        CheckConstraint(
+            "length(token_digest) = 64", name="ck_team_invitations_digest_length"
+        ),
+        CheckConstraint(
+            "expires_at > created_at", name="ck_team_invitations_expiry_after_creation"
+        ),
+        Index("ix_team_invitations_team_role_expiry", "team_id", "role", "expires_at"),
+    )
+
+    id: Mapped[UUID] = mapped_column(
+        Uuid(as_uuid=True), primary_key=True, default=uuid4
+    )
+    team_id: Mapped[UUID] = mapped_column(
+        Uuid(as_uuid=True),
+        ForeignKey("teams.id", name="fk_team_invitations_team", ondelete="CASCADE"),
+        nullable=False,
+    )
+    created_by: Mapped[UUID] = mapped_column(
+        Uuid(as_uuid=True),
+        ForeignKey("users.id", name="fk_team_invitations_created_by"),
+        nullable=False,
+    )
+    role: Mapped[str] = mapped_column(String(16), nullable=False)
+    token_digest: Mapped[str] = mapped_column(String(64), nullable=False)
+    expires_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False
+    )
+    redeemed_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    redeemed_by: Mapped[UUID | None] = mapped_column(
+        Uuid(as_uuid=True),
+        ForeignKey("users.id", name="fk_team_invitations_redeemed_by"),
+        nullable=True,
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
     )
 
 

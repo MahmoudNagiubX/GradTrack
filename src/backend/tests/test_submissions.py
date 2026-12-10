@@ -92,14 +92,15 @@ def committed_submission_scenario(postgres_engine: Engine):
     """Provide committed rows for independent concurrent request sessions."""
     with SessionLocal() as session:
         student = _new_user(session)
-        coordinator = _new_user(session, "coordinator")
+        supervisor = _new_user(session, "supervisor")
         team = _new_team(session, student)
+        assign_supervisor(session, team.id, supervisor.id)
         milestone = _new_milestone(session, team, datetime(2026, 12, 1, 15, tzinfo=UTC))
         session.commit()
         student_id = student.id
-        coordinator_id = coordinator.id
+        supervisor_id = supervisor.id
         team_id, milestone_id = team.id, milestone.id
-        scenario = (student, coordinator, team, milestone)
+        scenario = (student, supervisor, team, milestone)
 
     try:
         yield scenario
@@ -130,13 +131,17 @@ def committed_submission_scenario(postgres_engine: Engine):
                     {"id": team_id},
                 )
                 connection.execute(
+                    text("DELETE FROM supervisor_assignments WHERE team_id = :id"),
+                    {"id": team_id},
+                )
+                connection.execute(
                     text("DELETE FROM teams WHERE id = :id"), {"id": team_id}
                 )
                 connection.execute(
                     text("DELETE FROM users WHERE id = :id"), {"id": student_id}
                 )
                 connection.execute(
-                    text("DELETE FROM users WHERE id = :id"), {"id": coordinator_id}
+                    text("DELETE FROM users WHERE id = :id"), {"id": supervisor_id}
                 )
             finally:
                 connection.exec_driver_sql(
@@ -180,8 +185,9 @@ def test_link_submission_snapshots_deadline_and_is_immutable_after_edit(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     student = _new_user(db_session)
-    coordinator = _new_user(db_session, "coordinator")
+    supervisor = _new_user(db_session, "supervisor")
     team = _new_team(db_session, student)
+    assign_supervisor(db_session, team.id, supervisor.id)
     submitted_at = datetime(2026, 12, 1, 15, tzinfo=UTC)
     milestone = _new_milestone(db_session, team, submitted_at)
     monkeypatch.setattr(submissions, "_now_utc", lambda: submitted_at)
@@ -218,7 +224,7 @@ def test_link_submission_snapshots_deadline_and_is_immutable_after_edit(
     updated = api_client.patch(
         f"/teams/{team.id}/milestones/{milestone.id}",
         json={"due_at": changed_deadline},
-        headers=_headers(coordinator),
+        headers=_headers(supervisor),
     )
     assert updated.status_code == 200
 
@@ -340,7 +346,7 @@ def test_only_active_team_students_can_submit_and_cross_team_reads_are_hidden(
     coordinator_submit = _new_link(api_client, team, milestone, coordinator)
     supervisor_submit = _new_link(api_client, team, milestone, supervisor)
     assert outside_submit.status_code == 404
-    assert coordinator_submit.status_code == 403
+    assert coordinator_submit.status_code == 401
     assert supervisor_submit.status_code == 403
     outside_file = api_client.post(
         f"{_submissions_path(team, milestone)}/file",
@@ -371,7 +377,6 @@ def test_private_pdf_upload_and_authorized_attachment_download(
     outsider = _new_user(db_session)
     supervisor = _new_user(db_session, "supervisor")
     unrelated_supervisor = _new_user(db_session, "supervisor")
-    coordinator = _new_user(db_session, "coordinator")
     team = _new_team(db_session, student)
     other_team = _new_team(db_session, outsider, "Synthetic Other Team")
     db_session.add(TeamMembership(team_id=team.id, user_id=member.id, role="member"))
@@ -409,10 +414,12 @@ def test_private_pdf_upload_and_authorized_attachment_download(
     assert "attachment" in download.headers["content-disposition"]
     assert "Synthetic-SRS.pdf" in download.headers["content-disposition"]
 
-    for authorized_reader in (member, supervisor, coordinator):
+    for authorized_reader in (member, supervisor):
         assert (
             api_client.get(path, headers=_headers(authorized_reader)).status_code == 200
         )
+    legacy_reader = _new_user(db_session, "coordinator")
+    assert api_client.get(path, headers=_headers(legacy_reader)).status_code == 401
     assert api_client.get(path).status_code == 401
     for unauthorized_reader in (outsider, unrelated_supervisor):
         assert (
@@ -435,7 +442,6 @@ def test_current_supervisor_access_is_revoked_after_reassignment(
     tmp_path: Path,
 ) -> None:
     student = _new_user(db_session)
-    coordinator = _new_user(db_session, "coordinator")
     previous_supervisor = _new_user(db_session, "supervisor")
     current_supervisor = _new_user(db_session, "supervisor")
     team = _new_team(db_session, student)
@@ -456,13 +462,8 @@ def test_current_supervisor_access_is_revoked_after_reassignment(
         == 200
     )
 
-    reassigned = api_client.put(
-        f"/teams/{team.id}/supervisor",
-        json={"supervisor_id": str(current_supervisor.id)},
-        headers=_headers(coordinator),
-    )
-
-    assert reassigned.status_code == 200
+    assign_supervisor(db_session, team.id, current_supervisor.id)
+    db_session.commit()
     assert (
         api_client.get(download_path, headers=_headers(previous_supervisor)).status_code
         == 404
@@ -800,7 +801,7 @@ def test_concurrent_first_submissions_create_exactly_one_version(
     committed_submission_scenario: tuple[User, User, Team, Milestone],
     postgres_engine: Engine,
 ) -> None:
-    student, _coordinator, team, milestone = committed_submission_scenario
+    student, _supervisor, team, milestone = committed_submission_scenario
     path = f"{_submissions_path(team, milestone)}/link"
     headers = _headers(student)
 
@@ -842,7 +843,7 @@ def test_deadline_update_competing_with_submission_preserves_locked_snapshot(
     monkeypatch.setattr(
         submissions, "_now_utc", lambda: datetime(2026, 12, 1, 14, 59, tzinfo=UTC)
     )
-    student, coordinator, team, milestone = committed_submission_scenario
+    student, supervisor, team, milestone = committed_submission_scenario
     submission_at_lock = Event()
     allow_submission_commit = Event()
     deadline_update_started = Event()
@@ -884,7 +885,7 @@ def test_deadline_update_competing_with_submission_preserves_locked_snapshot(
                 response = client.patch(
                     f"/teams/{team.id}/milestones/{milestone.id}",
                     json={"due_at": "2026-11-30T15:00:00Z"},
-                    headers=_headers(coordinator),
+                    headers=_headers(supervisor),
                 )
                 return response.status_code
             finally:
@@ -919,7 +920,7 @@ def test_submission_lock_refreshes_deadline_changed_after_access_check(
     committed_submission_scenario: tuple[User, User, Team, Milestone],
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    student, _coordinator, team, milestone = committed_submission_scenario
+    student, _supervisor, team, milestone = committed_submission_scenario
     submission_time = datetime(2026, 12, 1, 16, tzinfo=UTC)
     new_deadline = datetime(2026, 12, 2, 15, tzinfo=UTC)
     monkeypatch.setattr(submissions, "_now_utc", lambda: submission_time)
@@ -954,7 +955,7 @@ def test_submission_lock_refreshes_deadline_changed_after_access_check(
 def test_submission_rechecks_active_account_after_access_check(
     committed_submission_scenario: tuple[User, User, Team, Milestone],
 ) -> None:
-    student, _coordinator, team, milestone = committed_submission_scenario
+    student, _supervisor, team, milestone = committed_submission_scenario
 
     with SessionLocal() as submission_session:
         current_user = submission_session.get(User, student.id)

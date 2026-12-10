@@ -98,12 +98,19 @@ def test_team_members_and_authorized_roles_receive_empty_milestone_lists(
     unauthenticated = api_client.get(f"/teams/{team.id}/milestones")
     assert unauthenticated.status_code == 401
 
-    for user in (leader, member, supervisor, coordinator):
+    for user in (leader, member, supervisor):
         response = api_client.get(
             f"/teams/{team.id}/milestones", headers=_headers(user)
         )
         assert response.status_code == 200
         assert response.json() == []
+
+    assert (
+        api_client.get(
+            f"/teams/{team.id}/milestones", headers=_headers(coordinator)
+        ).status_code
+        == 401
+    )
 
 
 @pytest.mark.postgresql
@@ -129,7 +136,7 @@ def test_milestone_list_sorts_by_due_time_then_uuid(
 
 
 @pytest.mark.postgresql
-def test_coordinator_and_current_supervisor_can_create_and_edit_milestones(
+def test_only_current_supervisor_can_create_and_edit_milestones(
     api_client: TestClient, db_session: Session
 ) -> None:
     student = _new_user(db_session)
@@ -138,7 +145,7 @@ def test_coordinator_and_current_supervisor_can_create_and_edit_milestones(
     team = _new_team(db_session, student)
     assign_supervisor(db_session, team.id, supervisor.id)
 
-    coordinator_create = api_client.post(
+    legacy_attempt = api_client.post(
         f"/teams/{team.id}/milestones",
         headers=_headers(coordinator),
         json={
@@ -147,44 +154,39 @@ def test_coordinator_and_current_supervisor_can_create_and_edit_milestones(
             "due_at": "2026-12-01T17:00:00+02:00",
         },
     )
-    assert coordinator_create.status_code == 201
-    coordinator_body = coordinator_create.json()
-    assert coordinator_body["name"] == "Proposal"
-    assert coordinator_body["deadline_status"] in {
+    assert legacy_attempt.status_code == 401
+
+    supervisor_create = api_client.post(
+        f"/teams/{team.id}/milestones",
+        headers=_headers(supervisor),
+        json={
+            "name": "  Proposal  ",
+            "description": "Initial proposal.",
+            "due_at": "2026-12-01T17:00:00+02:00",
+        },
+    )
+    assert supervisor_create.status_code == 201
+    supervisor_body = supervisor_create.json()
+    assert supervisor_body["name"] == "Proposal"
+    assert supervisor_body["deadline_status"] in {
         "scheduled",
         "due_soon",
         "overdue",
     }
     assert datetime.fromisoformat(
-        coordinator_body["due_at"].replace("Z", "+00:00")
+        supervisor_body["due_at"].replace("Z", "+00:00")
     ) == datetime(2026, 12, 1, 15, tzinfo=timezone.utc)
-    for timestamp in (coordinator_body["created_at"], coordinator_body["updated_at"]):
+    for timestamp in (supervisor_body["created_at"], supervisor_body["updated_at"]):
         assert datetime.fromisoformat(timestamp.replace("Z", "+00:00")).utcoffset() == (
             timedelta(0)
         )
-    normalized_milestone = db_session.get(Milestone, UUID(coordinator_body["id"]))
+    normalized_milestone = db_session.get(Milestone, UUID(supervisor_body["id"]))
     assert normalized_milestone is not None
     assert normalized_milestone.due_at == datetime(2026, 12, 1, 15, tzinfo=timezone.utc)
 
-    coordinator_due = datetime.now(timezone.utc) - timedelta(hours=1)
-    coordinator_update = api_client.patch(
-        f"/teams/{team.id}/milestones/{coordinator_body['id']}",
-        headers=_headers(coordinator),
-        json={"due_at": coordinator_due.isoformat()},
-    )
-    assert coordinator_update.status_code == 200
-    assert coordinator_update.json()["deadline_status"] == "overdue"
-
-    supervisor_create = api_client.post(
-        f"/teams/{team.id}/milestones",
-        headers=_headers(supervisor),
-        json={"name": "SRS", "due_at": "2026-12-10T15:00:00Z"},
-    )
-    assert supervisor_create.status_code == 201
-
     changed_due = datetime.now(timezone.utc) - timedelta(days=1)
     deadline_update = api_client.patch(
-        f"/teams/{team.id}/milestones/{supervisor_create.json()['id']}",
+        f"/teams/{team.id}/milestones/{supervisor_body['id']}",
         headers=_headers(supervisor),
         json={"due_at": changed_due.isoformat()},
     )
@@ -195,7 +197,7 @@ def test_coordinator_and_current_supervisor_can_create_and_edit_milestones(
         datetime.fromisoformat(deadline_update.json()["due_at"].replace("Z", "+00:00"))
         == changed_due
     )
-    persisted = db_session.get(Milestone, UUID(supervisor_create.json()["id"]))
+    persisted = db_session.get(Milestone, UUID(supervisor_body["id"]))
     assert persisted is not None
     assert persisted.due_at == changed_due
     assert persisted.due_at.utcoffset() == timedelta(0)
@@ -248,54 +250,42 @@ def test_cross_phase_auth_team_and_milestone_flow_enforces_current_scope(
     )
     assert member_login.status_code == 200
     member_headers = {"Authorization": f"Bearer {member_login.json()['access_token']}"}
-    added_member = api_client.post(
-        f"/teams/{team_id}/members",
+    student_invitation = api_client.post(
+        f"/teams/{team_id}/invitations",
         headers=student_headers,
-        json={"user_id": member_registration.json()["id"]},
+        json={"role": "student"},
     )
-    assert added_member.status_code == 201
+    assert student_invitation.status_code == 201
+    added_member = api_client.post(
+        "/teams/invitations/redeem",
+        headers=member_headers,
+        json={"code": student_invitation.json()["code"]},
+    )
+    assert added_member.status_code == 200
 
-    coordinator_password = "synthetic-coordinator-password"
-    coordinator = _new_user(db_session, "coordinator", password=coordinator_password)
-    supervisor_password = "synthetic-supervisor-password"
-    supervisor = _new_user(db_session, "supervisor", password=supervisor_password)
-    replacement_password = "synthetic-replacement-password"
-    replacement_supervisor = _new_user(
-        db_session, "supervisor", password=replacement_password
-    )
+    legacy_password = "legacy-password-for-test"
+    legacy_coordinator = _new_user(db_session, "coordinator", password=legacy_password)
+    supervisor = _new_user(db_session, "supervisor")
+    supervisor_headers = _headers(supervisor)
     unassigned_supervisor = _new_user(db_session, "supervisor")
 
-    coordinator_login = api_client.post(
+    # A legacy account remains stored but cannot authenticate as a public role.
+    blocked_legacy_login = api_client.post(
         "/auth/login",
-        json={"email": coordinator.email, "password": coordinator_password},
+        json={"email": legacy_coordinator.email, "password": legacy_password},
     )
-    supervisor_login = api_client.post(
-        "/auth/login",
-        json={"email": supervisor.email, "password": supervisor_password},
-    )
-    replacement_login = api_client.post(
-        "/auth/login",
-        json={
-            "email": replacement_supervisor.email,
-            "password": replacement_password,
-        },
-    )
-    assert coordinator_login.status_code == supervisor_login.status_code == 200
-    assert replacement_login.status_code == 200
-    coordinator_headers = {
-        "Authorization": f"Bearer {coordinator_login.json()['access_token']}"
-    }
-    supervisor_headers = {
-        "Authorization": f"Bearer {supervisor_login.json()['access_token']}"
-    }
-    replacement_headers = {
-        "Authorization": f"Bearer {replacement_login.json()['access_token']}"
-    }
+    assert blocked_legacy_login.status_code == 403
 
-    assignment = api_client.put(
-        f"/teams/{team_id}/supervisor",
-        headers=coordinator_headers,
-        json={"supervisor_id": str(supervisor.id)},
+    supervisor_invitation = api_client.post(
+        f"/teams/{team_id}/invitations",
+        headers=student_headers,
+        json={"role": "supervisor"},
+    )
+    assert supervisor_invitation.status_code == 201
+    assignment = api_client.post(
+        "/teams/invitations/redeem",
+        headers=supervisor_headers,
+        json={"code": supervisor_invitation.json()["code"]},
     )
     assert assignment.status_code == 200
 
@@ -378,23 +368,23 @@ def test_cross_phase_auth_team_and_milestone_flow_enforces_current_scope(
         headers=_headers(unassigned_supervisor),
         json={"due_at": base_time.isoformat()},
     )
-    reassignment = api_client.put(
-        f"/teams/{team_id}/supervisor",
-        headers=coordinator_headers,
-        json={"supervisor_id": str(replacement_supervisor.id)},
+    second_supervisor_invitation = api_client.post(
+        f"/teams/{team_id}/invitations",
+        headers=student_headers,
+        json={"role": "supervisor"},
     )
     former_supervisor_read = api_client.get(
         f"/teams/{team_id}/milestones", headers=supervisor_headers
     )
-    replacement_read = api_client.get(
-        f"/teams/{team_id}/milestones", headers=replacement_headers
+    legacy_access = api_client.get(
+        f"/teams/{team_id}/milestones", headers=_headers(legacy_coordinator)
     )
     assert unassigned_read.status_code == 404
     assert unassigned_create.status_code == unassigned_update.status_code == 404
-    assert reassignment.status_code == 200
-    assert former_supervisor_read.status_code == 404
-    assert replacement_read.status_code == 200
-    assert len(replacement_read.json()) == 2
+    assert second_supervisor_invitation.status_code == 409
+    assert former_supervisor_read.status_code == 200
+    assert legacy_access.status_code == 401
+    assert len(former_supervisor_read.json()) == 2
 
     other_student = _new_user(db_session)
     other_team = _new_team(db_session, other_student, "Synthetic Other Team")
@@ -413,22 +403,23 @@ def test_cross_phase_auth_team_and_milestone_flow_enforces_current_scope(
 def test_invalid_or_scope_overriding_requests_do_not_change_saved_data(
     api_client: TestClient, db_session: Session
 ) -> None:
-    coordinator = _new_user(db_session, "coordinator")
     student = _new_user(db_session)
+    supervisor = _new_user(db_session, "supervisor")
     team = _new_team(db_session, student)
+    assign_supervisor(db_session, team.id, supervisor.id)
     create_with_owner_override = api_client.post(
         f"/teams/{team.id}/milestones",
-        headers=_headers(coordinator),
+        headers=_headers(supervisor),
         json={
             "name": "Proposal",
             "due_at": "2026-12-01T15:00:00Z",
             "team_id": str(uuid4()),
-            "system_role": "coordinator",
+            "system_role": "supervisor",
         },
     )
     create_with_naive_deadline = api_client.post(
         f"/teams/{team.id}/milestones",
-        headers=_headers(coordinator),
+        headers=_headers(supervisor),
         json={"name": "Proposal", "due_at": "2026-12-01T15:00:00"},
     )
     assert create_with_owner_override.status_code == 422
@@ -437,7 +428,7 @@ def test_invalid_or_scope_overriding_requests_do_not_change_saved_data(
 
     created = api_client.post(
         f"/teams/{team.id}/milestones",
-        headers=_headers(coordinator),
+        headers=_headers(supervisor),
         json={"name": "Proposal", "due_at": "2026-12-01T15:00:00Z"},
     )
     assert created.status_code == 201
@@ -445,17 +436,17 @@ def test_invalid_or_scope_overriding_requests_do_not_change_saved_data(
 
     invalid_update = api_client.patch(
         f"/teams/{team.id}/milestones/{created.json()['id']}",
-        headers=_headers(coordinator),
+        headers=_headers(supervisor),
         json={"due_at": "2026-12-02T15:00:00Z", "team_id": str(uuid4())},
     )
     missing_milestone = api_client.patch(
         f"/teams/{team.id}/milestones/{uuid4()}",
-        headers=_headers(coordinator),
+        headers=_headers(supervisor),
         json={"due_at": "2026-12-02T15:00:00Z"},
     )
     unknown_detail = api_client.get(
         f"/teams/{team.id}/milestones/{uuid4()}",
-        headers=_headers(coordinator),
+        headers=_headers(supervisor),
     )
     assert invalid_update.status_code == 422
     assert missing_milestone.status_code == 404
@@ -514,9 +505,10 @@ def test_database_enforces_milestone_team_deadline_name_and_length(
 def test_milestone_creation_rolls_back_when_database_rejects_insert(
     api_client: TestClient, db_session: Session
 ) -> None:
-    coordinator = _new_user(db_session, "coordinator")
     student = _new_user(db_session)
+    supervisor = _new_user(db_session, "supervisor")
     team = _new_team(db_session, student)
+    assign_supervisor(db_session, team.id, supervisor.id)
 
     def invalidate_milestone_name(mapper, connection, milestone) -> None:
         milestone.name = " "
@@ -525,7 +517,7 @@ def test_milestone_creation_rolls_back_when_database_rejects_insert(
     try:
         response = api_client.post(
             f"/teams/{team.id}/milestones",
-            headers=_headers(coordinator),
+            headers=_headers(supervisor),
             json={"name": "Proposal", "due_at": "2026-12-01T15:00:00Z"},
         )
     finally:

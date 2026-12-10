@@ -1,5 +1,8 @@
 """Team management with team-scoped membership and assignment checks."""
 
+import hashlib
+import secrets
+from datetime import UTC, datetime, timedelta
 from typing import Annotated
 from uuid import UUID
 
@@ -18,17 +21,22 @@ from app.auth import (
 )
 from app.config import Settings
 from app.database import get_db_session
-from app.models import SupervisorAssignment, Team, TeamMembership, User
+from app.models import (
+    SupervisorAssignment,
+    Team,
+    TeamInvitation,
+    TeamMembership,
+    User,
+)
 from app.schemas import (
-    SupervisorAssignmentRequest,
-    SupervisorAssignmentResponse,
     TeamCreateRequest,
-    TeamMemberAddRequest,
+    TeamInvitationCreateRequest,
+    TeamInvitationCreateResponse,
+    TeamInvitationRedeemRequest,
     TeamMemberProfileResponse,
     TeamMemberResponse,
     TeamResponse,
 )
-from app.supervisor_assignments import assign_supervisor
 
 router = APIRouter(
     prefix="/teams", tags=["teams"], responses=AUTHENTICATED_ROUTE_RESPONSES
@@ -36,8 +44,8 @@ router = APIRouter(
 
 DbSession = Annotated[Session, Depends(get_db_session)]
 Student = Annotated[User, Depends(require_system_roles("student"))]
-Coordinator = Annotated[User, Depends(require_system_roles("coordinator"))]
 TeamLeaderMembership = Annotated[TeamMembership, Depends(require_team_leader())]
+INVITATION_VALIDITY_DAYS = 30
 
 
 def _serialize_teams(teams: list[Team], session: Session) -> list[TeamResponse]:
@@ -97,17 +105,13 @@ def _serialize_teams(teams: list[Team], session: Session) -> list[TeamResponse]:
 
 
 def get_visible_team(team_id: UUID, current_user: User, session: Session) -> Team:
-    """Return the team only to members, its current supervisor, or a coordinator."""
+    """Return a team only to its members or its currently assigned supervisor."""
     team = session.get(Team, team_id)
     if team is None:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Team not found",
         )
-
-    if current_user.system_role == "coordinator":
-        # Coordinator scope is temporarily global for the single-programme pilot.
-        return team
 
     if current_user.system_role == "supervisor":
         assignment = session.get(SupervisorAssignment, team_id)
@@ -165,7 +169,7 @@ def list_teams(current_user: CurrentUser, session: DbSession) -> list[TeamRespon
         query = query.join(
             SupervisorAssignment, SupervisorAssignment.team_id == Team.id
         ).where(SupervisorAssignment.supervisor_id == current_user.id)
-    elif current_user.system_role != "coordinator":
+    else:
         return []
 
     teams = list(session.scalars(query.order_by(Team.created_at, Team.id)).all())
@@ -176,24 +180,109 @@ def list_teams(current_user: CurrentUser, session: DbSession) -> list[TeamRespon
 def read_team(
     team_id: UUID, current_user: CurrentUser, session: DbSession
 ) -> TeamResponse:
-    """Read one team only when membership, assignment, or coordinator scope permits."""
+    """Read one team only when membership or assignment permits access."""
     team = get_visible_team(team_id, current_user, session)
     return _serialize_teams([team], session)[0]
 
 
 @router.post(
-    "/{team_id}/members",
-    response_model=TeamMemberResponse,
+    "/invitations/redeem",
+    response_model=TeamResponse,
+    responses={
+        400: {"description": "Invitation is invalid, expired, or already used"},
+        403: {"description": "This account type cannot use the invitation"},
+        409: {"description": "The account already belongs to or supervises this team"},
+    },
+)
+def redeem_team_invitation(
+    payload: TeamInvitationRedeemRequest,
+    current_user: CurrentUser,
+    session: DbSession,
+) -> TeamResponse:
+    """Redeem a one-time invitation only for its intended account role."""
+    token_digest = hashlib.sha256(payload.code.encode("utf-8")).hexdigest()
+    invitation = session.scalar(
+        select(TeamInvitation)
+        .where(TeamInvitation.token_digest == token_digest)
+        .with_for_update()
+    )
+    now = datetime.now(UTC)
+    if (
+        invitation is None
+        or invitation.redeemed_at is not None
+        or invitation.expires_at <= now
+    ):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Invitation code is invalid, expired, or already used",
+        )
+
+    if current_user.system_role != invitation.role:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="This invitation is for a different account type",
+        )
+
+    team = session.get(Team, invitation.team_id)
+    if team is None:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Invitation code is invalid, expired, or already used",
+        )
+
+    if invitation.role == "student":
+        already_member = session.scalar(
+            select(TeamMembership.id).where(
+                TeamMembership.team_id == team.id,
+                TeamMembership.user_id == current_user.id,
+            )
+        )
+        if already_member is not None:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="You are already a member of this team",
+            )
+        session.add(
+            TeamMembership(team_id=team.id, user_id=current_user.id, role="member")
+        )
+    else:
+        assignment = session.get(SupervisorAssignment, team.id, with_for_update=True)
+        if assignment is not None:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="This team already has an assigned supervisor",
+            )
+        session.add(
+            SupervisorAssignment(team_id=team.id, supervisor_id=current_user.id)
+        )
+
+    invitation.redeemed_at = now
+    invitation.redeemed_by = current_user.id
+    try:
+        session.commit()
+        session.refresh(team)
+    except IntegrityError:
+        session.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="The invitation was redeemed by another request",
+        ) from None
+    return _serialize_teams([team], session)[0]
+
+
+@router.post(
+    "/{team_id}/invitations",
+    response_model=TeamInvitationCreateResponse,
     status_code=status.HTTP_201_CREATED,
 )
-def add_team_member(
+def create_team_invitation(
     team_id: UUID,
-    payload: TeamMemberAddRequest,
+    payload: TeamInvitationCreateRequest,
     student_leader: Student,
     leader_membership: TeamLeaderMembership,
     session: DbSession,
-) -> TeamMemberResponse:
-    """Add an existing active student as a regular member of this team."""
+) -> TeamInvitationCreateResponse:
+    """Create a role-specific invitation for a team leader to share once."""
     if (
         leader_membership.team_id != team_id
         or leader_membership.user_id != student_leader.id
@@ -203,79 +292,43 @@ def add_team_member(
             detail="Not authorized for this resource",
         )
 
-    user = session.get(User, payload.user_id)
-    if user is None or not user.is_active or user.system_role != "student":
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="Active student account not found",
-        )
-
-    membership = TeamMembership(
-        team_id=team_id,
-        user_id=user.id,
-        role="member",
-    )
-    session.add(membership)
-    try:
-        session.commit()
-    except IntegrityError:
-        session.rollback()
-        raise HTTPException(
-            status_code=status.HTTP_409_CONFLICT,
-            detail="The account is already a team member",
-        ) from None
-
-    return TeamMemberResponse(
-        user_id=user.id,
-        display_name=user.display_name,
-        role="member",
-        has_avatar=user.has_avatar,
-    )
-
-
-@router.put(
-    "/{team_id}/supervisor",
-    response_model=SupervisorAssignmentResponse,
-)
-def assign_or_reassign_supervisor(
-    team_id: UUID,
-    payload: SupervisorAssignmentRequest,
-    _coordinator: Coordinator,
-    session: DbSession,
-) -> SupervisorAssignment:
-    """Set the team's current supervisor; coordinator scope is global in this pilot."""
-    if session.get(Team, team_id) is None:
+    team = session.get(Team, team_id)
+    if team is None:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Team not found",
         )
-
-    supervisor = session.get(User, payload.supervisor_id)
-    if supervisor is None or not supervisor.is_active:
+    if payload.role == "supervisor" and session.get(SupervisorAssignment, team_id):
         raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
-            detail="Selected account must be an active supervisor",
+            status_code=status.HTTP_409_CONFLICT,
+            detail="This team already has an assigned supervisor",
         )
 
-    try:
-        assignment = assign_supervisor(session, team_id, supervisor.id)
-    except ValueError:
-        raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
-            detail="Selected account must be an active supervisor",
-        ) from None
-
+    code = secrets.token_urlsafe(32)
+    now = datetime.now(UTC)
+    expires_at = now + timedelta(days=INVITATION_VALIDITY_DAYS)
+    invitation = TeamInvitation(
+        team_id=team_id,
+        created_by=student_leader.id,
+        role=payload.role,
+        token_digest=hashlib.sha256(code.encode("utf-8")).hexdigest(),
+        expires_at=expires_at,
+    )
+    session.add(invitation)
     try:
         session.commit()
-        session.refresh(assignment)
     except IntegrityError:
         session.rollback()
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
-            detail="Supervisor assignment could not be saved",
+            detail="A team invitation could not be created",
         ) from None
-
-    return assignment
+    return TeamInvitationCreateResponse(
+        code=code,
+        team_id=team_id,
+        role=payload.role,
+        expires_at=expires_at,
+    )
 
 
 @router.get(

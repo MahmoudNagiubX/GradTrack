@@ -1,6 +1,7 @@
 """Manual student authentication and reusable authorization dependencies."""
 
 import logging
+import secrets
 from collections import deque
 from collections.abc import AsyncIterator, Callable, Iterator
 from math import ceil
@@ -31,6 +32,7 @@ from app.schemas import (
     LoginRequest,
     PublicUser,
     RegistrationRequest,
+    SupervisorRegistrationRequest,
     UserProfileResponse,
     UserProfileUpdateRequest,
 )
@@ -69,8 +71,9 @@ AUTHENTICATED_ROUTE_RESPONSES = {
 _LOGIN_FAILURE_WINDOW_SECONDS = 60.0
 _LOGIN_FAILURE_MAX_ATTEMPTS = 10
 _LOGIN_FAILURE_MAX_CLIENTS = 4096
+_SUPERVISOR_REGISTRATION_MAX_ATTEMPTS = 10
 _bearer_scheme = HTTPBearer(auto_error=False)
-_SYSTEM_ROLES = frozenset({"student", "supervisor", "coordinator"})
+_SYSTEM_ROLES = frozenset({"student", "supervisor"})
 
 DbSession = Annotated[Session, Depends(get_db_session)]
 
@@ -80,7 +83,7 @@ class UploadRequestTooLarge(Exception):
 
 
 class _LoginFailureLimiter:
-    """Bounded, process-local throttle for repeated failed login attempts."""
+    """Bounded process-local per-client attempt throttle."""
 
     def __init__(
         self,
@@ -107,6 +110,10 @@ class _LoginFailureLimiter:
             return max(1, ceil(self.window_seconds - (now - failures[0])))
 
     def record_failure(self, client_key: str) -> None:
+        self.record_attempt(client_key)
+
+    def record_attempt(self, client_key: str) -> None:
+        """Record one throttled request for this client."""
         now = self._clock()
         with self._lock:
             self._prune(now)
@@ -132,6 +139,9 @@ class _LoginFailureLimiter:
 
 
 _login_failure_limiter = _LoginFailureLimiter()
+_supervisor_registration_limiter = _LoginFailureLimiter(
+    max_attempts=_SUPERVISOR_REGISTRATION_MAX_ATTEMPTS
+)
 
 
 async def _single_avatar_upload(
@@ -312,6 +322,75 @@ def register_student(payload: RegistrationRequest, session: DbSession) -> User:
 
 
 @router.post(
+    "/register/supervisor",
+    response_model=PublicUser,
+    status_code=status.HTTP_201_CREATED,
+    responses={
+        403: {"model": APIErrorResponse, "description": "Access code is invalid"},
+        429: {
+            "model": APIErrorResponse,
+            "description": "Repeated registration attempts are throttled",
+        },
+        503: {
+            "model": APIErrorResponse,
+            "description": "Supervisor registration is not configured",
+        },
+    },
+)
+def register_supervisor(
+    payload: SupervisorRegistrationRequest,
+    request: Request,
+    session: DbSession,
+) -> User:
+    """Register a supervisor only when the backend access code is configured."""
+    _require_auth_configuration()
+    configured_code = Settings.from_environment().supervisor_access_code
+    if configured_code is None:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Supervisor registration is not available",
+        )
+
+    client_key = request.client.host if request.client is not None else "unknown"
+    retry_after = _supervisor_registration_limiter.retry_after(client_key)
+    if retry_after:
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail="Too many registration attempts. Try again shortly.",
+            headers={"Retry-After": str(retry_after)},
+        )
+
+    # Count every configured registration attempt, including accepted codes, so
+    # a shared code cannot be used to create an unbounded number of accounts.
+    _supervisor_registration_limiter.record_attempt(client_key)
+    if not secrets.compare_digest(
+        payload.access_code.encode("utf-8"), configured_code.encode("utf-8")
+    ):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Supervisor access code is incorrect",
+        )
+
+    user = User(
+        email=str(payload.email),
+        password_hash=security.hash_password(payload.password),
+        display_name=payload.display_name,
+        system_role="supervisor",
+    )
+    session.add(user)
+    try:
+        session.commit()
+        session.refresh(user)
+    except IntegrityError:
+        session.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="An account with this email already exists",
+        ) from None
+    return user
+
+
+@router.post(
     "/login",
     response_model=AccessTokenResponse,
     responses={
@@ -353,9 +432,19 @@ def login(
         _login_failure_limiter.record_failure(client_key)
         raise _credentials_error()
 
+    if user.system_role == "coordinator":
+        _login_failure_limiter.record_failure(client_key)
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail=(
+                "This legacy Coordinator account is disabled until an authorized "
+                "Supervisor migration is completed."
+            ),
+        )
+
     _login_failure_limiter.clear(client_key)
     return AccessTokenResponse(
-        access_token=security.create_access_token(user.id),
+        access_token=security.create_access_token(user.id, user.auth_token_version),
         expires_in=security.ACCESS_TOKEN_EXPIRE_MINUTES * 60,
     )
 
@@ -370,7 +459,9 @@ def get_current_user(
     if credentials is None or credentials.scheme.lower() != "bearer":
         raise _credentials_error()
     try:
-        user_id = security.decode_access_token(credentials.credentials)
+        user_id, token_version = security.decode_access_token_claims(
+            credentials.credentials
+        )
     except security.AuthConfigurationError:
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
@@ -380,7 +471,12 @@ def get_current_user(
         raise _credentials_error() from None
 
     user = session.get(User, user_id)
-    if user is None or not user.is_active:
+    if (
+        user is None
+        or not user.is_active
+        or user.system_role not in _SYSTEM_ROLES
+        or user.auth_token_version != token_version
+    ):
         raise _credentials_error()
     return user
 

@@ -444,7 +444,10 @@ def test_only_current_supervisor_can_decide_a_review(
         api_client, team, milestone, version["id"], actor, "returned", "Revise."
     )
 
-    assert rejected.status_code in {403, 404}
+    if actor_kind == "coordinator":
+        assert rejected.status_code == 401
+    else:
+        assert rejected.status_code in {403, 404}
     parent = db_session.scalar(
         select(MilestoneSubmission).where(
             MilestoneSubmission.milestone_id == milestone.id
@@ -458,7 +461,6 @@ def test_reassignment_removes_former_supervisor_inbox_and_review_access(
     api_client: TestClient,
     db_session: OrmSession,
 ) -> None:
-    coordinator = _new_user(db_session, "coordinator")
     former = _new_user(db_session, "supervisor")
     current = _new_user(db_session, "supervisor")
     student, team, milestone, version = _create_pending_submission(
@@ -467,11 +469,11 @@ def test_reassignment_removes_former_supervisor_inbox_and_review_access(
     former_inbox = api_client.get(
         "/supervisor/submissions/pending", headers=_headers(former)
     )
-    reassigned = api_client.put(
-        f"/teams/{team.id}/supervisor",
-        json={"supervisor_id": str(current.id)},
-        headers=_headers(coordinator),
-    )
+    # Reassignment is represented as an explicit persisted assignment change;
+    # there is no public coordinator assignment endpoint in the two-role model.
+    assign_supervisor(db_session, team.id, current.id)
+    db_session.commit()
+    reassigned = api_client.get(f"/teams/{team.id}", headers=_headers(current))
     old_inbox = api_client.get(
         "/supervisor/submissions/pending", headers=_headers(former)
     )
@@ -787,7 +789,6 @@ def test_revision_uses_new_deadline_snapshot_and_preserves_old_lateness(
     db_session: OrmSession,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    coordinator = _new_user(db_session, "coordinator")
     supervisor = _new_user(db_session, "supervisor")
     student = _new_user(db_session)
     team = _new_team(db_session, student)
@@ -820,7 +821,7 @@ def test_revision_uses_new_deadline_snapshot_and_preserves_old_lateness(
     changed = api_client.patch(
         f"/teams/{team.id}/milestones/{milestone.id}",
         json={"due_at": new_deadline.isoformat()},
-        headers=_headers(coordinator),
+        headers=_headers(supervisor),
     )
     revision = _submit_link(api_client, team, milestone, student, revision=True)
     history = api_client.get(
@@ -1014,7 +1015,6 @@ def test_full_team_submission_review_return_and_approval_flow(
     assert registered.status_code == 201
     assert login.status_code == 200
     student = db_session.scalar(select(User).where(User.email == email))
-    coordinator = _new_user(db_session, "coordinator")
     supervisor = _new_user(db_session, "supervisor")
     student_headers = {"Authorization": f"Bearer {login.json()['access_token']}"}
 
@@ -1022,15 +1022,20 @@ def test_full_team_submission_review_return_and_approval_flow(
         "/teams", json={"name": "E2E Synthetic Team"}, headers=student_headers
     )
     team_id = created_team.json()["id"]
-    assigned = api_client.put(
-        f"/teams/{team_id}/supervisor",
-        json={"supervisor_id": str(supervisor.id)},
-        headers=_headers(coordinator),
+    supervisor_invite = api_client.post(
+        f"/teams/{team_id}/invitations",
+        json={"role": "supervisor"},
+        headers=student_headers,
+    )
+    assigned = api_client.post(
+        "/teams/invitations/redeem",
+        json={"code": supervisor_invite.json()["code"]},
+        headers=_headers(supervisor),
     )
     milestone_response = api_client.post(
         f"/teams/{team_id}/milestones",
         json={"name": "E2E SRS", "due_at": "2026-12-15T12:00:00Z"},
-        headers=_headers(coordinator),
+        headers=_headers(supervisor),
     )
     team = db_session.get(Team, team_id)
     milestone = db_session.get(Milestone, milestone_response.json()["id"])

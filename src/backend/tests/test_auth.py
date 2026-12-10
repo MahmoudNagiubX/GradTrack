@@ -409,7 +409,7 @@ def test_auth_endpoints_fail_closed_without_a_signing_secret(
     assert response.json() == {"detail": "Authentication is not configured"}
 
 
-def test_system_role_dependency_denies_students_from_coordinator_access(
+def test_system_role_dependency_accepts_only_public_account_types(
     db_session: Session,
     role_user_factory: Callable[[Literal["supervisor", "coordinator"]], User],
 ) -> None:
@@ -421,14 +421,21 @@ def test_system_role_dependency_denies_students_from_coordinator_access(
     )
     db_session.add(student)
     db_session.flush()
+    supervisor = role_user_factory("supervisor")
     coordinator = role_user_factory("coordinator")
-    require_coordinator = require_system_roles("coordinator")
+    require_public_role = require_system_roles("student", "supervisor")
 
     with pytest.raises(HTTPException) as denied:
-        require_coordinator(current_user=student)
+        require_system_roles("supervisor")(current_user=student)
 
     assert denied.value.status_code == 403
-    assert require_coordinator(current_user=coordinator) is coordinator
+    assert require_public_role(current_user=student) is student
+    assert require_public_role(current_user=supervisor) is supervisor
+    with pytest.raises(HTTPException) as legacy_denied:
+        require_public_role(current_user=coordinator)
+    assert legacy_denied.value.status_code == 403
+    with pytest.raises(ValueError, match="supported system role"):
+        require_system_roles("coordinator")
     with pytest.raises(ValueError, match="system role"):
         require_system_roles("team_leader")
 

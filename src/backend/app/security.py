@@ -46,7 +46,7 @@ def verify_password(password: str, password_hash: str | None) -> bool:
     return password_hash is not None and verified
 
 
-def create_access_token(user_id: UUID) -> str:
+def create_access_token(user_id: UUID, token_version: int = 0) -> str:
     """Sign a short-lived token whose subject is the user's stable key."""
     now = datetime.now(UTC)
     payload = {
@@ -54,12 +54,18 @@ def create_access_token(user_id: UUID) -> str:
         "iat": now,
         "exp": now + timedelta(minutes=ACCESS_TOKEN_EXPIRE_MINUTES),
         "type": "access",
+        "ver": token_version,
     }
     return jwt.encode(payload, require_signing_key(), algorithm=JWT_ALGORITHM)
 
 
 def decode_access_token(token: str) -> UUID:
     """Verify signature, algorithm, expiry, token type, and UUID subject."""
+    return decode_access_token_claims(token)[0]
+
+
+def decode_access_token_claims(token: str) -> tuple[UUID, int]:
+    """Return the subject and revocation version from a verified token."""
     payload = jwt.decode(
         token,
         require_signing_key(),
@@ -68,7 +74,10 @@ def decode_access_token(token: str) -> UUID:
     )
     if payload.get("type") != "access" or not isinstance(payload.get("sub"), str):
         raise InvalidTokenError("Invalid access token")
+    token_version = payload.get("ver", 0)
+    if not isinstance(token_version, int) or token_version < 0:
+        raise InvalidTokenError("Invalid access token version")
     try:
-        return UUID(payload["sub"])
+        return UUID(payload["sub"]), token_version
     except ValueError as error:
         raise InvalidTokenError("Invalid access token subject") from error

@@ -373,14 +373,23 @@ def test_calendar_authorization_and_isolation(
         "end_at": "2026-12-15T00:00:00Z",
     }
 
-    # Member, leader, supervisor, coordinator allowed
-    for viewer in [member, leader, supervisor, coordinator]:
+    # Team members and the assigned supervisor can read the calendar.
+    for viewer in [member, leader, supervisor]:
         res = api_client.get(
             f"/teams/{team.id}/calendar",
             params=params,
             headers=_headers(viewer),
         )
         assert res.status_code == 200
+
+    assert (
+        api_client.get(
+            f"/teams/{team.id}/calendar",
+            params=params,
+            headers=_headers(coordinator),
+        ).status_code
+        == 401
+    )
 
     # Outside student denied with 404
     assert (
@@ -966,9 +975,9 @@ def test_supervisor_teams_progress_authorization(
     r1 = api_client.get("/supervisor/teams/progress", headers=_headers(student))
     assert r1.status_code == 403
 
-    # Coordinator denied (403, coordinator is not automatically a supervisor)
+    # Legacy Coordinator sessions are rejected at authentication.
     r2 = api_client.get("/supervisor/teams/progress", headers=_headers(coordinator))
-    assert r2.status_code == 403
+    assert r2.status_code == 401
 
     # Inactive supervisor denied (401 from token/active check)
     r3 = api_client.get(

@@ -110,6 +110,55 @@ class RegistrationRequest(BaseModel):
         return trimmed
 
 
+class SupervisorRegistrationRequest(BaseModel):
+    """Registration fields for a supervisor, authorized by a server-side code."""
+
+    model_config = {"extra": "forbid"}
+
+    email: EmailStr = Field(max_length=320)
+    display_name: Annotated[
+        str, StringConstraints(strip_whitespace=True, min_length=1, max_length=160)
+    ]
+    password: Annotated[str, StringConstraints(min_length=15, max_length=128)]
+    access_code: Annotated[
+        str, StringConstraints(strip_whitespace=True, min_length=1, max_length=256)
+    ]
+
+    @field_validator("email", mode="before")
+    @classmethod
+    def normalize_email(cls, value: object) -> object:
+        if isinstance(value, str):
+            return value.strip().casefold()
+        return value
+
+
+class TeamInvitationCreateRequest(BaseModel):
+    """Role explicitly selected by an authorized team leader."""
+
+    model_config = {"extra": "forbid"}
+
+    role: Literal["student", "supervisor"]
+
+
+class TeamInvitationCreateResponse(BaseModel):
+    """One-time invitation value shown only when it is generated."""
+
+    code: str
+    team_id: UUID
+    role: Literal["student", "supervisor"]
+    expires_at: datetime
+
+
+class TeamInvitationRedeemRequest(BaseModel):
+    """A one-time code entered by a logged-in account of the intended role."""
+
+    model_config = {"extra": "forbid"}
+
+    code: Annotated[
+        str, StringConstraints(strip_whitespace=True, min_length=32, max_length=128)
+    ]
+
+
 class LoginRequest(BaseModel):
     """JSON credentials submitted to the manual login endpoint."""
 
@@ -134,7 +183,7 @@ class PublicUser(BaseModel):
     id: UUID
     email: EmailStr
     display_name: str
-    system_role: str
+    system_role: Literal["student", "supervisor"]
 
 
 class UserProfileResponse(PublicUser):
@@ -286,22 +335,6 @@ class TeamCreateRequest(BaseModel):
     name: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
 
 
-class TeamMemberAddRequest(BaseModel):
-    """The ID of an existing student to add as a regular team member."""
-
-    model_config = {"extra": "forbid"}
-
-    user_id: UUID
-
-
-class SupervisorAssignmentRequest(BaseModel):
-    """The account selected by an authorized coordinator."""
-
-    model_config = {"extra": "forbid"}
-
-    supervisor_id: UUID
-
-
 class TeamMemberResponse(BaseModel):
     """Limited member fields visible within an authorized team."""
 
@@ -319,14 +352,6 @@ class TeamResponse(BaseModel):
     created_at: datetime
     supervisor_id: UUID | None
     members: list[TeamMemberResponse]
-
-
-class SupervisorAssignmentResponse(BaseModel):
-    """The team's current supervisor assignment."""
-
-    team_id: UUID
-    supervisor_id: UUID
-    assigned_at: datetime
 
 
 class MilestoneCreateRequest(BaseModel):

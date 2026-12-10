@@ -731,10 +731,9 @@ def test_team_member_profile_read_by_teammate_supervisor_coordinator(
     assert res_sup.status_code == 200
     assert res_sup.json() == lead_data
 
-    # 3. Coordinator reads profile
+    # 3. Legacy Coordinator access is blocked until explicit migration.
     res_coord = api_client.get(url, headers=_headers(coordinator))
-    assert res_coord.status_code == 200
-    assert res_coord.json() == lead_data
+    assert res_coord.status_code == 401
 
 
 def test_team_member_profile_read_unauthorized(

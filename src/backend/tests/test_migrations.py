@@ -31,6 +31,7 @@ def test_empty_schema_can_upgrade_downgrade_and_upgrade_again(
                 "teams",
                 "team_memberships",
                 "supervisor_assignments",
+                "team_invitations",
                 "milestones",
                 "milestone_submissions",
                 "submission_versions",
@@ -51,7 +52,7 @@ def test_empty_schema_can_upgrade_downgrade_and_upgrade_again(
             assert expected_tables <= set(inspect(connection).get_table_names())
             assert (
                 connection.scalar(text("SELECT version_num FROM alembic_version"))
-                == "gt38_0012"
+                == "gtroles_0013"
             )
 
             command.downgrade(config, "base")
@@ -66,7 +67,7 @@ def test_empty_schema_can_upgrade_downgrade_and_upgrade_again(
             assert expected_tables <= set(inspect(connection).get_table_names())
             assert (
                 connection.scalar(text("SELECT version_num FROM alembic_version"))
-                == "gt38_0012"
+                == "gtroles_0013"
             )
             transaction.rollback()
     finally:
@@ -1197,9 +1198,10 @@ def test_gt38_meeting_migration_round_trips_without_changing_prior_data(
                 "meeting_decisions",
                 "meeting_action_items",
             } <= set(inspect(connection).get_table_names(schema=schema))
-            assert connection.scalar(
-                text("SELECT version_num FROM alembic_version")
-            ) == ("gt38_0012")
+            assert (
+                connection.scalar(text("SELECT version_num FROM alembic_version"))
+                == "gtroles_0013"
+            )
             transaction.rollback()
     finally:
         with postgres_engine.begin() as connection:

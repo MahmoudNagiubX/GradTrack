@@ -546,10 +546,10 @@ def test_notifications_authorization_and_isolation(
         == 403
     )
 
-    # 4. Coordinator -> 403
+    # 4. Legacy Coordinator accounts are blocked at authentication.
     assert (
         api_client.get("/notifications", headers=_headers(coordinator)).status_code
-        == 403
+        == 401
     )
 
     # 5. Student in no team -> returns []

@@ -31,6 +31,7 @@ class Settings:
     log_level: int = logging.INFO
     database_url: str = _DEFAULT_DATABASE_URL
     auth_secret_key: str | None = field(default=None, repr=False)
+    supervisor_access_code: str | None = field(default=None, repr=False)
     private_upload_dir: str | None = field(default=None, repr=False)
 
     @classmethod
@@ -80,6 +81,12 @@ class Settings:
             if not auth_secret_key:
                 raise ValueError("GRADTRACK_AUTH_SECRET_KEY must not be empty")
 
+        supervisor_access_code = os.getenv("GRADTRACK_SUPERVISOR_ACCESS_CODE")
+        if supervisor_access_code is not None:
+            supervisor_access_code = supervisor_access_code.strip()
+            if not supervisor_access_code:
+                supervisor_access_code = None
+
         private_upload_dir = os.getenv("GRADTRACK_PRIVATE_UPLOAD_DIR") or None
 
         return cls(
@@ -88,5 +95,6 @@ class Settings:
             log_level=log_level,
             database_url=database_url,
             auth_secret_key=auth_secret_key,
+            supervisor_access_code=supervisor_access_code,
             private_upload_dir=private_upload_dir,
         )

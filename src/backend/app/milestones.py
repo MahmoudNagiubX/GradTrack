@@ -74,9 +74,9 @@ def _require_milestone_writer(
     current_user: User,
     session: Session,
 ) -> Team:
-    """Permit coordinators and the team's currently assigned supervisor only."""
+    """Permit only the team's currently assigned supervisor to manage milestones."""
     team = get_visible_team(team_id, current_user, session)
-    if current_user.system_role in {"coordinator", "supervisor"}:
+    if current_user.system_role == "supervisor":
         return team
 
     raise HTTPException(
@@ -142,7 +142,7 @@ def create_team_milestone(
     current_user: CurrentUser,
     session: DbSession,
 ) -> MilestoneResponse:
-    """Create a team-owned milestone for a coordinator or assigned supervisor."""
+    """Create a team-owned milestone for the assigned supervisor."""
     team = _require_milestone_writer(team_id, current_user, session)
     milestone = Milestone(
         team_id=team.id,

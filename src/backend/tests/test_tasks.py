@@ -275,13 +275,13 @@ def test_task_creation_permissions(
     )
     assert res.status_code == 403
 
-    # Coordinator cannot create task
+    # Legacy Coordinator accounts are blocked at authentication.
     res = api_client.post(
         f"/teams/{team.id}/tasks",
         json=payload,
         headers=_headers(coordinator),
     )
-    assert res.status_code == 403
+    assert res.status_code == 401
 
     # Unrelated student cannot access team
     res = api_client.post(
@@ -777,13 +777,12 @@ def test_cross_team_isolation_and_supervisor_read_only(
     assert sup_res.status_code == 200
     assert len(sup_res.json()) == 1
 
-    # Coordinator can read team tasks
+    # Legacy Coordinator accounts cannot read team tasks.
     coord_res = api_client.get(
         f"/teams/{team1.id}/tasks",
         headers=_headers(coordinator),
     )
-    assert coord_res.status_code == 200
-    assert len(coord_res.json()) == 1
+    assert coord_res.status_code == 401
 
     # Supervisor cannot modify task
     patch_res = api_client.patch(
@@ -874,7 +873,7 @@ def test_cross_phase_end_to_end_workflow(
     leader = _new_user(db_session, "student", "E2E Leader")
     member = _new_user(db_session, "student", "E2E Member")
     supervisor = _new_user(db_session, "supervisor", "E2E Supervisor")
-    coordinator = _new_user(db_session, "coordinator", "E2E Coordinator")
+    legacy_coordinator = _new_user(db_session, "coordinator", "E2E Coordinator")
     unrelated = _new_user(db_session, "student", "Unrelated Student")
 
     # 2. Leader creates team and adds member
@@ -938,7 +937,7 @@ def test_cross_phase_end_to_end_workflow(
         headers=_headers(member),
     )
 
-    # 8. Leader, supervisor, and coordinator inspect task details and activity
+    # 8. The assigned supervisor inspects task details and activity.
     detail_res = api_client.get(
         f"/teams/{team.id}/tasks/{task_id}",
         headers=_headers(supervisor),
@@ -949,11 +948,11 @@ def test_cross_phase_end_to_end_workflow(
     assert detail["completed_by"] == str(member.id)
     assert detail["checklist_items"][0]["is_done"] is True
 
-    coord_res = api_client.get(
+    legacy_res = api_client.get(
         f"/teams/{team.id}/tasks/{task_id}",
-        headers=_headers(coordinator),
+        headers=_headers(legacy_coordinator),
     )
-    assert coord_res.status_code == 200
+    assert legacy_res.status_code == 401
 
     activities_res = api_client.get(
         f"/teams/{team.id}/tasks/{task_id}/activity",
@@ -992,7 +991,7 @@ def test_task_comment_creation_and_chronological_listing(
     leader = _new_user(db_session, display_name="Leader Mona")
     member = _new_user(db_session, display_name="Member Karim")
     supervisor = _new_user(db_session, "supervisor", display_name="Dr. Tarek")
-    coordinator = _new_user(db_session, "coordinator", display_name="Eng. Hoda")
+    legacy_coordinator = _new_user(db_session, "coordinator", display_name="Eng. Hoda")
     team = _new_team(db_session, leader)
     _add_team_member(db_session, team, member)
     assign_supervisor(db_session, team.id, supervisor.id)
@@ -1029,8 +1028,8 @@ def test_task_comment_creation_and_chronological_listing(
     assert com2["author_id"] == str(leader.id)
     assert com2["author_name"] == "Leader Mona"
 
-    # 3. List comments as member, supervisor, and coordinator
-    for viewer in [member, supervisor, coordinator]:
+    # 3. List comments as member and assigned supervisor.
+    for viewer in [member, supervisor]:
         list_res = api_client.get(
             f"/teams/{team.id}/tasks/{task_id}/comments",
             headers=_headers(viewer),
@@ -1040,6 +1039,14 @@ def test_task_comment_creation_and_chronological_listing(
         assert len(comments) == 2
         assert comments[0]["id"] == com1["id"]
         assert comments[1]["id"] == com2["id"]
+
+    assert (
+        api_client.get(
+            f"/teams/{team.id}/tasks/{task_id}/comments",
+            headers=_headers(legacy_coordinator),
+        ).status_code
+        == 401
+    )
 
     # 4. Verify task activity contains comment events
     act_res = api_client.get(
@@ -1061,7 +1068,7 @@ def test_task_comment_authorization_and_boundary_checks(
     leader = _new_user(db_session)
     member = _new_user(db_session)
     supervisor = _new_user(db_session, "supervisor")
-    coordinator = _new_user(db_session, "coordinator")
+    legacy_coordinator = _new_user(db_session, "coordinator")
     outsider = _new_user(db_session)
     team = _new_team(db_session, leader)
     _add_team_member(db_session, team, member)
@@ -1075,7 +1082,7 @@ def test_task_comment_authorization_and_boundary_checks(
     assert task_res.status_code == 201
     task_id = task_res.json()["id"]
 
-    # Supervisor and coordinator cannot post comments (read-only)
+    # Assigned Supervisor can read but not post; legacy Coordinator is blocked.
     sup_com = api_client.post(
         f"/teams/{team.id}/tasks/{task_id}/comments",
         json={"content": "Supervisor comment attempt"},
@@ -1084,13 +1091,12 @@ def test_task_comment_authorization_and_boundary_checks(
     assert sup_com.status_code == 403
     assert "Only team student members can post comments" in sup_com.text
 
-    coord_com = api_client.post(
+    legacy_com = api_client.post(
         f"/teams/{team.id}/tasks/{task_id}/comments",
         json={"content": "Coordinator comment attempt"},
-        headers=_headers(coordinator),
+        headers=_headers(legacy_coordinator),
     )
-    assert coord_com.status_code == 403
-    assert "Only team student members can post comments" in coord_com.text
+    assert legacy_com.status_code == 401
 
     # Outsider student gets 404 (non-enumerating)
     out_com = api_client.post(
@@ -1141,7 +1147,7 @@ def test_task_attachment_upload_and_authorized_download(
     member = _new_user(db_session, display_name="Member Omar")
     supervisor = _new_user(db_session, "supervisor", display_name="Dr. Khaled")
     unrelated_supervisor = _new_user(db_session, "supervisor")
-    coordinator = _new_user(db_session, "coordinator", display_name="Eng. Nabil")
+    legacy_coordinator = _new_user(db_session, "coordinator", display_name="Eng. Nabil")
     outsider = _new_user(db_session)
     team = _new_team(db_session, leader)
     _add_team_member(db_session, team, member)
@@ -1181,8 +1187,8 @@ def test_task_attachment_upload_and_authorized_download(
     assert stored_files[0].name != "Architecture-Diagrams.pdf"
     assert stored_files[0].read_bytes() == pdf_bytes
 
-    # 2. List attachments as member, leader, supervisor, coordinator
-    for viewer in [member, leader, supervisor, coordinator]:
+    # 2. List attachments as team members and the assigned supervisor.
+    for viewer in [member, leader, supervisor]:
         list_res = api_client.get(
             f"/teams/{team.id}/tasks/{task_id}/attachments",
             headers=_headers(viewer),
@@ -1193,8 +1199,16 @@ def test_task_attachment_upload_and_authorized_download(
         assert attachments[0]["id"] == attachment_id
         assert "storage_key" not in attachments[0]
 
-    # 3. Download attachment as authorized member, supervisor, coordinator
-    for downloader in [member, leader, supervisor, coordinator]:
+    assert (
+        api_client.get(
+            f"/teams/{team.id}/tasks/{task_id}/attachments",
+            headers=_headers(legacy_coordinator),
+        ).status_code
+        == 401
+    )
+
+    # 3. Download attachment as authorized member, leader, or supervisor.
+    for downloader in [member, leader, supervisor]:
         dl_res = api_client.get(
             f"/teams/{team.id}/tasks/{task_id}/attachments/{attachment_id}/download",
             headers=_headers(downloader),
@@ -1206,6 +1220,14 @@ def test_task_attachment_upload_and_authorized_download(
         assert dl_res.headers["Content-Length"] == str(len(pdf_bytes))
         assert "attachment" in dl_res.headers["Content-Disposition"]
         assert "Architecture-Diagrams.pdf" in dl_res.headers["Content-Disposition"]
+
+    assert (
+        api_client.get(
+            f"/teams/{team.id}/tasks/{task_id}/attachments/{attachment_id}/download",
+            headers=_headers(legacy_coordinator),
+        ).status_code
+        == 401
+    )
 
     # 4. Deny download to outsider student and unrelated supervisor
     assert (
@@ -1247,7 +1269,7 @@ def test_task_attachment_validation_and_failures(
     leader = _new_user(db_session)
     member = _new_user(db_session)
     supervisor = _new_user(db_session, "supervisor")
-    coordinator = _new_user(db_session, "coordinator")
+    legacy_coordinator = _new_user(db_session, "coordinator")
     outsider = _new_user(db_session)
     team = _new_team(db_session, leader)
     _add_team_member(db_session, team, member)
@@ -1264,7 +1286,7 @@ def test_task_attachment_validation_and_failures(
     assert task_res.status_code == 201
     task_id = task_res.json()["id"]
 
-    # Supervisor and coordinator cannot upload attachments (read-only)
+    # Supervisor cannot upload; a legacy Coordinator session is blocked.
     sup_up = api_client.post(
         f"/teams/{team.id}/tasks/{task_id}/attachments",
         files={"file": ("test.pdf", b"%PDF-1.4\ntest", "application/pdf")},
@@ -1273,12 +1295,12 @@ def test_task_attachment_validation_and_failures(
     assert sup_up.status_code == 403
     assert "Only team student members can upload attachments" in sup_up.text
 
-    coord_up = api_client.post(
+    legacy_up = api_client.post(
         f"/teams/{team.id}/tasks/{task_id}/attachments",
         files={"file": ("test.pdf", b"%PDF-1.4\ntest", "application/pdf")},
-        headers=_headers(coordinator),
+        headers=_headers(legacy_coordinator),
     )
-    assert coord_up.status_code == 403
+    assert legacy_up.status_code == 401
 
     # Outsider cannot upload
     out_up = api_client.post(
@@ -1373,7 +1395,6 @@ def test_cross_phase_collaboration_e2e(
     leader = _new_user(db_session, display_name="Leader Yasmin")
     member = _new_user(db_session, display_name="Member Mostafa")
     supervisor = _new_user(db_session, "supervisor", display_name="Dr. Ashraf")
-    coordinator = _new_user(db_session, "coordinator", display_name="Eng. Dina")
     unrelated = _new_user(db_session, display_name="Unrelated Student")
 
     team = _new_team(db_session, leader)
@@ -1457,10 +1478,10 @@ def test_cross_phase_collaboration_e2e(
     assert download_view.status_code == 200
     assert download_view.content == c4_pdf
 
-    # 6. Verify full chronological activity stream
+    # 6. The assigned supervisor can inspect the full chronological activity.
     act_res = api_client.get(
         f"/teams/{team.id}/tasks/{task_id}/activity",
-        headers=_headers(coordinator),
+        headers=_headers(supervisor),
     )
     assert act_res.status_code == 200
     act_types = [a["event_type"] for a in act_res.json()]
