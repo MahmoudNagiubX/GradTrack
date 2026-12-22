@@ -2,8 +2,6 @@
 
 <img src="docs/assets/readme/banner.webp" alt="GradTrack: your graduation project, organized from start to finish" width="100%" />
 
-# GradTrack
-
 **One shared workspace for student teams and their supervisors, from team formation to final handover.**
 
 [![CI](https://github.com/MahmoudNagiubX/GradTrack/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/MahmoudNagiubX/GradTrack/actions/workflows/ci.yml)
