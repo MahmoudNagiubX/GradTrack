@@ -1,31 +1,22 @@
 <div align="center">
 
-<img src="docs/assets/gradtrack-logo.svg" alt="GradTrack" width="320" />
+<img src="docs/assets/readme/banner.webp" alt="GradTrack: your graduation project, organized from start to finish" width="100%" />
 
-**Your graduation project, organized from start to finish.**
+# GradTrack
 
-Nine stages. One team. One place.
+**One shared workspace for student teams and their supervisors, from team formation to final handover.**
 
 [![CI](https://github.com/MahmoudNagiubX/GradTrack/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/MahmoudNagiubX/GradTrack/actions/workflows/ci.yml)
-![React](https://img.shields.io/badge/React-61DAFB?logo=react&logoColor=20232A)
-![Flutter](https://img.shields.io/badge/Flutter-02569B?logo=flutter&logoColor=white)
-![FastAPI](https://img.shields.io/badge/FastAPI-009688?logo=fastapi&logoColor=white)
-![PostgreSQL](https://img.shields.io/badge/PostgreSQL-4169E1?logo=postgresql&logoColor=white)
-![Docker](https://img.shields.io/badge/Docker-2496ED?logo=docker&logoColor=white)
 
-[Features](#features) · [Screenshots](#screenshots) · [Architecture](#architecture) · [Agile Development](#agile-development) · [Getting Started](#getting-started)
+<img src="https://img.shields.io/badge/React-A60707?style=for-the-badge&logo=react&logoColor=white" alt="React" />
+<img src="https://img.shields.io/badge/Flutter-A60707?style=for-the-badge&logo=flutter&logoColor=white" alt="Flutter" />
+<img src="https://img.shields.io/badge/FastAPI-A60707?style=for-the-badge&logo=fastapi&logoColor=white" alt="FastAPI" />
+<img src="https://img.shields.io/badge/PostgreSQL-A60707?style=for-the-badge&logo=postgresql&logoColor=white" alt="PostgreSQL" />
+<img src="https://img.shields.io/badge/Docker-A60707?style=for-the-badge&logo=docker&logoColor=white" alt="Docker" />
 
-[Project Board](https://mahmoudnagiub.atlassian.net/jira/software/projects/GT/boards/2/backlog) · [Releases](https://github.com/MahmoudNagiubX/GradTrack/releases)
+[**Open the live app**](https://gradtrack-web.onrender.com) · [Screenshots](#screenshots) · [Features](#features) · [Architecture](#architecture) · [Getting started](#getting-started) · [Releases](https://github.com/MahmoudNagiubX/GradTrack/releases)
 
 </div>
-
----
-
-<!-- Optional hero screenshot. Uncomment after adding the image.
-<p align="center">
-  <img src="docs/assets/screenshots/cover.png" alt="GradTrack web and mobile application showcase" width="960" />
-</p>
--->
 
 ## Overview
 
@@ -33,61 +24,25 @@ GradTrack is a graduation project management platform that brings student teams 
 
 The React web application is the primary workspace, while the Flutter Android companion provides convenient access on mobile. Both use the same backend and database.
 
-Built for **SET312 — Agile Software Engineering**, Egyptian Chinese University.
+Built for **SET312, Agile Software Engineering**, Egyptian Chinese University.
 
 ## Screenshots
 
-Selected screens from the running web and mobile applications, using demonstration data. Select any image to view it at full size.
+These show the running web and mobile apps with a made-up team.
 
-### Web application
+### Web
 
-<p align="center">
-  <a href="docs/assets/web/auth-entry.png"><img src="docs/assets/web/auth-entry.png" alt="GradTrack sign-in and account creation screen" width="48%" /></a>
-  <a href="docs/assets/web/dashboard.png"><img src="docs/assets/web/dashboard.png" alt="GradTrack student dashboard" width="48%" /></a>
-</p>
-<p align="center"><em>Sign-in · Student dashboard</em></p>
+| Project lifecycle | Overview |
+| :---: | :---: |
+| ![Milestone track with three of six stages approved](docs/assets/readme/web-lifecycle.webp) | ![Team overview with progress, next milestone and active tasks](docs/assets/readme/web-overview.webp) |
+| **Task board** | **Supervisor workspace** |
+| ![Task board with to do, in progress and done columns](docs/assets/readme/web-tasks.webp) | ![Supervisor view of an assigned team with one review waiting](docs/assets/readme/web-supervisor.webp) |
 
-<p align="center">
-  <a href="docs/assets/web/calendar.png"><img src="docs/assets/web/calendar.png" alt="GradTrack project calendar" width="48%" /></a>
-  <a href="docs/assets/web/focus.png"><img src="docs/assets/web/focus.png" alt="GradTrack focus timer and session history" width="48%" /></a>
-</p>
-<p align="center"><em>Calendar · Focus timer</em></p>
+### Mobile
 
-<!-- Optional additional web screenshots. Add the files, then uncomment this block.
-<p align="center">
-  <a href="docs/assets/screenshots/web-calendar.png"><img src="docs/assets/screenshots/web-calendar.png" alt="Project calendar" width="48%" /></a>
-  <a href="docs/assets/screenshots/web-team.png"><img src="docs/assets/screenshots/web-team.png" alt="Team workspace" width="48%" /></a>
-</p>
-<p align="center"><em>Calendar · Team workspace</em></p>
--->
-
-### Mobile application
-
-<p align="center">
-  <a href="docs/developer-tasks/evidence/phase-m/a54-onboarding-next-current.png"><img src="docs/developer-tasks/evidence/phase-m/a54-onboarding-next-current.png" alt="GradTrack mobile onboarding" width="30%" /></a>
-  <a href="docs/developer-tasks/evidence/phase-m/a54-home-final-apk.png"><img src="docs/developer-tasks/evidence/phase-m/a54-home-final-apk.png" alt="GradTrack mobile dashboard" width="30%" /></a>
-  <a href="docs/developer-tasks/evidence/phase-m/a54-tasks-all-team.png"><img src="docs/developer-tasks/evidence/phase-m/a54-tasks-all-team.png" alt="GradTrack mobile team tasks" width="30%" /></a>
-</p>
-<p align="center"><em>Onboarding · Home dashboard · Team tasks</em></p>
-
-<!-- Additional mobile screenshots. Add the files, then uncomment this block.
-<p align="center">
-  <a href="docs/assets/screenshots/mobile-lifecycle.png"><img src="docs/assets/screenshots/mobile-lifecycle.png" alt="Mobile project lifecycle" width="30%" /></a>
-  <a href="docs/assets/screenshots/mobile-calendar.png"><img src="docs/assets/screenshots/mobile-calendar.png" alt="Mobile calendar" width="30%" /></a>
-  <a href="docs/assets/screenshots/mobile-profile.png"><img src="docs/assets/screenshots/mobile-profile.png" alt="Mobile profile" width="30%" /></a>
-</p>
-<p align="center"><em>Milestones · Calendar · Profile</em></p>
--->
-
-<!-- Optional feature close-ups. Add the files, then uncomment this block.
-### Feature details
-
-<p align="center">
-  <a href="docs/assets/screenshots/ocr-detail.png"><img src="docs/assets/screenshots/ocr-detail.png" alt="Editable university ID OCR suggestions" width="46%" /></a>
-  <a href="docs/assets/screenshots/approval-detail.png"><img src="docs/assets/screenshots/approval-detail.png" alt="Milestone approval and feedback" width="46%" /></a>
-</p>
-<p align="center"><em>OCR-assisted registration · Submission approval</em></p>
--->
+| Home | Project | Tasks | Calendar |
+| :---: | :---: | :---: | :---: |
+| ![Mobile home screen with project progress](docs/assets/readme/mobile-home.webp) | ![Mobile milestone path](docs/assets/readme/mobile-project.webp) | ![Mobile list of assigned tasks](docs/assets/readme/mobile-tasks.webp) | ![Mobile calendar with milestones and tasks](docs/assets/readme/mobile-calendar.webp) |
 
 ## Features
 
@@ -105,6 +60,7 @@ Additional tools include university ID scanning with editable English OCR sugges
 ## Architecture
 
 ```mermaid
+%%{init: {'theme':'base','themeVariables':{'primaryColor':'#f9e4e4','primaryTextColor':'#1b1f24','primaryBorderColor':'#a60707','lineColor':'#a60707','edgeLabelBackground':'#ffffff'}}}%%
 flowchart LR
     W[React Web] --> N[Nginx / API Proxy]
     M[Flutter Android] --> N
@@ -126,7 +82,7 @@ The diagram represents the Docker deployment topology. The web and mobile client
 | Infrastructure | Docker Compose, Nginx, GitHub Actions |
 | Testing | pytest, Behave / Gherkin, Vitest, Flutter Test |
 
-## Agile Development
+## Agile development
 
 The project follows a Scrum-based course plan with a prioritized Jira backlog, Fibonacci story points, INVEST criteria, Given–When–Then acceptance scenarios and a shared Definition of Done.
 
@@ -146,7 +102,7 @@ The project follows a Scrum-based course plan with a prioritized Jira backlog, F
 
 Sprint execution, feedback, retrospectives and measured velocity are recorded separately from the plan; see the live board and project documentation for their actual status.
 
-## Getting Started
+## Getting started
 
 ### Run with Docker
 
@@ -183,7 +139,7 @@ flutter run --dart-define=GRADTRACK_API_BASE_URL=http://10.0.2.2:8080/api
 
 For direct native-backend development and USB configuration, see the [mobile setup guide](src/mobile/README.md). See the [API reference](docs/api-reference.md) and [web setup guide](src/web/README.md) for native development.
 
-## Testing & Quality
+## Testing and quality
 
 The [GitHub Actions pipeline](https://github.com/MahmoudNagiubX/GradTrack/actions/workflows/ci.yml) validates the backend, Flutter, React, repository and Docker integration. The project uses an 80% minimum coverage target, with 12 executable Gherkin scenarios covering the required workflows in the verified integration baseline.
 
@@ -196,7 +152,7 @@ The [GitHub Actions pipeline](https://github.com/MahmoudNagiubX/GradTrack/action
 
 See the [CI workflow](.github/workflows/ci.yml) for exact test configuration and gates. Use synthetic accounts and demonstration data only.
 
-## Repository Structure
+## Repository structure
 
 ```text
 GradTrack/
@@ -224,11 +180,11 @@ GradTrack/
 
 [Contributors](https://github.com/MahmoudNagiubX/GradTrack/graphs/contributors) · [Git workflow](docs/project/git-workflow.md) · [AI usage log](docs/ai-log.md)
 
-## Project Status
+## Project status
 
-The application is available for local demonstration. The GitHub source release is tagged `v1.0`; public hosting and production acceptance remain pending.
+The latest release is [v1.0.1](https://github.com/MahmoudNagiubX/GradTrack/releases/tag/v1.0.1), and the web app is [live on Render](https://gradtrack-web.onrender.com). The hosted app may take up to a minute to wake up after a quiet period. It is a student project, so please use made-up details.
 
-<!-- After successful public deployment, replace the status above and add the real public URL and release link here. -->
+The Android APKs on the releases page are debug builds for testing, not store releases.
 
 ---
 

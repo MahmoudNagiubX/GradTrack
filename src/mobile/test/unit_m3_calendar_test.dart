@@ -335,6 +335,13 @@ void main() {
         );
         final workspace = WorkspaceController(session);
         await workspace.ensureLoaded();
+        // The first load starts 14 days ago, so it covers the whole current month
+        // only early in the month. Later, the screen fetches the month once.
+        final today = DateTime.now();
+        final initialCalls =
+            workspace.coversCalendarMonth(DateTime(today.year, today.month))
+            ? 1
+            : 2;
         addTearDown(() {
           workspace.dispose();
           session.dispose();
@@ -357,15 +364,13 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(find.text('Prepare sensor enclosure'), findsOneWidget);
-        // Current month is already covered by refreshAll() broad window -> no redundant initial fetch.
-        expect(backend.requestedStartDates.length, 1);
+        expect(backend.requestedStartDates.length, initialCalls);
 
         // Tap day 10 in Month view -> filters cleanly to that day, then clear.
         await tester.tap(find.byKey(const Key('calendar_day_10')));
         await tester.pumpAndSettle();
         expect(find.text('Prepare sensor enclosure'), findsOneWidget);
-        // Current month is already covered by refreshAll() broad window -> no redundant initial fetch.
-        expect(backend.requestedStartDates.length, 1);
+        expect(backend.requestedStartDates.length, initialCalls);
 
         // Orphan stale task refuses broken modal push and informs user safely.
         await tester.ensureVisible(
