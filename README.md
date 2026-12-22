@@ -1,20 +1,23 @@
-<div align="center">
+<a id="top"></a>
 
-<img src="docs/assets/readme/banner.webp" alt="GradTrack: your graduation project, organized from start to finish" width="100%" />
+<p align="center">
+  <img src="docs/assets/readme/banner.webp" alt="GradTrack: your graduation project, organized from start to finish" width="100%" />
+</p>
 
-**One shared workspace for student teams and their supervisors, from team formation to final handover.**
+<p align="center">
+  <a href="https://github.com/MahmoudNagiubX/GradTrack/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/MahmoudNagiubX/GradTrack/ci.yml?branch=main&style=flat-square&label=tests&logo=githubactions&logoColor=white" alt="Test status" /></a>
+  <a href="https://github.com/MahmoudNagiubX/GradTrack/releases/tag/v1.0.1"><img src="https://img.shields.io/badge/release-v1.0.1-A60707?style=flat-square" alt="release: v1.0.1" /></a>
+  <a href="https://gradtrack-web.onrender.com"><img src="https://img.shields.io/badge/live%20app-online-A60707?style=flat-square" alt="live app: online" /></a>
+  <img src="https://img.shields.io/badge/platforms-web%20%2B%20Android-A60707?style=flat-square" alt="platforms: web + Android" />
+</p>
 
-[![CI](https://github.com/MahmoudNagiubX/GradTrack/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/MahmoudNagiubX/GradTrack/actions/workflows/ci.yml)
+<p align="center">
+  <a href="https://gradtrack-web.onrender.com"><b>Live app</b></a> &nbsp;•&nbsp; <a href="#features"><b>Features</b></a> &nbsp;•&nbsp; <a href="#screenshots"><b>Screenshots</b></a> &nbsp;•&nbsp; <a href="#architecture"><b>Architecture</b></a> &nbsp;•&nbsp; <a href="#getting-started"><b>Getting started</b></a> &nbsp;•&nbsp; <a href="#team"><b>Team</b></a>
+</p>
 
-<img src="https://img.shields.io/badge/React-A60707?style=for-the-badge&logo=react&logoColor=white" alt="React" />
-<img src="https://img.shields.io/badge/Flutter-A60707?style=for-the-badge&logo=flutter&logoColor=white" alt="Flutter" />
-<img src="https://img.shields.io/badge/FastAPI-A60707?style=for-the-badge&logo=fastapi&logoColor=white" alt="FastAPI" />
-<img src="https://img.shields.io/badge/PostgreSQL-A60707?style=for-the-badge&logo=postgresql&logoColor=white" alt="PostgreSQL" />
-<img src="https://img.shields.io/badge/Docker-A60707?style=for-the-badge&logo=docker&logoColor=white" alt="Docker" />
-
-[**Open the live app**](https://gradtrack-web.onrender.com) · [Screenshots](#screenshots) · [Features](#features) · [Architecture](#architecture) · [Getting started](#getting-started) · [Releases](https://github.com/MahmoudNagiubX/GradTrack/releases)
-
-</div>
+<p align="center">
+  <img src="docs/assets/readme/web-lifecycle.webp" alt="Milestone track with three of six stages approved" width="100%" />
+</p>
 
 ## Overview
 
@@ -24,23 +27,8 @@ The React web application is the primary workspace, while the Flutter Android co
 
 Built for **SET312, Agile Software Engineering**, Egyptian Chinese University.
 
-## Screenshots
-
-These show the running web and mobile apps with a made-up team.
-
-### Web
-
-| Project lifecycle | Overview |
-| :---: | :---: |
-| ![Milestone track with three of six stages approved](docs/assets/readme/web-lifecycle.webp) | ![Team overview with progress, next milestone and active tasks](docs/assets/readme/web-overview.webp) |
-| **Task board** | **Supervisor workspace** |
-| ![Task board with to do, in progress and done columns](docs/assets/readme/web-tasks.webp) | ![Supervisor view of an assigned team with one review waiting](docs/assets/readme/web-supervisor.webp) |
-
-### Mobile
-
-| Home | Project | Tasks | Calendar |
-| :---: | :---: | :---: | :---: |
-| ![Mobile home screen with project progress](docs/assets/readme/mobile-home.webp) | ![Mobile milestone path](docs/assets/readme/mobile-project.webp) | ![Mobile list of assigned tasks](docs/assets/readme/mobile-tasks.webp) | ![Mobile calendar with milestones and tasks](docs/assets/readme/mobile-calendar.webp) |
+> [!NOTE]
+> The [live app](https://gradtrack-web.onrender.com) may take up to a minute to wake up after a quiet period. It is a student project, so please use made-up details.
 
 ## Features
 
@@ -55,6 +43,52 @@ Additional tools include university ID scanning with editable English OCR sugges
 
 **Business rules:** submissions after their deadline are marked late, and only the assigned supervisor can approve a team's submission. These rules are enforced by the backend, not just the interface.
 
+## Screenshots
+
+### Web
+
+<table>
+  <tr>
+    <td align="center" width="33%">
+      <img src="docs/assets/readme/web-overview.webp" alt="Team overview with progress, next milestone and active tasks" width="100%" /><br />
+      <sub><b>Overview</b></sub>
+    </td>
+    <td align="center" width="33%">
+      <img src="docs/assets/readme/web-tasks.webp" alt="Task board with to do, in progress and done columns" width="100%" /><br />
+      <sub><b>Task board</b></sub>
+    </td>
+    <td align="center" width="33%">
+      <img src="docs/assets/readme/web-supervisor.webp" alt="Supervisor view of an assigned team with one review waiting" width="100%" /><br />
+      <sub><b>Supervisor workspace</b></sub>
+    </td>
+  </tr>
+</table>
+
+### Mobile
+
+<table>
+  <tr>
+    <td align="center" width="25%">
+      <img src="docs/assets/readme/mobile-home.webp" alt="Mobile home screen with project progress" width="100%" /><br />
+      <sub><b>Home</b></sub>
+    </td>
+    <td align="center" width="25%">
+      <img src="docs/assets/readme/mobile-project.webp" alt="Mobile milestone path" width="100%" /><br />
+      <sub><b>Project</b></sub>
+    </td>
+    <td align="center" width="25%">
+      <img src="docs/assets/readme/mobile-tasks.webp" alt="Mobile list of assigned tasks" width="100%" /><br />
+      <sub><b>Tasks</b></sub>
+    </td>
+    <td align="center" width="25%">
+      <img src="docs/assets/readme/mobile-calendar.webp" alt="Mobile calendar with milestones and tasks" width="100%" /><br />
+      <sub><b>Calendar</b></sub>
+    </td>
+  </tr>
+</table>
+
+These show the running web and mobile apps with a made-up team.
+
 ## Architecture
 
 ```mermaid
@@ -68,37 +102,21 @@ flowchart LR
     A --> O[Tesseract OCR]
 ```
 
-The diagram represents the Docker deployment topology. The web and mobile clients share a REST API; local mobile development can connect directly to FastAPI. OCR assists registration but does not authenticate identity.
+The diagram shows the Docker setup. The web and mobile apps share one REST API. Scanning a university ID helps fill in registration but doesn't prove identity.
 
-| Layer | Technology |
-| :--- | :--- |
-| Web | React, TypeScript, Vite |
-| Mobile | Flutter, Dart |
-| Backend | Python, FastAPI, SQLAlchemy, Alembic |
-| Database | PostgreSQL |
-| OCR | Tesseract (English) |
-| Infrastructure | Docker Compose, Nginx, GitHub Actions |
-| Testing | pytest, Behave / Gherkin, Vitest, Flutter Test |
+## Built with
 
-## Agile development
-
-The project follows a Scrum-based course plan with a prioritized Jira backlog, Fibonacci story points, INVEST criteria, Given–When–Then acceptance scenarios and a shared Definition of Done.
-
-| Sprint | Planned increment |
-| :--- | :--- |
-| 0 — Setup & planning | Product vision, backlog, estimation, repository and DoD. |
-| 1 — Walking skeleton | Accounts, teams, supervisor assignment and first end-to-end increment. |
-| 2 — Delivery | Milestones, submissions, late detection and automated acceptance tests. |
-| 3 — MVP | Supervisor review, revisions, approvals and feedback. |
-| 4 — Release | Improvements, deployment preparation and release acceptance. |
-
-**Planning and engineering evidence:**
-
-[Story map](docs/week4/story-map.jpg) · [Jira backlog](https://mahmoudnagiub.atlassian.net/jira/software/projects/GT/boards/2/backlog) · [User stories](docs/week4/stories.md) · [Planning Poker & INVEST](docs/week4/estimation.md) · [Sprint forecast](docs/week4/forecast.md) · [Definition of Done](docs/project/definition-of-done.md)
-
-[Product goal](docs/project/product-goal.md) · [Project plan](docs/Graduation_Project_Tracker_Master_Plan.md)
-
-Sprint execution, feedback, retrospectives and measured velocity are recorded separately from the plan; see the live board and project documentation for their actual status.
+<p align="center">
+  <img src="https://img.shields.io/badge/React-A60707?style=for-the-badge&logo=react&logoColor=white" alt="React" />
+  <img src="https://img.shields.io/badge/TypeScript-A60707?style=for-the-badge&logo=typescript&logoColor=white" alt="TypeScript" />
+  <img src="https://img.shields.io/badge/Flutter-A60707?style=for-the-badge&logo=flutter&logoColor=white" alt="Flutter" />
+  <img src="https://img.shields.io/badge/Python-A60707?style=for-the-badge&logo=python&logoColor=white" alt="Python" />
+  <img src="https://img.shields.io/badge/FastAPI-A60707?style=for-the-badge&logo=fastapi&logoColor=white" alt="FastAPI" />
+  <img src="https://img.shields.io/badge/PostgreSQL-A60707?style=for-the-badge&logo=postgresql&logoColor=white" alt="PostgreSQL" />
+  <img src="https://img.shields.io/badge/Docker-A60707?style=for-the-badge&logo=docker&logoColor=white" alt="Docker" />
+  <img src="https://img.shields.io/badge/Nginx-A60707?style=for-the-badge&logo=nginx&logoColor=white" alt="Nginx" />
+  <img src="https://img.shields.io/badge/Tesseract%20OCR-A60707?style=for-the-badge" alt="Tesseract OCR" />
+</p>
 
 ## Getting started
 
@@ -150,7 +168,30 @@ The [GitHub Actions pipeline](https://github.com/MahmoudNagiubX/GradTrack/action
 
 See the [CI workflow](.github/workflows/ci.yml) for exact test configuration and gates. Use synthetic accounts and demonstration data only.
 
+## Agile development
+
+The project follows a Scrum-based course plan with a prioritized Jira backlog, Fibonacci story points, INVEST criteria, Given–When–Then acceptance scenarios and a shared Definition of Done.
+
+| Sprint | Planned increment |
+| :--- | :--- |
+| 0 — Setup & planning | Product vision, backlog, estimation, repository and DoD. |
+| 1 — Walking skeleton | Accounts, teams, supervisor assignment and first end-to-end increment. |
+| 2 — Delivery | Milestones, submissions, late detection and automated acceptance tests. |
+| 3 — MVP | Supervisor review, revisions, approvals and feedback. |
+| 4 — Release | Improvements, deployment preparation and release acceptance. |
+
+**Planning and engineering evidence:**
+
+[Story map](docs/week4/story-map.jpg) · [Jira backlog](https://mahmoudnagiub.atlassian.net/jira/software/projects/GT/boards/2/backlog) · [User stories](docs/week4/stories.md) · [Planning Poker & INVEST](docs/week4/estimation.md) · [Sprint forecast](docs/week4/forecast.md) · [Definition of Done](docs/project/definition-of-done.md)
+
+[Product goal](docs/project/product-goal.md) · [Project plan](docs/Graduation_Project_Tracker_Master_Plan.md)
+
+Sprint execution, feedback, retrospectives and measured velocity are recorded separately from the plan; see the live board and project documentation for their actual status.
+
 ## Repository structure
+
+<details>
+<summary><b>Show the folders</b></summary>
 
 ```text
 GradTrack/
@@ -167,6 +208,8 @@ GradTrack/
 └── README.md
 ```
 
+</details>
+
 ## Team
 
 | Member | Original Scrum role |
@@ -178,15 +221,15 @@ GradTrack/
 
 [Contributors](https://github.com/MahmoudNagiubX/GradTrack/graphs/contributors) · [Git workflow](docs/project/git-workflow.md) · [AI usage log](docs/ai-log.md)
 
-## Project status
+## Limitations
 
-The latest release is [v1.0.1](https://github.com/MahmoudNagiubX/GradTrack/releases/tag/v1.0.1), and the web app is [live on Render](https://gradtrack-web.onrender.com). The hosted app may take up to a minute to wake up after a quiet period. It is a student project, so please use made-up details.
-
-The Android APKs on the releases page are debug builds for testing, not store releases.
+- The Android APKs on the [releases page](https://github.com/MahmoudNagiubX/GradTrack/releases) are debug builds for testing, not store releases.
+- Reading text from ID cards works in English only.
 
 ---
 
-<div align="center">
-  <b>GradTrack</b><br />
-  Agile Software Engineering · SET312 · Egyptian Chinese University
-</div>
+<p align="center">
+  <b>GradTrack</b>, built by a team of four for SET312, Agile Software Engineering, at the Egyptian Chinese University
+  <br />
+  <a href="https://github.com/MahmoudNagiubX">GitHub</a> &nbsp;•&nbsp; <a href="https://www.linkedin.com/in/mahmoudnagiubb/">LinkedIn</a> &nbsp;•&nbsp; <a href="#top">Back to top</a>
+</p>
