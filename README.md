@@ -23,6 +23,13 @@
 
 GradTrack is a graduation project management platform that brings student teams and their assigned supervisors into a shared workspace. It connects everyday collaboration with formal academic milestones, submissions and feedback, from team formation to final handover. Student and Supervisor are the only public account types; a Team Leader is a student with team-level permissions.
 
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/animated/review-dark.svg" />
+    <img src="docs/animated/review-light.svg" alt="A student team submits a file, the supervisor sends it back with notes, and version 2 is approved. The milestones fill in." width="100%" />
+  </picture>
+</p>
+
 The React web application is the primary workspace, while the Flutter Android companion provides convenient access on mobile. Both use the same backend and database.
 
 Built for **SET312, Agile Software Engineering**, Egyptian Chinese University.
@@ -143,7 +150,9 @@ docker compose up -d --build web
 
 Stop the stack with `docker compose down`. The database and private uploads use persistent named volumes.
 
-### Run the mobile companion
+<details>
+<summary><b>Run the mobile companion</b></summary>
+<br />
 
 With Flutter installed and the Docker stack running, use an Android emulator:
 
@@ -154,6 +163,8 @@ flutter run --dart-define=GRADTRACK_API_BASE_URL=http://10.0.2.2:8080/api
 ```
 
 For direct native-backend development and USB configuration, see the [mobile setup guide](src/mobile/README.md). See the [API reference](docs/api-reference.md) and [web setup guide](src/web/README.md) for native development.
+
+</details>
 
 ## Testing and quality
 
