@@ -9,7 +9,7 @@ import { FocusView } from '../components/FocusView';
 import { InventoryView } from '../components/InventoryView';
 import { LifecycleView } from '../components/LifecycleView';
 import { NotificationsView } from '../components/NotificationsView';
-import { ProgressRing, WorkspaceBackdrop } from '../components/BrandMark';
+import { DeadlineStatusChip, ProgressRing, WorkspaceBackdrop } from '../components/BrandMark';
 import { TasksView } from '../components/TasksView';
 import { TeamView } from '../components/TeamView';
 import {
@@ -433,6 +433,15 @@ describe('Empty team onboarding, file submission, keyboard lifecycle, and non-le
     await user.click(screen.getByRole('button', { name: /^today$/i }));
     await user.click(screen.getByRole('button', { name: /task: member assigned task/i }));
     expect(await screen.findByRole('heading', { name: /alpha grid tasks/i })).toBeInTheDocument();
+  });
+});
+
+describe('DeadlineStatusChip', () => {
+  it('hides the deadline once a milestone is approved', () => {
+    const { rerender } = render(<DeadlineStatusChip status="overdue" reviewStatus="returned" />);
+    expect(screen.getByText('Overdue')).toBeInTheDocument();
+    rerender(<DeadlineStatusChip status="overdue" reviewStatus="approved" />);
+    expect(screen.queryByText('Overdue')).not.toBeInTheDocument();
   });
 });
 

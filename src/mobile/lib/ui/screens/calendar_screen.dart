@@ -4,7 +4,6 @@ import 'package:intl/intl.dart';
 import '../../core/motion/gt_motion.dart';
 import '../../core/theme/gt_colors.dart';
 import '../../core/theme/gt_theme.dart';
-import '../../data/models/milestone_models.dart';
 import '../../data/models/notification_models.dart';
 import '../../data/models/progress_models.dart';
 import '../../state/session_controller.dart';
@@ -864,7 +863,7 @@ class _MonthGridCard extends StatelessWidget {
       final kind = switch (entry) {
         _CalendarItemEntry(:final item) => switch (item) {
           CalendarMilestoneItem m =>
-            m.deadlineStatus == DeadlineStatus.overdue
+            m.isOverdue
                 ? _DayMarkerKind.milestoneOverdue
                 : _DayMarkerKind.milestone,
           CalendarTaskItem _ => _DayMarkerKind.task,
@@ -1147,8 +1146,7 @@ class _CalendarItemCard extends StatelessWidget {
         ? item as CalendarMilestoneItem
         : null;
     final task = item is CalendarTaskItem ? item as CalendarTaskItem : null;
-    final isUrgent =
-        milestone != null && milestone.deadlineStatus == DeadlineStatus.overdue;
+    final isUrgent = milestone != null && milestone.isOverdue;
 
     final accentColor = isUrgent
         ? GtColors.supportingRed
@@ -1283,7 +1281,7 @@ class _CalendarItemCard extends StatelessWidget {
                           crossAxisAlignment: WrapCrossAlignment.center,
                           children: [
                             Text(
-                              milestone.deadlineStatus == DeadlineStatus.dueSoon
+                              milestone.isDueSoon
                                   ? '${milestone.reviewStatus.label} · Due soon'
                                   : milestone.reviewStatus.label,
                               style: GtTheme.body(

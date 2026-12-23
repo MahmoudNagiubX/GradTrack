@@ -274,6 +274,15 @@ class CalendarMilestoneItem extends CalendarItem {
   final DeadlineStatus deadlineStatus;
   final ReviewStatus reviewStatus;
 
+  /// An approved milestone is finished, so its deadline no longer matters.
+  bool get isOverdue =>
+      deadlineStatus == DeadlineStatus.overdue &&
+      reviewStatus != ReviewStatus.approved;
+
+  bool get isDueSoon =>
+      deadlineStatus == DeadlineStatus.dueSoon &&
+      reviewStatus != ReviewStatus.approved;
+
   factory CalendarMilestoneItem.fromJson(Map<String, dynamic> json) {
     return CalendarMilestoneItem(
       id: json['id'] as String,

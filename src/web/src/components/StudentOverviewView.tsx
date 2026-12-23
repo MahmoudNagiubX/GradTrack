@@ -586,7 +586,10 @@ export function StudentOverviewView({
           <div className="gt-card-header">
             <span className="gt-eyebrow">Next milestone</span>
             {actionableMilestone && (
-              <DeadlineStatusChip status={actionableMilestone.deadline_status} />
+              <DeadlineStatusChip
+                status={actionableMilestone.deadline_status}
+                reviewStatus={deriveMilestoneStatus(latestByMilestone[actionableMilestone.id])}
+              />
             )}
           </div>
           {actionableMilestone ? (
@@ -880,6 +883,7 @@ export function StudentOverviewView({
                     const tile = dateTileParts(item.due_at);
                     const urgent =
                       item.kind === 'milestone' &&
+                      item.review_status !== 'approved' &&
                       (item.deadline_status === 'due_soon' ||
                         item.deadline_status === 'overdue');
                     return (

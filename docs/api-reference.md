@@ -283,7 +283,7 @@ Phase 7A introduces unified timeline calendar data and derived progress summarie
 | Request | Permission | Behavior |
 |---|---|---|
 | `GET /teams/{team_id}/calendar?start_at=...&end_at=...` | Current team viewer | Returns unified chronological tasks and milestones in the half-open range `[start_at, end_at)`. Tasks with `due_at = NULL` are omitted. Maximum range is 93 days. |
-| `GET /teams/{team_id}/progress` | Current team viewer | Returns derived progress metrics for the team: task lifecycle/overdue counts, assignee task breakdowns, milestone review/deadline counts, late submission count, and upcoming deadlines within 14 days. |
+| `GET /teams/{team_id}/progress` | Current team viewer | Returns derived progress metrics for the team: task lifecycle/overdue counts, assignee task breakdowns, milestone review/deadline counts, late submission count, and upcoming deadlines within 14 days. An approved milestone is never counted as `overdue`. |
 | `GET /supervisor/teams/progress` | Active supervisor | Returns an array of derived progress summaries for all teams currently assigned to the authenticated supervisor, ordered alphabetically by team name. |
 
 Calendar queries require UTC offset-aware ISO 8601 timestamps and validate `start_at < end_at` with a maximum window of 93 days:

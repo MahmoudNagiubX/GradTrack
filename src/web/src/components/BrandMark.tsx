@@ -576,7 +576,15 @@ export function ReviewStatusChip({ status }: { status: MilestoneReviewState }) {
   }
 }
 
-export function DeadlineStatusChip({ status }: { status: DeadlineStatus }) {
+export function DeadlineStatusChip({
+  status,
+  reviewStatus,
+}: {
+  status: DeadlineStatus;
+  reviewStatus: MilestoneReviewState;
+}) {
+  // An approved milestone is finished, so its deadline no longer matters.
+  if (reviewStatus === 'approved') return null;
   switch (status) {
     case 'overdue':
       return <StatusChip label="Overdue" tone="error" />;

@@ -593,20 +593,21 @@ class _NextMilestoneCard extends StatelessWidget {
                       letterSpacing: 1.0,
                     ),
                   ),
-                  GtStatusChip(
-                    label: timingBadge,
-                    foreground:
-                        milestone.deadlineStatus == DeadlineStatus.overdue
-                        ? GtColors.supportingRed
-                        : GtColors.roseChipInk,
-                    background:
-                        milestone.deadlineStatus == DeadlineStatus.overdue
-                        ? GtColors.errorBg
-                        : GtColors.offWhite,
-                    icon: milestone.deadlineStatus == DeadlineStatus.overdue
-                        ? Icons.error_outline_rounded
-                        : Icons.schedule_rounded,
-                  ),
+                  if (reviewStatus != ReviewStatus.approved)
+                    GtStatusChip(
+                      label: timingBadge,
+                      foreground:
+                          milestone.deadlineStatus == DeadlineStatus.overdue
+                          ? GtColors.supportingRed
+                          : GtColors.roseChipInk,
+                      background:
+                          milestone.deadlineStatus == DeadlineStatus.overdue
+                          ? GtColors.errorBg
+                          : GtColors.offWhite,
+                      icon: milestone.deadlineStatus == DeadlineStatus.overdue
+                          ? Icons.error_outline_rounded
+                          : Icons.schedule_rounded,
+                    ),
                 ],
               ),
             ),

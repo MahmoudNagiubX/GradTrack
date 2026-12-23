@@ -316,15 +316,15 @@ def _compute_team_progress(
     late_submissions_count = 0
 
     for milestone in milestones:
+        sub = submissions_by_milestone.get(milestone.id)
         ds = deadline_status(milestone.due_at, now=now_utc)
         if ds == "scheduled":
             ms_scheduled += 1
         elif ds == "due_soon":
             ms_due_soon += 1
-        elif ds == "overdue":
+        elif ds == "overdue" and (sub is None or sub.review_status != "approved"):
             ms_overdue += 1
 
-        sub = submissions_by_milestone.get(milestone.id)
         if sub is None:
             rev_not_submitted += 1
         else:

@@ -17,6 +17,23 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 
 void main() {
+  test('an approved calendar milestone is never overdue or due soon', () {
+    CalendarMilestoneItem milestone(String deadline, String review) =>
+        CalendarMilestoneItem.fromJson({
+          'id': 'ms-1',
+          'team_id': 'team-1',
+          'title': 'Proposal',
+          'due_at': '2026-11-01T12:00:00Z',
+          'deadline_status': deadline,
+          'review_status': review,
+        });
+
+    expect(milestone('overdue', 'approved').isOverdue, isFalse);
+    expect(milestone('due_soon', 'approved').isDueSoon, isFalse);
+    expect(milestone('overdue', 'returned').isOverdue, isTrue);
+    expect(milestone('due_soon', 'not_submitted').isDueSoon, isTrue);
+  });
+
   group('AppConfig', () {
     test('normalizes trailing slashes and validates HTTP/HTTPS URLs', () {
       expect(

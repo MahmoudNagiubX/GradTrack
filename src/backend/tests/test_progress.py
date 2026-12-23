@@ -588,12 +588,12 @@ def test_team_progress_milestones_and_late_submissions(
     )
     db_session.add(v1_m2)
 
-    # Milestone 3: overdue, v1 was late and returned, v2 was late and approved
+    # Milestone 3: past its deadline, v1 was late and returned, v2 was late and approved
     m3 = _new_milestone(
         db_session,
         team,
         due_at=fixed_now - timedelta(days=2),
-        name="Overdue Milestone",
+        name="Approved Milestone",
     )
     sub3 = MilestoneSubmission(milestone_id=m3.id, review_status="approved")
     db_session.add(sub3)
@@ -628,6 +628,14 @@ def test_team_progress_milestones_and_late_submissions(
         reviewed_at=fixed_now - timedelta(hours=1),
     )
     db_session.add(rev)
+
+    # Milestone 4: past its deadline, never submitted
+    _new_milestone(
+        db_session,
+        team,
+        due_at=fixed_now - timedelta(days=1),
+        name="Overdue Milestone",
+    )
     db_session.commit()
 
     res = api_client.get(f"/teams/{team.id}/progress", headers=_headers(leader))
@@ -635,13 +643,14 @@ def test_team_progress_milestones_and_late_submissions(
     data = res.json()
 
     ms = data["milestones"]
-    assert ms["total"] == 3
+    assert ms["total"] == 4
     assert ms["scheduled"] == 1
     assert ms["due_soon"] == 1
+    # The approved milestone is finished, so only the unsubmitted one is overdue.
     assert ms["overdue"] == 1
 
     # Review status
-    assert ms["not_submitted"] == 1
+    assert ms["not_submitted"] == 2
     assert ms["pending_review"] == 1
     assert ms["returned"] == 0
     assert ms["approved"] == 1
