@@ -4,7 +4,6 @@ import 'package:intl/intl.dart';
 import '../../core/motion/gt_motion.dart';
 import '../../core/theme/gt_colors.dart';
 import '../../core/theme/gt_theme.dart';
-import '../../data/models/milestone_models.dart';
 import '../../data/models/notification_models.dart';
 import '../../data/models/progress_models.dart';
 import '../../state/session_controller.dart';
