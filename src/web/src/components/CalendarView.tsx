@@ -421,7 +421,10 @@ export function CalendarView({
                     <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, alignItems: 'center' }}>
                       {item.kind === 'milestone' ? (
                         <>
-                          <DeadlineStatusChip status={item.deadline_status} />
+                          <DeadlineStatusChip
+                            status={item.deadline_status}
+                            reviewStatus={item.review_status}
+                          />
                           <ReviewStatusChip status={item.review_status} />
                         </>
                       ) : (

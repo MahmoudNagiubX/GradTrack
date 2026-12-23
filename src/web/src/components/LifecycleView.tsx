@@ -709,7 +709,10 @@ export function LifecycleView({
                       </h2>
                     </div>
                     <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}>
-                      <DeadlineStatusChip status={activeNode.milestone.deadline_status} />
+                      <DeadlineStatusChip
+                        status={activeNode.milestone.deadline_status}
+                        reviewStatus={activeNode.latest?.review_status ?? 'not_submitted'}
+                      />
                       <ReviewStatusChip
                         status={activeNode.latest?.review_status ?? 'not_submitted'}
                       />

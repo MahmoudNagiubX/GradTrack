@@ -715,24 +715,25 @@ class _MilestoneDetailScreenState extends State<MilestoneDetailScreen> {
                               ReviewStatus.approved => Icons.verified_outlined,
                             },
                           ),
-                          GtStatusChip(
-                            label: milestone.deadlineStatus.label,
-                            foreground:
-                                milestone.deadlineStatus ==
-                                    DeadlineStatus.overdue
-                                ? GtColors.supportingRed
-                                : GtColors.mutedInk,
-                            background:
-                                milestone.deadlineStatus ==
-                                    DeadlineStatus.overdue
-                                ? GtColors.errorBg
-                                : GtColors.softDivider,
-                            icon:
-                                milestone.deadlineStatus ==
-                                    DeadlineStatus.overdue
-                                ? Icons.error_outline_rounded
-                                : Icons.schedule_rounded,
-                          ),
+                          if (reviewStatus != ReviewStatus.approved)
+                            GtStatusChip(
+                              label: milestone.deadlineStatus.label,
+                              foreground:
+                                  milestone.deadlineStatus ==
+                                      DeadlineStatus.overdue
+                                  ? GtColors.supportingRed
+                                  : GtColors.mutedInk,
+                              background:
+                                  milestone.deadlineStatus ==
+                                      DeadlineStatus.overdue
+                                  ? GtColors.errorBg
+                                  : GtColors.softDivider,
+                              icon:
+                                  milestone.deadlineStatus ==
+                                      DeadlineStatus.overdue
+                                  ? Icons.error_outline_rounded
+                                  : Icons.schedule_rounded,
+                            ),
                         ],
                       ),
                       const SizedBox(height: 12),
